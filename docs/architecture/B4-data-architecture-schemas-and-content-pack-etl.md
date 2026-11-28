@@ -1,7 +1,7 @@
 # B4: Data Architecture, Schemas & Content Pack ETL
 
 **Document ID:** `B4`  
-**Version:** `1.0.1`  
+**Version:** `1.1.0`  
 **Status:** `Approved (Gate 1 Baseline)`  
 **Owner:** Founder / Architect  
 **Last Updated:** `2026-11-25`  
@@ -279,6 +279,80 @@ CREATE TABLE commentary_chunks (
     FOREIGN KEY (source_id) REFERENCES commentary_sources(source_id) ON DELETE CASCADE
 );
 CREATE INDEX idx_commentary_range ON commentary_chunks(start_verse_id, end_verse_id);
+-- ============================================================================
+-- PACK TYPE 5: SCRIPTURE SIGNALS PACK (study_signals.sqlite - Phase 4, FR-501..FR-507)
+-- Curated, attributed compilations only (SIG-SRC). Verse REFERENCES and headings, never
+-- translation text, so signals work in every installed translation. DRAFT 2026-11-28.
+-- ============================================================================
+CREATE TABLE signal_sources (
+    source_id TEXT PRIMARY KEY,          -- e.g. 'clarke_1803', 'spurgeon_checkbook_1889', 'nave', 'je_613_1906', 'scripture'
+    title TEXT NOT NULL,
+    compiler TEXT NOT NULL,
+    edition TEXT NOT NULL,               -- exact edition used, e.g. 'Boston: Munroe & Francis, 1803'
+    license TEXT NOT NULL,               -- SPDX or 'Public Domain' / 'Non-commercial (permission ...)'
+    attribution_text TEXT NOT NULL,      -- shown on every signal card (FR-501)
+    source_url TEXT
+);
+
+CREATE TABLE signal_headings (            -- a source's own headings: Clarke's topics, Nave's topics (FR-503)
+    heading_id TEXT PRIMARY KEY,         -- e.g. 'clarke_1803:2.6' (source:section path)
+    source_id TEXT NOT NULL REFERENCES signal_sources(source_id),
+    parent_id TEXT REFERENCES signal_headings(heading_id),
+    title TEXT NOT NULL,                 -- verbatim from the source
+    sort_order INTEGER NOT NULL,
+    circumstance TEXT                    -- optional FR-503 chip ('AFRAID','ANXIOUS',...); mapping reviewed by the owner
+);
+CREATE INDEX idx_signal_headings_circ ON signal_headings(circumstance);
+
+CREATE TABLE verse_signals (
+    signal_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    category TEXT NOT NULL CHECK (category IN ('PROMISE','COMMAND','WARNING','WISDOM')),
+    start_verse_id INTEGER NOT NULL,     -- BBCCCVVV
+    end_verse_id INTEGER NOT NULL,
+    source_id TEXT NOT NULL REFERENCES signal_sources(source_id),
+    heading_id TEXT REFERENCES signal_headings(heading_id),
+    source_locator TEXT NOT NULL         -- where in the source, e.g. 'Part I, ch. 2, §6' (audit trail)
+);
+CREATE INDEX idx_verse_signals_range ON verse_signals(start_verse_id, end_verse_id);
+CREATE INDEX idx_verse_signals_cat ON verse_signals(category, start_verse_id);
+
+CREATE TABLE signal_conditions (          -- optional "your part" / "his promise" split (SIG-SRC gap 4; owner-approved rule)
+    signal_id INTEGER NOT NULL REFERENCES verse_signals(signal_id) ON DELETE CASCADE,
+    translation_code TEXT NOT NULL,      -- splits are per translation (word order differs)
+    condition_verse_id INTEGER NOT NULL,
+    condition_end_char INTEGER NOT NULL, -- condition = verse text [0, end) in that translation
+    rule TEXT NOT NULL,                  -- e.g. 'IF_CLAUSE', 'IMPERATIVE_AND_HE_SHALL' (deterministic, reviewed)
+    PRIMARY KEY (signal_id, translation_code)
+);
+
+CREATE TABLE signal_collections (         -- FR-502 named collections (Beatitudes, Ten Commandments, 613 ...)
+    collection_id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    source_id TEXT NOT NULL REFERENCES signal_sources(source_id),
+    sort_order INTEGER NOT NULL
+);
+CREATE TABLE signal_collection_items (
+    collection_id TEXT NOT NULL REFERENCES signal_collections(collection_id) ON DELETE CASCADE,
+    seq INTEGER NOT NULL,
+    start_verse_id INTEGER NOT NULL,
+    end_verse_id INTEGER NOT NULL,
+    label TEXT,                          -- e.g. 'Commandment 1 (positive)'
+    PRIMARY KEY (collection_id, seq)
+);
+
+CREATE TABLE daily_promises (             -- FR-505: Faith's Checkbook (public domain text)
+    source_id TEXT NOT NULL REFERENCES signal_sources(source_id),
+    month INTEGER NOT NULL CHECK (month BETWEEN 1 AND 12),
+    day INTEGER NOT NULL CHECK (day BETWEEN 1 AND 31),
+    title TEXT NOT NULL,
+    start_verse_id INTEGER NOT NULL,
+    end_verse_id INTEGER NOT NULL,
+    reflection TEXT NOT NULL,            -- verbatim PD text
+    PRIMARY KEY (source_id, month, day)
+);
+-- FR-508 Unfolding Story order/eras derive from Theographic (CC BY-SA) and therefore live in study_refs
+-- (ShareAlike isolation, B5 §4.1) as story_eras / story_sequence — schema to be added with FR-508.
+-- Personal signals (FR-506) are user data: user_data.sqlite, UUID id + deleted_at, notes E2EE (§4.3).
 ```
 
 ### 4.3 Synced User Database Schema (`user_data.sqlite` ↔ Supabase PostgreSQL)
@@ -713,6 +787,7 @@ flowchart LR
 
 ## Change Log
 
+- `1.1.0` | `2026-11-28` | Claude | DRAFT Pack Type 5 `study_signals` (`FR-501`–`FR-507`): sources, headings, verse signals (references only), per-translation condition splits, collections, daily promises. FR-508 story tables to live in `study_refs` (ShareAlike).
 - `1.0.0` | `2026-11-24` | Athena | Complete Gate-1 production schema resolving all 6 audit blockers (PowerSync `id` PKs, shared pool privacy split, versification maps, footnotes, audio timestamps, word alignments, reading plans, local device cache, ETL manifest).
 
 ## Traceability

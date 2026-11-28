@@ -1,7 +1,7 @@
 # G1: Living Documentation Index
 
 **Document ID:** `G1`  
-**Version:** `1.3.0`  
+**Version:** `1.4.0`  
 **Status:** `Active`  
 **Last Updated:** `2026-11-28`  
 **Related Docs:** `AGENTS.md`, `SPECIFICATION.md`, `G3`
@@ -49,6 +49,7 @@ This is the canonical map of the Breath & Word documentation suite. **Document I
 | `EXTRAS-SRC` | Bible Content Sources & External Datasets (Research) | [`integrations/bible-content-sources-and-external-datasets.md`](integrations/bible-content-sources-and-external-datasets.md) | Draft |
 | `EXTRAS-ENG` | English Bible Versions (Research Catalog) | [`integrations/english-bible-versions.md`](integrations/english-bible-versions.md) | Draft |
 | `EXTRAS-SEL` | Choosing Which English Versions to Build (Proposal) | [`integrations/english-version-selection.md`](integrations/english-version-selection.md) | Draft |
+| `SIG-SRC` | Scripture Signals — Content Sources (Phase 4) | [`integrations/scripture-signals-sources.md`](integrations/scripture-signals-sources.md) | Draft |
 | `EXTRAS-FEAT` | Advanced Study Feature Candidates (Research) | [`product/advanced-study-feature-candidates.md`](product/advanced-study-feature-candidates.md) | Draft |
 | `S1` | Project Vision & Full Scope (status) | [`status/S1-project-vision-and-scope.md`](status/S1-project-vision-and-scope.md) | Living |
 | `S2` | Build History & Progress (status) | [`status/S2-build-history-and-progress.md`](status/S2-build-history-and-progress.md) | Living |
@@ -76,3 +77,4 @@ This is the canonical map of the Breath & Word documentation suite. **Document I
 - `1.1.0` | `2026-11-27` | Devin | Registered research docs `EXTRAS-SRC` and `EXTRAS-FEAT` distilled from root `extras.md`.
 - `1.2.0` | `2026-11-27` | Devin | Registered the living status/handover docs `S1`–`S4` under `docs/status/`: project vision & full scope, build history & progress, challenges & solutions, and the current Supabase + PowerSync backend setup. Added a "how to use" pointer to the `S*` family.
 - `1.3.0` | `2026-11-28` | Claude | Registered research docs `EXTRAS-ENG` (English versions catalog) and `EXTRAS-SEL` (how to choose which versions to build).
+- `1.4.0` | `2026-11-28` | Claude | Registered `SIG-SRC` (Phase 4 Scripture Signals content sources).

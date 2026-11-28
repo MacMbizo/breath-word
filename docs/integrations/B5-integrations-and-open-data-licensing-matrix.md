@@ -1,10 +1,10 @@
 # B5: Integrations & Open-Data Licensing Matrix
 
 **Document ID:** `B5`  
-**Version:** `1.0.0`  
+**Version:** `1.1.0`  
 **Status:** `Approved`  
 **Owner:** Founder / Architect  
-**Last Updated:** `2026-11-24`  
+**Last Updated:** `2026-11-28`  
 **Related Docs:** `A3`, `A7`, `B1`, `B4`, `B6`, `B8` (`ADR-005`), `C1`, `C3`
 
 ## Purpose & Scope
@@ -45,6 +45,30 @@ Founder, AI coding partner (`tools/pack-builder`), and anyone reviewing app-stor
 
 - The Settings → **Licenses & Attributions** screen dynamically reads `pack_metadata.display_name`, `license_spdx`, and `attribution_text` from every currently installed pack in `local_device.sqlite`, plus static credits for Crossway ESV (when active) and open-source libraries.
 
+### 4.4 Licence Posture for Study Content (owner, 2026-11-28)
+
+Breath & Word is **non-commercial** and expects a small audience (a church group, not a public product). For study
+content, licences that allow **non-commercial or individual use** are therefore acceptable, alongside public domain
+and open licences. Rules that still hold:
+
+1. Every source is credited in the app (`pack_metadata.attribution_text`, signal cards, Licenses screen).
+2. Terms that say **personal use only / no redistribution** are not hosted on R2 for others. Use a BYO path where
+   each user fetches the content themselves, or ask the rights holder.
+3. Where a licence needs permission (e.g. CrossWire "copyrighted, permission granted to distribute"), record the
+   permission before publishing the pack.
+4. **Re-review triggers:** any revenue (paid app, donations tied to features, ads), a public app-store listing, or
+   user numbers approaching a licence's cap. Each trigger means re-checking every non-PD row in §4.1.
+
+Phase 4 source rows (verification detail in `SIG-SRC`):
+
+| Source | Pack | Licence | Obligation | Status |
+| --- | --- | --- | --- | --- |
+| Clarke, *Promises of Scripture* (1803 ed.) | `study_signals` | Public Domain | Credit compiler + edition | `[OPEN]` parse and check against the scan |
+| Spurgeon, *Faith's Checkbook* (1889) | `study_signals` | Public Domain | Credit Spurgeon; CCEL as digitiser | `[OPEN]` confirm the CCEL text matches the 1889 scan |
+| Nave's Topical Bible (unedited) | `study_signals` | Public Domain | Credit Nave; use an unedited edition only | `[OPEN]` pick the source file |
+| Maimonides' 613 (Jewish Encyclopedia, 1906) | `study_signals` | Public Domain | Credit JE 1906; present as a Jewish enumeration | `[OPEN]` |
+| "1,050 New Testament Commands" (CAI) | `study_signals` | Copyrighted | Permission needed | `[OPEN]` owner to decide whether to ask |
+
 ## Acceptance / Done Criteria
 
 - Every pack built by `tools/pack-builder` fails CI if `pack_metadata.license_spdx` or `attribution_text` is empty.
@@ -62,6 +86,7 @@ Founder, AI coding partner (`tools/pack-builder`), and anyone reviewing app-stor
 
 ## Change Log
 
+- `1.1.0` | `2026-11-28` | Claude | §4.4 owner licence posture: non-commercial / individual-use licences acceptable, with attribution, no hosting of personal-use-only content, and re-review triggers; Phase 4 source rows (`SIG-SRC`).
 - `1.0.0` | `2026-11-24` | Athena | Complete open-data licensing matrix, ESV compliance guardrails, ShareAlike isolation strategy, and cloud integration catalog.
 
 ## Traceability
