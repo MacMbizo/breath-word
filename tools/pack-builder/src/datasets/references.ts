@@ -21,6 +21,14 @@ const ALIASES: Record<string, number> = {
   song: 22,
   canticles: 22,
   revelations: 66,
+  // Abbreviations whose prefix is ambiguous ("Phil." could be Philemon; "Judg." vs "Jude").
+  phil: 50,
+  philem: 57,
+  phm: 57,
+  judg: 7,
+  psa: 19,
+  pss: 19,
+  ezek: 26,
 };
 
 const BOOK_BY_KEY = new Map<string, number>();
@@ -37,9 +45,18 @@ function bookKey(name: string): string {
     .replace(/[^a-z0-9]/g, '');
 }
 
-/** The canonical book number for a written book name, or undefined. */
+const NAME_KEYS = BOOKS.map((book) => ({ key: bookKey(book.name), number: book.number }));
+
+/**
+ * The canonical book number for a written book name or abbreviation ("Gen.", "1 Sam.", "Rom."),
+ * or undefined. An abbreviation must be the start of exactly one book's name.
+ */
 export function bookNumber(name: string): number | undefined {
-  return BOOK_BY_KEY.get(bookKey(name));
+  const key = bookKey(name);
+  const exact = BOOK_BY_KEY.get(key);
+  if (exact !== undefined || key.replace(/^\d/, '').length < 2) return exact;
+  const matches = NAME_KEYS.filter((book) => book.key.startsWith(key));
+  return matches.length === 1 ? matches[0]?.number : undefined;
 }
 
 /** A reference that cannot be read with certainty (C3 `PACK_PARSE_FAILED`). */

@@ -8,8 +8,9 @@ import { afterAll, describe, expect, it } from 'vitest';
 
 import { parseClarkePromises } from '../src/datasets/clarke';
 import { parseReferenceList } from '../src/datasets/references';
+import { parseFaithsCheckbook } from '../src/datasets/spurgeon';
 import { DatabaseSync } from '../src/node-sqlite';
-import { studySignalsSourceFromClarke } from '../src/signals-source';
+import { studySignalsSourceFromClarke, withFaithsCheckbook } from '../src/signals-source';
 import { buildStudySignalsPackDatabase, type StudySignalsPackSource } from '../src/study-signals-pack';
 
 const tmpRoot = mkdtempSync(join(tmpdir(), 'bw-signals-etl-'));
@@ -167,5 +168,93 @@ describe('buildStudySignalsPackDatabase', () => {
     const bad = source();
     bad.signals[0] = { ...bad.signals[0]!, startVerseId: 20_003_007, endVerseId: 20_003_006 };
     expectRejected(() => buildStudySignalsPackDatabase(bad, freshPath()), /precedes/);
+  });
+});
+
+const CHECKBOOK_FIXTURE = `
+                           INDEX OF BIBLE VERSES USED
+
+   Gen. 3:15 -- Jan. 1
+
+   Rom. 16:20 -- Jan. 2
+
+   Ps. 91:14 -- May 15
+     __________________________________________________________________
+
+                              THE MONTH OF JANUARY
+
+   Jan. 1
+
+  THE BIBLE'S FIRST PROMISE
+
+   "And I will put enmity between thee and the woman, and between thy seed
+   and her seed; it shall bruise thy head, and thou shalt bruise his
+   heel." Gen. 3:15
+
+   This is the first promise to fallen man.
+   It contains the whole gospel.
+
+   Second paragraph.
+
+   Jan. 2
+
+  CONQUEST TO VICTORY
+
+   "And the God of peace shall bruise Satan under your feet shortly." Rom.
+   16:20
+
+   This promise follows well upon that of yesterday.
+     __________________________________________________________________
+
+                              THE MONTH OF MAY
+
+   May 15
+
+  GOD'S HIGH PLACES
+
+   "I will set him on high because he hath known my name Ps. 91:14
+
+   An unbalanced quotation mark in the source.
+`;
+
+describe('parseFaithsCheckbook', () => {
+  const result = parseFaithsCheckbook(CHECKBOOK_FIXTURE);
+
+  it('reads each day: title, promise reference and verbatim reflection', () => {
+    expect(result.entries.map((e) => [e.month, e.day, e.title, e.citation])).toEqual([
+      [1, 1, "THE BIBLE'S FIRST PROMISE", 'Gen. 3:15'],
+      [1, 2, 'CONQUEST TO VICTORY', 'Rom. 16:20'],
+      [5, 15, "GOD'S HIGH PLACES", 'Ps. 91:14'],
+    ]);
+    expect(result.entries[0]?.ranges).toEqual([{ start: 1_003_015, end: 1_003_015 }]);
+    expect(result.entries[0]?.reflection).toBe('This is the first promise to fallen man. It contains the whole gospel.\n\nSecond paragraph.');
+    expect(result.unresolved).toEqual([]);
+  });
+
+  it("parses Spurgeon's own index so entries can be cross-checked", () => {
+    expect(result.index.get('1-2')).toEqual(['Rom. 16:20']);
+    for (const entry of result.entries) {
+      const listed = result.index.get(`${entry.month}-${entry.day}`) ?? [];
+      expect(listed.map((c) => parseReferenceList(c))).toContainEqual(entry.ranges);
+    }
+  });
+
+  it('adds one daily promise per day to the pack, credited to Spurgeon', () => {
+    const base = studySignalsSourceFromClarke(parseClarkePromises(CLARKE_FIXTURE), '0.0.2-test', '2026-11-28T00:00:00Z');
+    const path = freshPath();
+    const stats = buildStudySignalsPackDatabase(withFaithsCheckbook(base, result), path);
+    expect(stats.dailyPromiseCount).toBe(3);
+    const db = new DatabaseSync(path);
+    try {
+      const row = db
+        .prepare(
+          `SELECT d.title, d.start_verse_id AS verse, s.attribution_text AS credit FROM daily_promises d
+             JOIN signal_sources s USING (source_id) WHERE d.month = 5 AND d.day = 15`,
+        )
+        .get() as { title: string; verse: number; credit: string };
+      expect(row).toEqual({ title: "GOD'S HIGH PLACES", verse: 19_091_014, credit: expect.stringContaining('Spurgeon') });
+    } finally {
+      db.close();
+    }
   });
 });

@@ -63,8 +63,8 @@ Phase 4 source rows (verification detail in `SIG-SRC`):
 
 | Source | Pack | Licence | Obligation | Status |
 | --- | --- | --- | --- | --- |
-| Clarke, *Promises of Scripture* (1803 ed.) | `study_signals` | Public Domain | Credit compiler + edition | `[OPEN]` parse and check against the scan |
-| Spurgeon, *Faith's Checkbook* (1889) | `study_signals` | Public Domain | Credit Spurgeon; CCEL as digitiser | `[OPEN]` confirm the CCEL text matches the 1889 scan |
+| Clarke, *Promises of Scripture* (1803 ed.) | `study_signals` | Public Domain | Credit compiler + edition | Built 2026-11-28. `[OPEN]` full reconciliation against the 1803 scan (Prov 14:19 missing in the 2009 reformat) |
+| Spurgeon, *Faith's Checkbook* (1888) | `study_signals` | Public Domain | Credit Spurgeon; CCEL as digitiser | Built 2026-11-28 (366 days, cross-checked with Spurgeon's index). `[OPEN]` spot-check wording against the 1889 scan |
 | Nave's Topical Bible (unedited) | `study_signals` | Public Domain | Credit Nave; use an unedited edition only | `[OPEN]` pick the source file |
 | Maimonides' 613 (Jewish Encyclopedia, 1906) | `study_signals` | Public Domain | Credit JE 1906; present as a Jewish enumeration | `[OPEN]` |
 | "1,050 New Testament Commands" (CAI) | `study_signals` | Copyrighted | Permission needed | `[OPEN]` owner to decide whether to ask |

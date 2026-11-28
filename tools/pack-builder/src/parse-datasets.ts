@@ -116,7 +116,8 @@ const USAGE = `Usage:
                             [--tbesg <file>] [--tbesh <file>] --out <source.json> [--content-version <v>]
   parse-datasets study-refs [--openbible <cross_references.txt>] [--theographic <dir>]
                             --out <source.json> [--content-version <v>]
-  parse-datasets signals    --clarke <clarke.html> --out <source.json> [--content-version <v>]
+  parse-datasets signals    --clarke <clarke.html> [--spurgeon <checkbook.txt>]
+                            --out <source.json> [--content-version <v>]
 `;
 
 export function main(argv: readonly string[]): void {
@@ -166,15 +167,18 @@ export function main(argv: readonly string[]): void {
       process.exitCode = 1;
       return;
     }
-    const { source, unresolved } = studySignalsSourceFromFiles(clarke, contentVersion, builtAt);
+    const spurgeon = one('--spurgeon');
+    const { source, unresolved } = studySignalsSourceFromFiles(
+      { clarkeHtml: clarke, ...(spurgeon !== undefined ? { spurgeonText: spurgeon } : {}) },
+      contentVersion,
+      builtAt,
+    );
     writeFileSync(out, JSON.stringify(source));
     process.stdout.write(
       `parse-datasets: ${source.headings.length} headings, ${source.signals.length} signals, ` +
-        `${source.collections?.length ?? 0} collections -> ${out}\n`,
+        `${source.collections?.length ?? 0} collections, ${source.dailyPromises?.length ?? 0} daily promises -> ${out}\n`,
     );
-    for (const miss of unresolved) {
-      process.stdout.write(`  unresolved: ${miss.citation} (${miss.heading}): ${miss.reason}\n`);
-    }
+    for (const miss of unresolved) process.stdout.write(`  check: ${miss}\n`);
     return;
   }
 

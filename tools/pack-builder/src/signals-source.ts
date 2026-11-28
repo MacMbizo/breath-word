@@ -4,6 +4,7 @@
 import { readFileSync } from 'node:fs';
 
 import { CLARKE_SOURCE_ID, parseClarkePromises, type ClarkeParseResult } from './datasets/clarke';
+import { SPURGEON_SOURCE_ID, parseFaithsCheckbook, type SpurgeonParseResult } from './datasets/spurgeon';
 import { STUDY_SIGNALS_PACK_ID, type StudySignalsPackSource } from './study-signals-pack';
 
 export const SCRIPTURE_SOURCE_ID = 'scripture';
@@ -11,7 +12,9 @@ export const SCRIPTURE_SOURCE_ID = 'scripture';
 export const STUDY_SIGNALS_ATTRIBUTION =
   'Promises compiled by Samuel Clarke (1684–1750), A Collection of the Promises of Scripture, under their ' +
   'Proper Heads (Boston: Munroe & Francis, 1803; public domain). Headings as reformatted by Tom Stewart ' +
-  '(Precious Bible Promises, 2009, whatsaiththescripture.com). Named collections are passages defined by Scripture.';
+  '(Precious Bible Promises, 2009, whatsaiththescripture.com). Daily promises and reflections from C. H. Spurgeon, ' +
+  "Faith's Checkbook (1888; public domain), text digitized by the Christian Classics Ethereal Library (ccel.org). " +
+  'Named collections are passages defined by Scripture.';
 
 const v = (book: number, chapter: number, verse: number): number => book * 1_000_000 + chapter * 1_000 + verse;
 
@@ -106,11 +109,56 @@ export function studySignalsSourceFromClarke(
   };
 }
 
+/** Add Spurgeon's daily promises (FR-505) to a signals source. */
+export function withFaithsCheckbook(source: StudySignalsPackSource, spurgeon: SpurgeonParseResult): StudySignalsPackSource {
+  return {
+    ...source,
+    sources: [
+      ...source.sources,
+      {
+        sourceId: SPURGEON_SOURCE_ID,
+        title: "Faith's Checkbook",
+        compiler: 'C. H. Spurgeon (1834–1892)',
+        edition: '1888 (The Cheque Book of the Bank of Faith); text digitized by the Christian Classics Ethereal Library',
+        license: 'Public Domain',
+        attributionText: "From C. H. Spurgeon's Faith's Checkbook (1888).",
+        sourceUrl: 'https://www.ccel.org/ccel/spurgeon/checkbook',
+      },
+    ],
+    // One passage per day; "Rev. 22:3, 4" is already merged into a single range by the parser.
+    dailyPromises: spurgeon.entries.map((entry) => ({
+      sourceId: SPURGEON_SOURCE_ID,
+      month: entry.month,
+      day: entry.day,
+      title: entry.title,
+      startVerseId: entry.ranges[0]?.start ?? 0,
+      endVerseId: entry.ranges[entry.ranges.length - 1]?.end ?? 0,
+      reflection: entry.reflection,
+    })),
+  };
+}
+
+export interface SignalsSourceFiles {
+  clarkeHtml: string;
+  spurgeonText?: string;
+}
+
 export function studySignalsSourceFromFiles(
-  clarkeHtmlPath: string,
+  files: SignalsSourceFiles,
   contentVersion: string,
   builtAt: string,
-): { source: StudySignalsPackSource; unresolved: ClarkeParseResult['unresolved'] } {
-  const clarke = parseClarkePromises(readFileSync(clarkeHtmlPath, 'utf8'));
-  return { source: studySignalsSourceFromClarke(clarke, contentVersion, builtAt), unresolved: clarke.unresolved };
+): { source: StudySignalsPackSource; unresolved: string[] } {
+  const clarke = parseClarkePromises(readFileSync(files.clarkeHtml, 'utf8'));
+  let source = studySignalsSourceFromClarke(clarke, contentVersion, builtAt);
+  const unresolved = clarke.unresolved.map((miss) => `Clarke ${miss.heading}: ${miss.citation} (${miss.reason})`);
+  if (files.spurgeonText !== undefined) {
+    const spurgeon = parseFaithsCheckbook(readFileSync(files.spurgeonText, 'utf8'));
+    const split = spurgeon.entries.filter((entry) => entry.ranges.length > 1);
+    if (split.length > 0) {
+      unresolved.push(...split.map((entry) => `Spurgeon ${entry.month}/${entry.day}: "${entry.citation}" spans separate passages`));
+    }
+    unresolved.push(...spurgeon.unresolved.map((miss) => `Spurgeon ${miss.date}: ${miss.citation} (${miss.reason})`));
+    source = withFaithsCheckbook(source, spurgeon);
+  }
+  return { source, unresolved };
 }
