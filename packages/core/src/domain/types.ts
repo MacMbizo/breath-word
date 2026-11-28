@@ -436,3 +436,86 @@ export interface AudioCacheEntry {
   isPinned: boolean;
   lastAccessedAt: string;
 }
+
+// ---------------------------------------------------------------------------
+// Scripture Signals (A2 §4.5 FR-501–FR-505; `study_signals` pack, B4 pack type 5)
+// ---------------------------------------------------------------------------
+
+/** One mark from a source compilation, e.g. Clarke lists Prov 3:6 under "Direction". */
+export interface VerseSignal {
+  signalId: number;
+  category: SignalCategory;
+  startVerseId: number;
+  endVerseId: number;
+  /** e.g. "Proverbs 3:6" or "Deuteronomy 28:15-68". */
+  passageReference: string;
+  sourceId: string;
+  headingId: string | null;
+  headingTitle: string | null;
+  /** Groups the ranges of one source entry ("1 Cor 15:55, 57"). */
+  entrySeq: number;
+}
+
+/** A source compilation and the credit every card from it must show (FR-501, B5 §4.4). */
+export interface SignalSourceInfo {
+  sourceId: string;
+  title: string;
+  compiler: string;
+  attributionText: string;
+  sourceUrl: string | null;
+}
+
+/** "Your part" / "His promise" split of a verse, for one translation (D1 §4.7). */
+export interface SignalCondition {
+  translationCode: string;
+  conditionVerseId: number;
+  /** The condition is the verse text `[0, conditionEndChar)` in that translation. */
+  conditionEndChar: number;
+  rule: string;
+}
+
+/** Everything the signal card shows for one mark on a verse. */
+export interface SignalCard extends VerseSignal {
+  /** Heading path from the top, e.g. ["Blessings Promised to Believers", …, "Direction"]. */
+  headingPath: string[];
+  source: SignalSourceInfo;
+  conditions: SignalCondition[];
+}
+
+/** A heading in a source's own outline (Clarke's topics, Nave's groups). */
+export interface SignalHeading {
+  headingId: string;
+  sourceId: string;
+  parentId: string | null;
+  title: string;
+  sortOrder: number;
+  /** FR-503 circumstance chip, e.g. `AFRAID`, when mapped. */
+  circumstance: string | null;
+}
+
+export interface SignalCollection {
+  collectionId: string;
+  title: string;
+  sourceId: string;
+  itemCount: number;
+}
+
+export interface SignalCollectionItem {
+  seq: number;
+  startVerseId: number;
+  endVerseId: number;
+  passageReference: string;
+  label: string | null;
+}
+
+/** FR-505 — today's promise (Faith's Checkbook). */
+export interface DailyPromise {
+  month: number;
+  day: number;
+  title: string;
+  startVerseId: number;
+  endVerseId: number;
+  passageReference: string;
+  reflection: string;
+  source: SignalSourceInfo;
+}

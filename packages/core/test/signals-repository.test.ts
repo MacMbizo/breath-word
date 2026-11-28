@@ -1,0 +1,159 @@
+// Phase 4 — Scripture Signals repository + marking rules (A2 FR-501–FR-505, D1 §4.7).
+
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+
+import { STUDY_SIGNALS_PACK_DDL } from '../src/content/pack-schema';
+import type { VerseSignal } from '../src/domain/types';
+import { isAppError } from '../src/errors/AppError';
+import { SignalsRepository } from '../src/repositories/signals-repository';
+import { computeVerseMarks, countSignalVerses } from '../src/signals/marks';
+
+import { NodeContentDbAdapter } from './helpers/node-content-db';
+import { DatabaseSync } from './helpers/node-sqlite';
+
+const tmpRoot = mkdtempSync(join(tmpdir(), 'bw-signals-'));
+const packPath = join(tmpRoot, 'study_signals.sqlite');
+
+beforeAll(() => {
+  const db = new DatabaseSync(packPath);
+  try {
+    db.exec(STUDY_SIGNALS_PACK_DDL);
+    db.prepare(
+      `INSERT INTO pack_metadata (pack_id, pack_type, schema_version, content_version, display_name, license_spdx, attribution_text, built_at)
+       VALUES ('study_signals', 'STUDY_SIGNALS', 1, '0.0.1', 'Scripture Signals', 'CC-BY-4.0', 'Clarke; Nave via BibleData', '2026-11-29T00:00:00Z')`,
+    ).run();
+    const source = db.prepare(
+      'INSERT INTO signal_sources (source_id, title, compiler, edition, license, attribution_text, source_url) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    );
+    source.run('clarke', 'Promises of Scripture', 'Samuel Clarke', '1803', 'Public Domain', "From Samuel Clarke's Collection (1803).", null);
+    source.run('nave', "Nave's Topical Bible", 'Orville J. Nave', 'BibleData', 'CC BY 4.0', "From Nave's Topical Bible.", 'https://example.test');
+    source.run('spurgeon_checkbook', "Faith's Checkbook", 'C. H. Spurgeon', '1888', 'Public Domain', 'From Spurgeon.', null);
+
+    const heading = db.prepare(
+      'INSERT INTO signal_headings (heading_id, source_id, parent_id, title, sort_order, circumstance) VALUES (?, ?, ?, ?, ?, ?)',
+    );
+    heading.run('clarke:p1', 'clarke', null, 'Blessings Promised to Believers', 1, null);
+    heading.run('clarke:p1.c1', 'clarke', 'clarke:p1', 'Promises of Temporal Blessings', 1, null);
+    heading.run('clarke:p1.c1.s7', 'clarke', 'clarke:p1.c1', 'Direction', 7, 'GUIDANCE');
+    heading.run('nave:warning', 'nave', null, 'Warnings', 1, null);
+    heading.run('nave:warning.1', 'nave', 'nave:warning', 'Warnings against disobedience', 1, null);
+
+    const signal = db.prepare(
+      `INSERT INTO verse_signals (category, start_verse_id, end_verse_id, source_id, heading_id, entry_seq, source_locator)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    );
+    signal.run('PROMISE', 20_003_006, 20_003_006, 'clarke', 'clarke:p1.c1.s7', 1, 'Proverbs 3:6'); // id 1
+    signal.run('PROMISE', 20_003_007, 20_003_008, 'clarke', 'clarke:p1.c1.s7', 2, 'Proverbs 3:7, 8'); // id 2
+    signal.run('WARNING', 5_028_015, 5_028_068, 'nave', 'nave:warning.1', 3, 'Nave: DISOBEDIENCE'); // id 3 (54 verses)
+    signal.run('PROMISE', 19_037_023, 19_037_023, 'clarke', 'clarke:p1.c1.s7', 4, 'Psalm 37:23'); // id 4
+
+    db.prepare(
+      `INSERT INTO signal_conditions (signal_id, translation_code, condition_verse_id, condition_end_char, rule)
+       VALUES (1, 'KJV', 20003006, 32, 'IMPERATIVE_AND_HE_SHALL')`,
+    ).run();
+
+    db.prepare("INSERT INTO signal_collections (collection_id, title, source_id, sort_order) VALUES ('beatitudes', 'The Beatitudes', 'clarke', 1)").run();
+    db.prepare("INSERT INTO signal_collection_items (collection_id, seq, start_verse_id, end_verse_id, label) VALUES ('beatitudes', 1, 40005003, 40005003, NULL)").run();
+
+    db.prepare(
+      `INSERT INTO daily_promises (source_id, month, day, title, start_verse_id, end_verse_id, reflection)
+       VALUES ('spurgeon_checkbook', 2, 28, 'A FEBRUARY PROMISE', 19023001, 19023001, 'Reflection text.')`,
+    ).run();
+  } finally {
+    db.close();
+  }
+});
+
+afterAll(() => rmSync(tmpRoot, { recursive: true, force: true }));
+
+let contentDb: NodeContentDbAdapter;
+let repo: SignalsRepository;
+
+beforeEach(async () => {
+  contentDb = new NodeContentDbAdapter();
+  await contentDb.attachPack('study_signals', packPath);
+  repo = new SignalsRepository({ contentDb });
+});
+
+afterEach(() => contentDb.close());
+
+describe('SignalsRepository', () => {
+  it('returns the signals that touch a chapter, with their heading', async () => {
+    const signals = await repo.getChapterSignals(20, 3);
+    expect(signals.map((s) => [s.category, s.passageReference, s.headingTitle])).toEqual([
+      ['PROMISE', 'Proverbs 3:6', 'Direction'],
+      ['PROMISE', 'Proverbs 3:7-8', 'Direction'],
+    ]);
+  });
+
+  it('builds the card for a verse: heading path, credit and the per-translation condition', async () => {
+    const [card] = await repo.getSignalCards(20_003_006, 'KJV');
+    expect(card?.headingPath).toEqual(['Blessings Promised to Believers', 'Promises of Temporal Blessings', 'Direction']);
+    expect(card?.source.attributionText).toBe("From Samuel Clarke's Collection (1803).");
+    expect(card?.conditions).toEqual([{ translationCode: 'KJV', conditionVerseId: 20_003_006, conditionEndChar: 32, rule: 'IMPERATIVE_AND_HE_SHALL' }]);
+    expect((await repo.getSignalCards(20_003_006, 'BSB'))[0]?.conditions).toEqual([]);
+  });
+
+  it('lists circumstance headings and the promises under them in source order', async () => {
+    const [guidance] = await repo.getCircumstanceHeadings('GUIDANCE');
+    expect(guidance?.title).toBe('Direction');
+    const promises = await repo.getHeadingSignals('clarke:p1', 'PROMISE');
+    expect(promises.map((p) => p.passageReference)).toEqual(['Proverbs 3:6', 'Proverbs 3:7-8', 'Psalms 37:23']);
+  });
+
+  it('lists a category across a book, collections, and the daily promise with its 29 Feb fallback', async () => {
+    expect((await repo.getBookSignals(5, 'WARNING')).map((s) => s.passageReference)).toEqual(['Deuteronomy 28:15-68']);
+    expect(await repo.getCollections()).toEqual([{ collectionId: 'beatitudes', title: 'The Beatitudes', sourceId: 'clarke', itemCount: 1 }]);
+    expect((await repo.getCollectionItems('beatitudes'))[0]?.passageReference).toBe('Matthew 5:3');
+    const leap = await repo.getDailyPromise(2, 29);
+    expect(leap?.title).toBe('A FEBRUARY PROMISE');
+    expect(leap?.source.title).toBe("Faith's Checkbook");
+    expect(await repo.getDailyPromise(3, 1)).toBeNull();
+  });
+
+  it('asks for the pack when it is not attached', async () => {
+    const bare = new SignalsRepository({ contentDb: new NodeContentDbAdapter() });
+    expect(await bare.isAvailable()).toBe(false);
+    await expect(bare.getChapterSignals(20, 3)).rejects.toSatisfy(
+      (error: unknown) => isAppError(error) && error.code === 'DB_CONTENT_PACK_NOT_ATTACHED',
+    );
+  });
+});
+
+describe('computeVerseMarks (D1 §4.7)', () => {
+  const deut28 = Array.from({ length: 68 }, (_, i) => 5_028_001 + i);
+  const signal = (id: number, category: VerseSignal['category'], start: number, end: number): VerseSignal => ({
+    signalId: id,
+    category,
+    startVerseId: start,
+    endVerseId: end,
+    passageReference: '',
+    sourceId: 's',
+    headingId: null,
+    headingTitle: null,
+    entrySeq: id,
+  });
+  const signals = [signal(1, 'WARNING', 5_028_015, 5_028_068), signal(2, 'PROMISE', 5_028_008, 5_028_008), signal(3, 'COMMAND', 5_028_001, 5_028_002)];
+
+  it('quiet style marks only the first verse of a long range', () => {
+    const marks = computeVerseMarks(signals, deut28, 'quiet');
+    expect([...marks.keys()].sort()).toEqual([5_028_001, 5_028_002, 5_028_008, 5_028_015]);
+    expect(marks.get(5_028_015)?.categories).toEqual(['WARNING']);
+  });
+
+  it('labelled style marks every verse, and focus limits to one category', () => {
+    expect(computeVerseMarks(signals, deut28, 'labelled').size).toBe(2 + 1 + 54);
+    expect([...computeVerseMarks(signals, deut28, 'labelled', 'PROMISE').keys()]).toEqual([5_028_008]);
+    expect(computeVerseMarks(signals, deut28, 'off').size).toBe(0);
+  });
+
+  it('orders several categories on one verse and counts verses for the pills', () => {
+    const both = [signal(1, 'WARNING', 5_028_015, 5_028_015), signal(2, 'PROMISE', 5_028_015, 5_028_015)];
+    expect(computeVerseMarks(both, deut28, 'quiet').get(5_028_015)?.categories).toEqual(['PROMISE', 'WARNING']);
+    expect(countSignalVerses(signals, deut28)).toEqual({ PROMISE: 1, COMMAND: 2, WARNING: 54, WISDOM: 0 });
+  });
+});
