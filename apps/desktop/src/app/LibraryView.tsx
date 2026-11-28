@@ -19,6 +19,7 @@ const PACK_TYPE_LABELS: Record<PackType, string> = {
   EXEGESIS: 'Exegesis',
   STUDY_REFS: 'Study',
   COMMENTARY: 'Commentary',
+  STUDY_SIGNALS: 'Signals',
 };
 
 const PHASE_LABELS: Record<string, string> = {

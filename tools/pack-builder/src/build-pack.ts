@@ -27,6 +27,11 @@ import {
   type StudyRefsPackSource,
 } from './study-refs-pack';
 import {
+  buildStudySignalsPackArtifacts,
+  isStudySignalsPackSource,
+  type StudySignalsPackSource,
+} from './study-signals-pack';
+import {
   assertPackMetadata,
   closeAndDiscard,
   closeQuietly,
@@ -285,7 +290,7 @@ export function loadPackSource(jsonPath: string): PackSource {
   return JSON.parse(readFileSync(jsonPath, 'utf8')) as PackSource;
 }
 
-export type AnyPackSource = PackSource | ExegesisPackSource | StudyRefsPackSource;
+export type AnyPackSource = PackSource | ExegesisPackSource | StudyRefsPackSource | StudySignalsPackSource;
 
 /** Load any normalized source JSON; the builder is chosen by `metadata.packType`. */
 export function loadAnyPackSource(jsonPath: string): AnyPackSource {
@@ -466,7 +471,8 @@ const USAGE = `Usage: pack-builder --source <pack-source.json> --out <dir> [--ba
 Builds a modular static content pack (.sqlite + .sqlite.gz + manifest.json, B4 §4.6).
 
   --source <file>          Normalized source JSON (produced by a dataset parser). A source whose
-                           metadata.packType is EXEGESIS or STUDY_REFS is built by that pack's builder.
+                           metadata.packType is EXEGESIS, STUDY_REFS or STUDY_SIGNALS is built by
+                           that pack's builder.
   --sample-exegesis        Build the tiny ${EXEGESIS_PACK_ID} sample fixture (Gen 1:1, 1 John 4:8; NOT a
                            release pack) for FR-301/302 device testing.
   --sample-study-refs      Build the tiny ${STUDY_REFS_PACK_ID} sample fixture (Romans 8 cross-refs, Ephesus
@@ -595,6 +601,13 @@ export function main(argv: readonly string[]): void {
     summary =
       `${stats.crossReferenceCount} cross-references, ${stats.entityCount} factbook entities, ` +
       `${stats.readingPlanCount} reading plans`;
+  } else if (isStudySignalsPackSource(source)) {
+    const built = buildStudySignalsPackArtifacts(source, args.out, options);
+    artifacts = built;
+    const { stats } = built;
+    summary =
+      `${stats.signalCount} signals under ${stats.headingCount} headings from ${stats.sourceCount} sources, ` +
+      `${stats.collectionCount} collections, ${stats.dailyPromiseCount} daily promises`;
   } else {
     artifacts = buildPackArtifacts(source, args.out, options);
     summary = `${source.verses.length} verses`;

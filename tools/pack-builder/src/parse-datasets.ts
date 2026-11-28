@@ -2,6 +2,7 @@
 //
 //   parse-datasets exegesis   --tagnt <file>… --tahot <file>… --tbesg <file> --tbesh <file> --out <json>
 //   parse-datasets study-refs --openbible <cross_references.txt> --theographic <dir> --out <json>
+//   parse-datasets signals    --clarke <clarke.html> --out <json>
 //
 // Then build with `pack-builder --source <json> --out <dir>`. Licence + attribution text is fixed
 // here, per B5: STEPBible is CC BY 4.0 (credit "STEPBible.org / Tyndale House, Cambridge" + licence
@@ -16,6 +17,7 @@ import { chapterExtents, defaultReadingPlans } from './datasets/reading-plans';
 import { parseStepLexicon, parseStepTaggedText } from './datasets/stepbible';
 import { parseTheographic } from './datasets/theographic';
 import { EXEGESIS_PACK_ID, type ExegesisPackSource } from './exegesis-pack';
+import { studySignalsSourceFromFiles } from './signals-source';
 import { STUDY_REFS_PACK_ID, type StudyRefsPackSource } from './study-refs-pack';
 
 export const STEPBIBLE_ATTRIBUTION =
@@ -114,6 +116,7 @@ const USAGE = `Usage:
                             [--tbesg <file>] [--tbesh <file>] --out <source.json> [--content-version <v>]
   parse-datasets study-refs [--openbible <cross_references.txt>] [--theographic <dir>]
                             --out <source.json> [--content-version <v>]
+  parse-datasets signals    --clarke <clarke.html> --out <source.json> [--content-version <v>]
 `;
 
 export function main(argv: readonly string[]): void {
@@ -131,7 +134,7 @@ export function main(argv: readonly string[]): void {
   const contentVersion = one('--content-version') ?? '1.0.0';
   const builtAt = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
 
-  if (out === undefined || (command !== 'exegesis' && command !== 'study-refs')) {
+  if (out === undefined || (command !== 'exegesis' && command !== 'study-refs' && command !== 'signals')) {
     process.stdout.write(USAGE);
     process.exitCode = 1;
     return;
@@ -153,6 +156,25 @@ export function main(argv: readonly string[]): void {
       `parse-datasets: ${source.tokens.length} tokens, ${source.lexicon.length} lexicon entries, ` +
         `${source.versificationMaps.length} versification maps (${skippedVariantWords} non-NA variant words skipped) -> ${out}\n`,
     );
+    return;
+  }
+
+  if (command === 'signals') {
+    const clarke = one('--clarke');
+    if (clarke === undefined) {
+      process.stdout.write(USAGE);
+      process.exitCode = 1;
+      return;
+    }
+    const { source, unresolved } = studySignalsSourceFromFiles(clarke, contentVersion, builtAt);
+    writeFileSync(out, JSON.stringify(source));
+    process.stdout.write(
+      `parse-datasets: ${source.headings.length} headings, ${source.signals.length} signals, ` +
+        `${source.collections?.length ?? 0} collections -> ${out}\n`,
+    );
+    for (const miss of unresolved) {
+      process.stdout.write(`  unresolved: ${miss.citation} (${miss.heading}): ${miss.reason}\n`);
+    }
     return;
   }
 

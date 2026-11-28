@@ -1,6 +1,9 @@
 // B4 §4.5 — Canonical TypeScript domain & view contracts.
 
-export type PackType = 'TRANSLATION' | 'EXEGESIS' | 'STUDY_REFS' | 'COMMENTARY';
+export type PackType = 'TRANSLATION' | 'EXEGESIS' | 'STUDY_REFS' | 'COMMENTARY' | 'STUDY_SIGNALS';
+
+/** Scripture Signals categories (A2 §4.5 FR-501), always taken from an attributed source. */
+export type SignalCategory = 'PROMISE' | 'COMMAND' | 'WARNING' | 'WISDOM';
 
 export type PrayerCategory =
   | 'ANXIETY'

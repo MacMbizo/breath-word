@@ -282,7 +282,8 @@ CREATE INDEX idx_commentary_range ON commentary_chunks(start_verse_id, end_verse
 -- ============================================================================
 -- PACK TYPE 5: SCRIPTURE SIGNALS PACK (study_signals.sqlite - Phase 4, FR-501..FR-507)
 -- Curated, attributed compilations only (SIG-SRC). Verse REFERENCES and headings, never
--- translation text, so signals work in every installed translation. DRAFT 2026-11-28.
+-- translation text, so signals work in every installed translation. Built since 2026-11-28
+-- (`STUDY_SIGNALS_PACK_DDL` in packages/core; first content: Clarke promises).
 -- ============================================================================
 CREATE TABLE signal_sources (
     source_id TEXT PRIMARY KEY,          -- e.g. 'clarke_1803', 'spurgeon_checkbook_1889', 'nave', 'je_613_1906', 'scripture'
@@ -311,7 +312,8 @@ CREATE TABLE verse_signals (
     end_verse_id INTEGER NOT NULL,
     source_id TEXT NOT NULL REFERENCES signal_sources(source_id),
     heading_id TEXT REFERENCES signal_headings(heading_id),
-    source_locator TEXT NOT NULL         -- where in the source, e.g. 'Part I, ch. 2, §6' (audit trail)
+    entry_seq INTEGER NOT NULL,          -- groups the ranges of one source entry ('1 Cor 15:55, 57' = 1 entry, 2 rows)
+    source_locator TEXT NOT NULL         -- the citation as printed in the source (audit trail)
 );
 CREATE INDEX idx_verse_signals_range ON verse_signals(start_verse_id, end_verse_id);
 CREATE INDEX idx_verse_signals_cat ON verse_signals(category, start_verse_id);

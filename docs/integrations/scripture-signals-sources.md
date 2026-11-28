@@ -1,7 +1,7 @@
 # Scripture Signals — Content Sources (Phase 4)
 
 **Document ID:** `SIG-SRC`  
-**Version:** `0.1.0`  
+**Version:** `0.2.0`  
 **Status:** `Draft — sources verified, licence review in progress`  
 **Last Updated:** `2026-11-28`  
 **Related Docs:** `A2` §4.5 (`FR-501`–`FR-508`), `B4` (Pack Type 5), `B5` §4.4, `D1` §4.7–4.8
@@ -54,6 +54,20 @@ Checked 2026-11-28 by opening each page.
 3. Parse **references and headings** into the pack. Store reflection text only where the work is PD (Spurgeon).
 4. Each signal row carries its `source_id`; the card shows the source's attribution (`FR-501`).
 
+### 4. Built so far
+
+- **Clarke promises (`study_signals` 0.1.0, 2026-11-28).** `parse-datasets signals --clarke <html>` →
+  `pack-builder --source`. Result: 229 headings (4 parts → chapters → sections → sub-headings),
+  1,642 promise entries giving 1,854 verse ranges, 0 unreadable citations. **Every reference resolves to a real
+  KJV verse** (checked against the stored KJV text). Named collections: Beatitudes, Ten Commandments, Lord's
+  Prayer, Fruit of the Spirit.
+- **Spot check against the 1803 scan:** "Direction" matches exactly, in order, including Proverbs 3:6. "Honour"
+  differs by one verse: the 2009 reformat drops **Proverbs 14:19**, which the 1803 edition lists. A full
+  reconciliation against the 1803 OCR (Roman-numeral citations, long-s spelling) is still to do before release.
+- Owner decisions applied: the conditional-split rule (gap 4) is approved; Nave's topics stand in for NT
+  commands, warnings and wisdom until the topic lists are approved; a permission request to Christian
+  Assemblies International is to be drafted.
+
 ## Open Questions
 
 - Approve the topic lists for warnings, wisdom and NT commands, and the conditional-split rule.
@@ -61,6 +75,7 @@ Checked 2026-11-28 by opening each page.
 
 ## Change Log
 
+- `0.2.0` | `2026-11-28` | Claude | §4: first `study_signals` build from Clarke (1,854 ranges, all valid KJV verses); Prov 14:19 discrepancy found; owner decisions recorded.
 - `0.1.0` | `2026-11-28` | Claude | Initial verification of Clarke, Spurgeon, Nave, Torrey, Maimonides/JE, Theographic;
   gaps listed.
 

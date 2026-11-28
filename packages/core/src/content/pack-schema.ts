@@ -246,3 +246,83 @@ CREATE TABLE reading_plan_days (
 );
 CREATE INDEX idx_plan_days ON reading_plan_days(plan_id, day_number, sequence_order);
 `.trim();
+
+/**
+ * DDL for the STUDY_SIGNALS pack `.sqlite` file (B4 §4.2, pack type 5; A2 §4.5 FR-501–FR-507).
+ * Holds verse REFERENCES and the sources' own headings — never translation text — so signals
+ * work in every installed translation. Every row names its attributed source (SIG-SRC).
+ */
+export const STUDY_SIGNALS_PACK_DDL = `
+${PACK_METADATA_DDL}
+
+CREATE TABLE signal_sources (
+    source_id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    compiler TEXT NOT NULL,
+    edition TEXT NOT NULL,
+    license TEXT NOT NULL,
+    attribution_text TEXT NOT NULL,
+    source_url TEXT
+);
+
+CREATE TABLE signal_headings (
+    heading_id TEXT PRIMARY KEY,
+    source_id TEXT NOT NULL REFERENCES signal_sources(source_id),
+    parent_id TEXT REFERENCES signal_headings(heading_id),
+    title TEXT NOT NULL,
+    sort_order INTEGER NOT NULL,
+    circumstance TEXT
+);
+CREATE INDEX idx_signal_headings_parent ON signal_headings(parent_id, sort_order);
+CREATE INDEX idx_signal_headings_circ ON signal_headings(circumstance);
+
+CREATE TABLE verse_signals (
+    signal_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    category TEXT NOT NULL CHECK (category IN ('PROMISE','COMMAND','WARNING','WISDOM')),
+    start_verse_id INTEGER NOT NULL,
+    end_verse_id INTEGER NOT NULL,
+    source_id TEXT NOT NULL REFERENCES signal_sources(source_id),
+    heading_id TEXT REFERENCES signal_headings(heading_id),
+    entry_seq INTEGER NOT NULL,
+    source_locator TEXT NOT NULL
+);
+CREATE INDEX idx_verse_signals_range ON verse_signals(start_verse_id, end_verse_id);
+CREATE INDEX idx_verse_signals_cat ON verse_signals(category, start_verse_id);
+CREATE INDEX idx_verse_signals_heading ON verse_signals(heading_id, entry_seq);
+
+CREATE TABLE signal_conditions (
+    signal_id INTEGER NOT NULL REFERENCES verse_signals(signal_id) ON DELETE CASCADE,
+    translation_code TEXT NOT NULL,
+    condition_verse_id INTEGER NOT NULL,
+    condition_end_char INTEGER NOT NULL,
+    rule TEXT NOT NULL,
+    PRIMARY KEY (signal_id, translation_code)
+);
+
+CREATE TABLE signal_collections (
+    collection_id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    source_id TEXT NOT NULL REFERENCES signal_sources(source_id),
+    sort_order INTEGER NOT NULL
+);
+
+CREATE TABLE signal_collection_items (
+    collection_id TEXT NOT NULL REFERENCES signal_collections(collection_id) ON DELETE CASCADE,
+    seq INTEGER NOT NULL,
+    start_verse_id INTEGER NOT NULL,
+    end_verse_id INTEGER NOT NULL,
+    label TEXT,
+    PRIMARY KEY (collection_id, seq)
+);
+
+CREATE TABLE daily_promises (
+    source_id TEXT NOT NULL REFERENCES signal_sources(source_id),
+    month INTEGER NOT NULL CHECK (month BETWEEN 1 AND 12),
+    day INTEGER NOT NULL CHECK (day BETWEEN 1 AND 31),
+    title TEXT NOT NULL,
+    start_verse_id INTEGER NOT NULL,
+    end_verse_id INTEGER NOT NULL,
+    reflection TEXT NOT NULL,
+    PRIMARY KEY (source_id, month, day)
+);
+`.trim();

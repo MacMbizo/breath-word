@@ -1,7 +1,7 @@
 # G3: Living Changelog
 
 **Document ID:** `G3`  
-**Version:** `1.0.52`  
+**Version:** `1.0.53`  
 **Status:** `Active`  
 **Last Updated:** `2026-11-28`  
 **Related Docs:** `G1`, `G4`, `F1`
@@ -14,6 +14,7 @@ This changelog tracks approved changes to the Breath & Word documentation suite.
 
 | Version | Date | Author | Summary |
 | --- | --- | --- | --- |
+| `v1.0.53` | `2026-11-28` | Claude | **First Scripture Signals pack built (Phase 4 step 2).** New pack type `STUDY_SIGNALS` (core `PackType`, `SignalCategory`, `STUDY_SIGNALS_PACK_DDL`; Library label "Signals" on both apps). Pack-builder: plain-English reference parser (`datasets/references.ts`), Clarke parser (`datasets/clarke.ts`), `study-signals-pack.ts` builder (every signal must name a declared, attributed source), `signals-source.ts`, `parse-datasets signals`. Real build: 229 Clarke headings, 1,854 promise ranges, all valid KJV verses, plus 4 Scripture-defined collections. 12 new tests; gate 13/13. `B4` adds `entry_seq`; `SIG-SRC` 0.2.0 records the Prov 14:19 discrepancy against the 1803 scan. |
 | `v1.0.52` | `2026-11-28` | Claude | **Phase 4 step 1: sources and pack design.** `SIG-SRC` 0.1.0 verifies Clarke's *Promises of Scripture* (1803, PD), Spurgeon's *Faith's Checkbook* (1889, PD), Nave's and Torrey's topical Bibles (PD), Maimonides' 613 via the 1906 *Jewish Encyclopedia* (PD) and Theographic events (CC BY-SA) and lists the gaps: NT commands, warnings and wisdom lists, the conditional-split rule, untyped Truth Chain links. `B5` 1.1.0 §4.4 records the owner's licence posture (non-commercial / individual-use acceptable, attribution always, re-review triggers). `B4` DRAFT Pack Type 5 `study_signals` (references only, per-translation condition splits, collections, daily promises). `G1` 1.4.0. |
 | `v1.0.51` | `2026-11-28` | Claude | **Unfolding Story joins Phase 4; mockup v2 adopted.** `A2` 1.2.0 adds `FR-508` Unfolding Story (chronological reading mode; sourced, approximate chronology); `A3` 1.1.2, `G5` 1.2.0 (29 rows), `F1`, `EXTRAS-FEAT` 0.4.0. `D1` 1.3.0 §4.8 adopts the Antigravity editorial mockup v2, now stored at `docs/design/mockups/`, as the Phase 4 visual reference, and lists what must change before build: invented source text, untyped Truth Chain links, sourced chronology, tokens only. |
 | `v1.0.50` | `2026-11-28` | Claude | **Phase 4 may start; Signals design chosen.** Owner waived the Phase 3 exit gate for starting Phase 4 (`A3` 1.1.1); Phase 3 device clauses are finished alongside and still gate Phase 5. `D1` 1.2.0 §4.7: the three mockup treatments ship as three depths of one system — quiet margin signs (default), labelled promise card with "Pray this promise", focus pills — plus a Signals style setting (Quiet · Labelled · Off) and meaningful category signs (rainbow arc, tablets, shofar, lamp). |

@@ -10,7 +10,7 @@ import { AppError } from '../errors/AppError';
 
 export const MANIFEST_VERSION = 1;
 
-const PACK_TYPES: readonly PackType[] = ['TRANSLATION', 'EXEGESIS', 'STUDY_REFS', 'COMMENTARY'];
+const PACK_TYPES: readonly PackType[] = ['TRANSLATION', 'EXEGESIS', 'STUDY_REFS', 'COMMENTARY', 'STUDY_SIGNALS'];
 
 /** One downloadable pack version, as published in `manifest.json`. */
 export interface ManifestPackEntry {
