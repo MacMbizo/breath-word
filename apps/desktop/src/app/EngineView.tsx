@@ -12,6 +12,7 @@ import {
   generatePrayerPrompt,
   type PrayerCategory,
   type PrayerPrompt,
+  type PrayerSignal,
   type PromptFramework,
 } from '@breath-and-word/core';
 
@@ -44,15 +45,25 @@ const OUTLINE =
   'rounded-pill border border-hairline px-xl py-sm font-ui text-uiSm text-ink-secondary transition hover:text-ink-primary disabled:opacity-40';
 const CARD = 'flex flex-col gap-md rounded-lg border border-hairline bg-surface p-xl';
 
-export function EngineView() {
+export interface EngineViewProps {
+  /** FR-504 — open already praying this passage ("Pray this promise" from the reader). */
+  readonly initialReference?: string;
+  readonly initialText?: string;
+  readonly signal?: PrayerSignal;
+}
+
+export function EngineView({ initialReference, initialText, signal }: EngineViewProps = {}) {
   const runtime = useCoreRuntime();
   const [userId, setUserId] = useState<string | null>(null);
   const [framework, setFramework] = useState<PromptFramework>('LECTIO_DIVINA');
   const [category, setCategory] = useState<PrayerCategory>('ANXIETY');
-  const [reference, setReference] = useState('Philippians 4:6-7');
+  const [reference, setReference] = useState(initialReference ?? 'Philippians 4:6-7');
   const [passageText, setPassageText] = useState(
-    'Do not be anxious about anything, but in every situation, by prayer and petition, with thanksgiving, present your requests to God.',
+    initialText ??
+      'Do not be anxious about anything, but in every situation, by prayer and petition, with thanksgiving, present your requests to God.',
   );
+  // The signal shapes the prayer only while the reader is still praying that same passage.
+  const praying = signal !== undefined && reference === initialReference && passageText === initialText ? signal : undefined;
   const [stageIndex, setStageIndex] = useState(0);
   const [journal, setJournal] = useState('');
   const [finished, setFinished] = useState(false);
@@ -72,8 +83,9 @@ export function EngineView() {
         passageText,
         // Privacy guardrail (B6 / C1 §4.1): personal notes are never included unless opted in.
         includeUserNotes: false,
+        ...(praying !== undefined ? { signal: praying } : {}),
       }),
-    [framework, category, reference, passageText],
+    [framework, category, reference, passageText, praying],
   );
 
   const sections = prompt.sections;

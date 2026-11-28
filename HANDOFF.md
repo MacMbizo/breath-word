@@ -2,7 +2,7 @@
 
 > **Read this first** when resuming work in a fresh session or on a new machine. It is a concise
 > orientation, **not** a replacement for the specs. Authoritative specs live in `docs/` — start at
-> `docs/G1-index.md`. The living changelog is `docs/G3-changelog.md` (currently `v1.0.55`); the
+> `docs/G1-index.md`. The living changelog is `docs/G3-changelog.md` (currently `v1.0.57`); the
 > requirements register is `docs/G5-requirements-register.md` (currently `1.1.0`).
 
 ---
@@ -94,6 +94,11 @@ apps; English Bible versions catalogued.** Everything up to `b3590c0` is pushed 
   --nave sources/signals/naves_bibledata.csv --verses sources/english/KJV.helloao-complete-json.json.gz --commandments
   sources/signals/commandments_bibledata.csv --out <json>` then `pack-builder --source <json> --out out` (0.3.0 = 2,686
   signals, 366 daily promises, 5 collections). Source HTML + 1803 OCR live in git-ignored `tools/pack-builder/sources/signals/`.
+- **Done 2026-11-29:** signals in the mobile and desktop readers (signs, pills, card, Pray this promise with
+  signal-shaped prompts, your-part / his-promise splits). Desktop verified on KJV Proverbs 3. Owner to review
+  `docs/integrations/review/signals-conditions-review-0.4.0.csv`. Phone builds point at this PC's pack server
+  (`EXPO_PUBLIC_PACK_MANIFEST_URL=http://192.168.1.8:8787/manifest.json`, `serve:packs`); the local `out/manifest.json`
+  was hand-edited to drop the synthetic `core_bsb` fixture and point downloads at that address.
 - **Build order:** source research + `B4` `study_signals` schema → pack-builder ETL (one compilation first) → core
   repository → `signal.*` tokens + contrast test → reader marks + card (mobile, desktop) → pills → prayer flows.
 

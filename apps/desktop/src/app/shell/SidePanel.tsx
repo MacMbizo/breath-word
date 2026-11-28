@@ -262,6 +262,32 @@ export function SidePanel({ tab, onSelect, onFocus, theme }: SidePanelProps) {
             className="h-4 w-4 accent-[var(--bw-accent-primary)]"
           />
         </label>
+        <span className={SECTION}>Promises, commands, warnings</span>
+        <div className="mx-xs grid grid-cols-3 gap-xxs rounded-pill bg-sunken p-xxs" role="radiogroup" aria-label="How signals show on the page">
+          {(
+            [
+              ['quiet', 'Quiet'],
+              ['labelled', 'Labelled'],
+              ['off', 'Off'],
+            ] as const
+          ).map(([value, label]) => {
+            const selected = theme.prefs.signalsStyle === value;
+            return (
+              <button
+                key={value}
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                onClick={() => theme.update({ signalsStyle: value })}
+                className={`rounded-pill py-xxs font-ui text-[11px] transition ${
+                  selected ? 'bg-surface font-semibold text-ink-primary shadow-sm' : 'text-ink-secondary hover:text-ink-primary'
+                }`}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
       </div>
     </nav>
   );

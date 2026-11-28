@@ -13,7 +13,7 @@ import { HabitsView } from './HabitsView';
 import { LibraryView } from './LibraryView';
 import { PoolsView } from './PoolsView';
 import { PrayerSessionView } from './PrayerSessionView';
-import { ReaderView } from './ReaderView';
+import { ReaderView, type PrayRequest } from './ReaderView';
 import { SearchView } from './SearchView';
 import { SidePanel, type Tab } from './shell/SidePanel';
 import { useDesktopTheme } from './shell/useDesktopTheme';
@@ -23,6 +23,8 @@ export function App() {
   const theme = useDesktopTheme();
   const [tab, setTab] = useState<Tab>('read');
   const [focusMode, setFocusMode] = useState(false);
+  /** FR-504 — a passage the reader asked to pray ("Pray this promise"); opens guided prayer on it. */
+  const [prayRequest, setPrayRequest] = useState<PrayRequest | null>(null);
   const reduceMotion = useReducedMotion();
 
   // FR-104 — Escape is the subtle exit gesture from Focus Mode (the discoverable control
@@ -55,7 +57,10 @@ export function App() {
     <div className="flex h-full bg-canvas text-ink-primary">
       <SidePanel
         tab={tab}
-        onSelect={setTab}
+        onSelect={(next) => {
+          if (next !== 'pray') setPrayRequest(null);
+          setTab(next);
+        }}
         onFocus={() => {
           setTab('read');
           setFocusMode(true);
@@ -70,14 +75,27 @@ export function App() {
           transition={{ duration: reduceMotion === true ? 0 : 0.25 }}
           className="h-full"
         >
-          {tab === 'read' && <ReaderView />}
+          {tab === 'read' && (
+            <ReaderView
+              onPray={(request) => {
+                setPrayRequest(request);
+                setTab('pray');
+              }}
+            />
+          )}
           {tab === 'search' && <SearchView />}
           {tab === 'compare' && <CompareView />}
           {tab === 'library' && <LibraryView />}
           {tab === 'breathe' && <BreathRing />}
           {tab === 'pools' && <PoolsView />}
           {tab === 'deck' && <PrayerSessionView />}
-          {tab === 'pray' && <EngineView />}
+          {tab === 'pray' && (
+            <EngineView
+              {...(prayRequest !== null
+                ? { initialReference: prayRequest.reference, initialText: prayRequest.text, signal: prayRequest.signal }
+                : {})}
+            />
+          )}
           {tab === 'vault' && <VaultView />}
           {tab === 'habits' && <HabitsView />}
           {tab === 'account' && <AccountView />}

@@ -10,10 +10,15 @@ import { useReducedMotion } from 'framer-motion';
 
 import {
   bookName,
+  computeVerseMarks,
+  countSignalVerses,
   formatCanonicalRange,
   fromCanonicalVerseId,
+  SIGNAL_CATEGORY_ORDER,
   strongsOccurrenceRank,
   type Footnote,
+  type PrayerSignal,
+  type SignalCategory,
   type SymbolTag,
   type VerseWordAlignment,
 } from '@breath-and-word/core';
@@ -24,6 +29,8 @@ import { CapturePanel } from './CapturePanel';
 import { useCoreRuntime } from './CoreRuntime';
 import { Icon } from './shell/Icon';
 import { QuickLook } from './study/QuickLook';
+import { SignalCard } from './study/SignalCard';
+import { SIGNAL_LABELS, SignalSign, signalColor } from './study/SignalSign';
 import { StudyPanel, StudyRail, type StudyTab, type WordFocus } from './study/StudyPanel';
 import { useCurrentUserId } from './study/useCurrentUserId';
 import { useCoreStore, useCoreStoreSelector } from './useCoreStore';
@@ -49,9 +56,18 @@ export interface ReaderViewProps {
   readonly focusMode?: boolean;
   /** Exit Focus Mode (the shell also wires the Escape key as the subtle exit gesture). */
   readonly onExitFocus?: () => void;
+  /** FR-504 — "Pray this promise": the shell opens guided prayer on this passage. */
+  readonly onPray?: (request: PrayRequest) => void;
 }
 
-export function ReaderView({ focusMode = false, onExitFocus }: ReaderViewProps = {}) {
+/** A passage handed from the reader to guided prayer (FR-504). */
+export interface PrayRequest {
+  readonly reference: string;
+  readonly text: string;
+  readonly signal: PrayerSignal;
+}
+
+export function ReaderView({ focusMode = false, onExitFocus, onPray }: ReaderViewProps = {}) {
   const { stores } = useCoreRuntime();
   const { location, chapter, status, error, books, translations } = useCoreStore(stores.reader);
   const prefs = useCoreStoreSelector(stores.appearance, (state) => state.prefs);
@@ -187,6 +203,33 @@ export function ReaderView({ focusMode = false, onExitFocus }: ReaderViewProps =
     [wordAlignments],
   );
 
+  // FR-501/502 — Scripture Signals for this chapter; a new chapter clears the focus and any card.
+  const chapterSignals = useCoreStoreSelector(stores.signals, (state) => state.signals);
+  const signalCards = useCoreStoreSelector(stores.signals, (state) => state.cards);
+  const [signalFocus, setSignalFocus] = useState<SignalCategory | null>(null);
+  useEffect(() => {
+    if (status !== 'ready' || location === null) return;
+    setSignalFocus(null);
+    stores.signals.getState().closeCards();
+    void stores.signals.getState().loadChapter(location.bookNumber, location.chapter);
+  }, [stores, status, locationKey, location]);
+  const verseIds = useMemo(() => (chapter?.verses ?? []).map((v) => v.canonicalVerseId), [chapter]);
+  const signalMarks = useMemo(
+    () => computeVerseMarks(chapterSignals, verseIds, signalFocus !== null ? 'labelled' : prefs.signalsStyle, signalFocus ?? undefined),
+    [chapterSignals, verseIds, prefs.signalsStyle, signalFocus],
+  );
+  const signalCounts = useMemo(() => countSignalVerses(chapterSignals, verseIds), [chapterSignals, verseIds]);
+  const showSignalPills = prefs.signalsStyle !== 'off' && SIGNAL_CATEGORY_ORDER.some((c) => signalCounts[c] > 0);
+  const labelled = signalFocus !== null || prefs.signalsStyle === 'labelled';
+  const passageText = useCallback(
+    (startVerseId: number, endVerseId: number) =>
+      (chapter?.verses ?? [])
+        .filter((v) => v.canonicalVerseId >= startVerseId && v.canonicalVerseId <= endVerseId)
+        .map((v) => v.plainText)
+        .join(' '),
+    [chapter],
+  );
+
   const symbolsByVerse = useMemo(() => {
     const map = new Map<number, SymbolTag[]>();
     for (const h of highlights) {
@@ -224,7 +267,7 @@ export function ReaderView({ focusMode = false, onExitFocus }: ReaderViewProps =
   const scripture =
     chapter !== null ? (
       <article
-        className="mx-auto font-scripture text-ink-primary"
+        className="mx-auto pl-8 font-scripture text-ink-primary"
         style={{ maxWidth: MEASURE, lineHeight: 1.75, fontSize: 'calc(var(--bw-font-size-scriptureDefault) + 1px)' }}
       >
         <header className="mb-lg mt-md flex flex-col gap-xxs">
@@ -233,21 +276,82 @@ export function ReaderView({ focusMode = false, onExitFocus }: ReaderViewProps =
             {chapterNumber}
           </span>
         </header>
+        {!focusMode && showSignalPills && (
+          <div className="mb-md flex flex-wrap gap-xs font-ui" role="tablist" aria-label="Signals in this chapter">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={signalFocus === null}
+              onClick={() => setSignalFocus(null)}
+              className={`rounded-pill border px-md py-xxs text-uiXs font-semibold transition ${
+                signalFocus === null ? 'border-ink-secondary bg-elevated text-ink-primary' : 'border-hairline-strong text-ink-secondary hover:text-ink-primary'
+              }`}
+            >
+              All
+            </button>
+            {SIGNAL_CATEGORY_ORDER.filter((category) => signalCounts[category] > 0).map((category) => {
+              const active = signalFocus === category;
+              return (
+                <button
+                  key={category}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  aria-label={`${SIGNAL_LABELS[category].many}, ${signalCounts[category]} verses`}
+                  title={SIGNAL_LABELS[category].many}
+                  onClick={() => setSignalFocus(active ? null : category)}
+                  className={`flex items-center gap-xxs rounded-pill border px-md py-xxs text-uiXs font-semibold transition ${
+                    active ? 'border-ink-secondary bg-elevated text-ink-primary' : 'border-hairline-strong text-ink-secondary hover:text-ink-primary'
+                  }`}
+                >
+                  <SignalSign category={category} size={15} />
+                  {signalCounts[category]}
+                </button>
+              );
+            })}
+          </div>
+        )}
         {chapter.verses.map((verse) => {
           const symbols = symbolsByVerse.get(verse.canonicalVerseId) ?? [];
           const wash = symbols[0];
           const isSelected = selectedVerseId === verse.canonicalVerseId;
           const isNarrated = audioVerseId === verse.canonicalVerseId;
+          const signs = focusMode ? undefined : signalMarks.get(verse.canonicalVerseId)?.categories;
+          const firstSign = signs?.[0];
+          const dimmed = !focusMode && signalFocus !== null && signs === undefined;
+          const signWash =
+            labelled && firstSign !== undefined ? `color-mix(in srgb, ${signalColor(firstSign)} 11%, transparent)` : undefined;
           return (
             <p
               key={verse.canonicalVerseId}
               id={`verse-${verse.canonicalVerseId}`}
-              className={`mb-sm rounded-sm ${isSelected ? 'outline outline-1 outline-accent' : ''} ${
+              className={`relative mb-sm rounded-sm transition-opacity ${isSelected ? 'outline outline-1 outline-accent' : ''} ${
                 isNarrated ? 'border-l-2 border-accent pl-xs' : ''
-              }`}
-              style={wash !== undefined ? { backgroundColor: `var(${inductiveCssVariable(wash)})` } : undefined}
+              } ${dimmed ? 'opacity-40' : ''} ${signWash !== undefined ? 'px-xs' : ''}`}
+              style={
+                wash !== undefined
+                  ? { backgroundColor: `var(${inductiveCssVariable(wash)})` }
+                  : signWash !== undefined
+                    ? { backgroundColor: signWash }
+                    : undefined
+              }
               aria-current={isNarrated ? 'true' : undefined}
             >
+              {signs !== undefined && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveAlignment(null);
+                    void stores.signals.getState().openCards(verse.canonicalVerseId, translationCode);
+                  }}
+                  className="absolute -left-8 top-[0.35em] flex flex-col items-center gap-[2px] rounded-sm p-[2px] hover:bg-sunken"
+                  aria-label={`${signs.map((s) => SIGNAL_LABELS[s].one).join(' and ')}, verse ${verse.verse}. Open`}
+                >
+                  {signs.slice(0, 2).map((category) => (
+                    <SignalSign key={category} category={category} size={17} />
+                  ))}
+                </button>
+              )}
               {focusMode ? (
                 <sup className="mr-xs font-ui text-uiXs text-ink-verse">{verse.verse}</sup>
               ) : (
@@ -428,7 +532,24 @@ export function ReaderView({ focusMode = false, onExitFocus }: ReaderViewProps =
           {chapter !== null && scripture}
         </div>
 
-        {chapter !== null && verseForStudy !== null && (
+        {chapter !== null && signalCards !== null && signalCards.length > 0 ? (
+          <div className="flex w-[440px] shrink-0 py-lg pr-lg">
+            <SignalCard
+              cards={signalCards}
+              passageText={passageText}
+              translationCode={translationCode}
+              onPray={(passageReference, text, signal) => {
+                stores.signals.getState().closeCards();
+                onPray?.({ reference: passageReference, text, signal });
+              }}
+              onKeep={() => {
+                stores.signals.getState().closeCards();
+                setCaptureOpen(true);
+              }}
+              onClose={() => stores.signals.getState().closeCards()}
+            />
+          </div>
+        ) : chapter !== null && verseForStudy !== null && (
           <div className={`flex shrink-0 py-lg pr-lg ${studyOpen ? 'w-[440px]' : 'w-auto items-start'}`}>
             {studyOpen ? (
               <StudyPanel

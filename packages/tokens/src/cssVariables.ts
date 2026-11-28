@@ -35,6 +35,10 @@ export function themeToCssVariables(theme: ThemeName): Record<string, string> {
     '--bw-nav-icon': t.nav.icon,
     '--bw-nav-active-bg': t.nav.activeBg,
     '--bw-nav-active-icon': t.nav.activeIcon,
+    '--bw-signal-promise': t.signal.promise,
+    '--bw-signal-command': t.signal.command,
+    '--bw-signal-warning': t.signal.warning,
+    '--bw-signal-wisdom': t.signal.wisdom,
     '--bw-shadow': hexWithAlpha(t.shadow, isDarkTheme(theme) ? 0.5 : 0.14),
     '--bw-color-scheme': isDarkTheme(theme) ? 'dark' : 'light',
     // D1 §4.3 inductive highlight washes, resolved for this theme's light/dark canvas.
