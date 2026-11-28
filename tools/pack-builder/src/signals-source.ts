@@ -6,11 +6,13 @@ import { gunzipSync } from 'node:zlib';
 
 import { CLARKE_SOURCE_ID, parseClarkePromises, type ClarkeParseResult } from './datasets/clarke';
 import { COMMANDMENTS_613_SOURCE_ID, parseCommandments613, type Commandment } from './datasets/commandments';
+import { splitCondition, type ConditionRow } from './datasets/conditions';
 import { NAVE_SOURCE_ID, parseNaveSignals, type NaveParseResult } from './datasets/nave';
 import { chapterExtents } from './datasets/reading-plans';
 import { SPURGEON_SOURCE_ID, parseFaithsCheckbook, type SpurgeonParseResult } from './datasets/spurgeon';
+import { DatabaseSync } from './node-sqlite';
 import { packSourceInvalid } from './pack-common';
-import { STUDY_SIGNALS_PACK_ID, type StudySignalsPackSource } from './study-signals-pack';
+import { STUDY_SIGNALS_PACK_ID, type SignalConditionInput, type StudySignalsPackSource } from './study-signals-pack';
 
 export const SCRIPTURE_SOURCE_ID = 'scripture';
 
@@ -256,7 +258,52 @@ export function verseIdsFromHelloao(path: string): number[] {
   return ids;
 }
 
+/**
+ * Add "your part / his promise" splits (approved rule, `datasets/conditions.ts`) for single-verse
+ * promises, computed on the exact verse text of each built translation pack, so the app's
+ * character offsets always match what it shows. Returns the splits for the owner's review list.
+ */
+export function withConditions(
+  source: StudySignalsPackSource,
+  translationPackPaths: readonly string[],
+): { source: StudySignalsPackSource; rows: ConditionRow[] } {
+  const rows: ConditionRow[] = [];
+  const byVerse = new Map<number, SignalConditionInput[]>();
+  const wanted = new Set(
+    source.signals.filter((s) => s.category === 'PROMISE' && s.startVerseId === s.endVerseId).map((s) => s.startVerseId),
+  );
+  for (const path of translationPackPaths) {
+    const db = new DatabaseSync(path, { readOnly: true });
+    try {
+      const verses = db.prepare('SELECT translation_code AS code, canonical_verse_id AS id, plain_text AS text FROM verses').all() as {
+        code: string;
+        id: number;
+        text: string;
+      }[];
+      for (const verse of verses) {
+        if (!wanted.has(verse.id)) continue;
+        const split = splitCondition(verse.text);
+        if (split === null) continue;
+        rows.push({ translationCode: verse.code, verseId: verse.id, text: verse.text, split });
+        const list = byVerse.get(verse.id) ?? [];
+        list.push({ translationCode: verse.code, conditionVerseId: verse.id, conditionEndChar: split.endChar, rule: split.rule });
+        byVerse.set(verse.id, list);
+      }
+    } finally {
+      db.close();
+    }
+  }
+  const signals = source.signals.map((signal) =>
+    signal.category === 'PROMISE' && signal.startVerseId === signal.endVerseId && byVerse.has(signal.startVerseId)
+      ? { ...signal, conditions: byVerse.get(signal.startVerseId) }
+      : signal,
+  );
+  return { source: { ...source, signals }, rows };
+}
+
 export interface SignalsSourceFiles {
+  /** Built translation packs whose verse text the conditional splits are computed on. */
+  conditionPacks?: string[];
   clarkeHtml: string;
   spurgeonText?: string;
   naveCsv?: string;
@@ -269,7 +316,7 @@ export function studySignalsSourceFromFiles(
   files: SignalsSourceFiles,
   contentVersion: string,
   builtAt: string,
-): { source: StudySignalsPackSource; unresolved: string[] } {
+): { source: StudySignalsPackSource; unresolved: string[]; conditionRows: ConditionRow[] } {
   const clarke = parseClarkePromises(readFileSync(files.clarkeHtml, 'utf8'));
   let source = studySignalsSourceFromClarke(clarke, contentVersion, builtAt);
   const unresolved = clarke.unresolved.map((miss) => `Clarke ${miss.heading}: ${miss.citation} (${miss.reason})`);
@@ -290,5 +337,11 @@ export function studySignalsSourceFromFiles(
   }
   const commandments = files.commandmentsCsv === undefined ? undefined : parseCommandments613(readFileSync(files.commandmentsCsv, 'utf8'));
   if (nave !== undefined || commandments !== undefined) source = withBibleData(source, nave, commandments);
-  return { source, unresolved };
+  let conditionRows: ConditionRow[] = [];
+  if ((files.conditionPacks ?? []).length > 0) {
+    const result = withConditions(source, files.conditionPacks ?? []);
+    source = result.source;
+    conditionRows = result.rows;
+  }
+  return { source, unresolved, conditionRows };
 }

@@ -6,7 +6,7 @@
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
-import type { SignalCard as SignalCardData } from '@breath-and-word/core';
+import { signalOpeningPrayer, type PrayerSignal, type SignalCard as SignalCardData } from '@breath-and-word/core';
 import { FONT_SIZES, MIN_TOUCH_TARGET, RADII, SPACING } from '@breath-and-word/tokens';
 
 import { makeStyles, useTheme } from '../../theme/ThemeProvider';
@@ -19,7 +19,7 @@ export interface SignalCardProps {
   /** The card's passage in the reader's translation (verses outside the open chapter are left out). */
   readonly passageText: (startVerseId: number, endVerseId: number) => string;
   readonly translationCode: string;
-  readonly onPray: (reference: string, text: string) => void;
+  readonly onPray: (reference: string, text: string, signal: PrayerSignal) => void;
   readonly onKeep: () => void;
   readonly onClose: () => void;
 }
@@ -42,6 +42,9 @@ export function SignalCard({ cards, passageText, translationCode, onPray, onKeep
   const yourPart = condition === undefined ? '' : text.slice(0, condition.conditionEndChar).trim();
   const hisPromise = condition === undefined ? '' : text.slice(condition.conditionEndChar).trim();
   const heading = card.headingPath[card.headingPath.length - 1] ?? card.headingTitle;
+  const prayerSignal: PrayerSignal =
+    condition === undefined ? { category: card.category } : { category: card.category, condition: { yourPart, hisPromise } };
+  const openingPrayer = signalOpeningPrayer(prayerSignal, card.passageReference);
   const color = colors.signal[card.category.toLowerCase() as 'promise' | 'command' | 'warning' | 'wisdom'];
 
   return (
@@ -86,12 +89,18 @@ export function SignalCard({ cards, passageText, translationCode, onPray, onKeep
             <Text style={[styles.partLabel, { color }]}>HIS PROMISE</Text>
             <Text style={styles.promise}>{hisPromise}</Text>
           </View>
+          <Text style={styles.note}>Split where the sentence itself sets the condition.</Text>
         </View>
       ) : (
         text !== '' && <Text style={styles.verse}>{text}</Text>
       )}
 
-      <Pressable onPress={() => onPray(card.passageReference, full)} accessibilityRole="button" style={styles.primary}>
+      <View style={styles.opening}>
+        <Text style={styles.partLabel}>A PRAYER TO BEGIN</Text>
+        <Text style={styles.openingText}>{openingPrayer}</Text>
+      </View>
+
+      <Pressable onPress={() => onPray(card.passageReference, full, prayerSignal)} accessibilityRole="button" style={styles.primary}>
         <Text style={styles.primaryText}>{card.category === 'PROMISE' ? 'Pray this promise' : 'Pray this'}</Text>
       </Pressable>
       <Pressable onPress={onKeep} accessibilityRole="button" style={styles.secondary}>
@@ -156,5 +165,13 @@ const useStyles = makeStyles((c, t) => ({
     backgroundColor: c.bg.elevated,
   },
   secondaryText: { fontFamily: t.fonts.ui.medium, fontSize: FONT_SIZES.uiSm + 1, color: c.text.primary },
+  note: { fontFamily: t.fonts.ui.regular, fontSize: 11, color: c.text.secondary },
+  opening: { gap: SPACING.xxs, padding: SPACING.md, borderRadius: 16, borderWidth: 1, borderColor: c.border.subtle },
+  openingText: {
+    fontFamily: t.fonts.scripture.italic,
+    fontSize: FONT_SIZES.uiSm + 1,
+    lineHeight: (FONT_SIZES.uiSm + 1) * 1.55,
+    color: c.text.primary,
+  },
   credit: { fontFamily: t.fonts.ui.regular, fontSize: 12, lineHeight: 17, color: c.text.secondary, textAlign: 'center' },
 }));

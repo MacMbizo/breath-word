@@ -8,6 +8,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 
 import { parseClarkePromises } from '../src/datasets/clarke';
 import { parseCommandments613 } from '../src/datasets/commandments';
+import { conditionReviewCsv, splitCondition } from '../src/datasets/conditions';
 import { parseNaveSignals } from '../src/datasets/nave';
 import { parseReferenceList } from '../src/datasets/references';
 import { parseFaithsCheckbook } from '../src/datasets/spurgeon';
@@ -124,7 +125,7 @@ describe('buildStudySignalsPackDatabase', () => {
   it('builds a verified pack where every signal names its source', () => {
     const path = freshPath();
     const stats = buildStudySignalsPackDatabase(source(), path);
-    expect(stats).toEqual({ sourceCount: 2, headingCount: 7, signalCount: 4, collectionCount: 4, dailyPromiseCount: 0 });
+    expect(stats).toEqual({ sourceCount: 2, headingCount: 7, signalCount: 4, collectionCount: 4, dailyPromiseCount: 0, conditionCount: 0 });
 
     const db = new DatabaseSync(path);
     try {
@@ -356,5 +357,48 @@ describe('parseCommandments613 and withBibleData', () => {
     } finally {
       db.close();
     }
+  });
+});
+
+describe('splitCondition (your part / his promise)', () => {
+  const parts = (text: string): [string, string] | null => {
+    const split = splitCondition(text);
+    return split === null ? null : [text.slice(0, split.endChar).trim(), text.slice(split.endChar).trim()];
+  };
+
+  it('splits an if-clause from its promise', () => {
+    expect(parts('If we confess our sins, he is faithful and just to forgive us our sins, and to cleanse us from all unrighteousness.')).toEqual([
+      'If we confess our sins,',
+      'he is faithful and just to forgive us our sins, and to cleanse us from all unrighteousness.',
+    ]);
+    expect(parts('If my people, which are called by my name, shall humble themselves, and pray, and seek my face, and turn from their wicked ways; then will I hear from heaven.')?.[1]).toBe(
+      'then will I hear from heaven.',
+    );
+  });
+
+  it('splits a command from the promise that follows it', () => {
+    expect(parts('In all thy ways acknowledge him, and he shall direct thy paths.')).toEqual(['In all thy ways acknowledge him,', 'and he shall direct thy paths.']);
+    expect(parts('Submit yourselves therefore to God. Resist the devil, and he will flee from you.')?.[1]).toBe('and he will flee from you.');
+  });
+
+  it('leaves statements, promises and comparisons whole', () => {
+    expect(parts('And I will make with them a covenant of peace, and they shall dwell safely in the wilderness.')).toBeNull();
+    expect(parts('As one whom his mother comforts, so I will comfort you.')).toBeNull();
+    expect(parts('The LORD is my shepherd; I shall not want.')).toBeNull();
+  });
+
+  it('stores a split with its signal and lists it for review', () => {
+    const base = studySignalsSourceFromClarke(parseClarkePromises(CLARKE_FIXTURE), '0.0.4-test', '2026-11-29T00:00:00Z');
+    const proverbs = base.signals.findIndex((s) => s.startVerseId === 20_003_006);
+    base.signals[proverbs] = {
+      ...base.signals[proverbs]!,
+      conditions: [{ translationCode: 'KJV', conditionVerseId: 20_003_006, conditionEndChar: 32, rule: 'IMPERATIVE_AND_PROMISE' }],
+    };
+    const path = freshPath();
+    expect(buildStudySignalsPackDatabase(base, path).conditionCount).toBe(1);
+    const csv = conditionReviewCsv([
+      { translationCode: 'KJV', verseId: 20_003_006, text: 'In all thy ways acknowledge him, and he shall direct thy paths.', split: { endChar: 32, rule: 'IMPERATIVE_AND_PROMISE' } },
+    ]);
+    expect(csv.split('\n')[1]).toBe('"KJV","20003006","IMPERATIVE_AND_PROMISE","In all thy ways acknowledge him,","and he shall direct thy paths."');
   });
 });

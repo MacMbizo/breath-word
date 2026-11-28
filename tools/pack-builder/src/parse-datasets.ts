@@ -17,6 +17,7 @@ import { chapterExtents, defaultReadingPlans } from './datasets/reading-plans';
 import { parseStepLexicon, parseStepTaggedText } from './datasets/stepbible';
 import { parseTheographic } from './datasets/theographic';
 import { EXEGESIS_PACK_ID, type ExegesisPackSource } from './exegesis-pack';
+import { conditionReviewCsv } from './datasets/conditions';
 import { studySignalsSourceFromFiles } from './signals-source';
 import { STUDY_REFS_PACK_ID, type StudyRefsPackSource } from './study-refs-pack';
 
@@ -118,7 +119,7 @@ const USAGE = `Usage:
                             --out <source.json> [--content-version <v>]
   parse-datasets signals    --clarke <clarke.html> [--spurgeon <checkbook.txt>]
                             [--nave <NavesTopicalDictionary.csv> --verses <translation.json.gz>]
-                            [--commandments <BibleData-Commandments.csv>]
+                            [--commandments <BibleData-Commandments.csv>] [--condition-pack <trans.sqlite>…]
                             --out <source.json> [--content-version <v>]
 `;
 
@@ -170,13 +171,14 @@ export function main(argv: readonly string[]): void {
       return;
     }
     const spurgeon = one('--spurgeon');
-    const { source, unresolved } = studySignalsSourceFromFiles(
+    const { source, unresolved, conditionRows } = studySignalsSourceFromFiles(
       {
         clarkeHtml: clarke,
         ...(spurgeon !== undefined ? { spurgeonText: spurgeon } : {}),
         ...(one('--nave') !== undefined ? { naveCsv: one('--nave')! } : {}),
         ...(one('--verses') !== undefined ? { versesJson: one('--verses')! } : {}),
         ...(one('--commandments') !== undefined ? { commandmentsCsv: one('--commandments')! } : {}),
+        conditionPacks: multi.get('--condition-pack') ?? [],
       },
       contentVersion,
       builtAt,
@@ -187,6 +189,11 @@ export function main(argv: readonly string[]): void {
         `${source.collections?.length ?? 0} collections, ${source.dailyPromises?.length ?? 0} daily promises -> ${out}\n`,
     );
     for (const miss of unresolved) process.stdout.write(`  check: ${miss}\n`);
+    if (conditionRows.length > 0) {
+      const review = `${out}.conditions-review.csv`;
+      writeFileSync(review, conditionReviewCsv(conditionRows));
+      process.stdout.write(`parse-datasets: ${conditionRows.length} your-part / his-promise splits to review -> ${review}\n`);
+    }
     return;
   }
 

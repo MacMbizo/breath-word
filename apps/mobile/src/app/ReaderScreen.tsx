@@ -23,6 +23,7 @@ import {
   SIGNAL_CATEGORY_ORDER,
   strongsOccurrenceRank,
   type Footnote,
+  type PrayerSignal,
   type SignalCategory,
   type SymbolTag,
   type TranslationSummary,
@@ -234,9 +235,17 @@ export function ReaderScreen({ start }: ReaderScreenProps = {}) {
     [chapter],
   );
   const praySignal = useCallback(
-    (passageReference: string, text: string) => {
+    (passageReference: string, text: string, signal: PrayerSignal) => {
       closeSignals();
-      router.push({ pathname: '/prayer-engines', params: { reference: passageReference, text } });
+      router.push({
+        pathname: '/prayer-engines',
+        params: {
+          reference: passageReference,
+          text,
+          signal: signal.category,
+          ...(signal.condition !== undefined ? { yourPart: signal.condition.yourPart, hisPromise: signal.condition.hisPromise } : {}),
+        },
+      });
     },
     [router, closeSignals],
   );

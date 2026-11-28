@@ -14,6 +14,7 @@ import {
   generatePrayerPrompt,
   type PrayerCategory,
   type PrayerPrompt,
+  type PrayerSignal,
   type PromptFramework,
 } from '@breath-and-word/core';
 import { FONT_FACES, FONT_SIZES, LINE_HEIGHTS, MIN_TOUCH_TARGET, RADII, SPACING } from '@breath-and-word/tokens';
@@ -44,9 +45,11 @@ export interface EngineScreenProps {
   /** FR-504 — open already praying this passage ("Pray this promise" from a signal card). */
   readonly initialReference?: string;
   readonly initialText?: string;
+  /** The kind of signal being prayed (and its your-part / his-promise halves). */
+  readonly signal?: PrayerSignal;
 }
 
-export function EngineScreen({ initialReference, initialText }: EngineScreenProps = {}) {
+export function EngineScreen({ initialReference, initialText, signal }: EngineScreenProps = {}) {
   const styles = useStyles();
   const { colors: THEME } = useTheme();
   const runtime = useCoreRuntime();
@@ -68,6 +71,8 @@ export function EngineScreen({ initialReference, initialText }: EngineScreenProp
     void runtime.repositories.identity.getOrCreateCurrentUserId().then(setUserId);
   }, [runtime]);
 
+  // The signal shapes the prayer only while the reader is still praying that same passage.
+  const praying = signal !== undefined && reference === initialReference && passageText === initialText ? signal : undefined;
   const prompt: PrayerPrompt = useMemo(
     () =>
       generatePrayerPrompt({
@@ -77,8 +82,9 @@ export function EngineScreen({ initialReference, initialText }: EngineScreenProp
         passageText,
         // Privacy guardrail (B6 / C1 §4.1): personal notes are never included unless opted in.
         includeUserNotes: false,
+        ...(praying !== undefined ? { signal: praying } : {}),
       }),
-    [framework, category, reference, passageText],
+    [framework, category, reference, passageText, praying],
   );
 
   const sections = prompt.sections;

@@ -66,6 +66,16 @@ export interface VerseSignalInput {
   entrySeq: number;
   /** Where in the source this entry is, for audit (e.g. the citation as printed). */
   sourceLocator: string;
+  /** "Your part / His promise" splits for this signal, one per translation (approved rule). */
+  conditions?: SignalConditionInput[];
+}
+
+export interface SignalConditionInput {
+  translationCode: string;
+  conditionVerseId: number;
+  /** The condition is the verse text `[0, conditionEndChar)` in that translation. */
+  conditionEndChar: number;
+  rule: string;
 }
 
 export interface SignalCollectionInput {
@@ -103,6 +113,8 @@ export interface StudySignalsPackBuildStats {
   signalCount: number;
   collectionCount: number;
   dailyPromiseCount: number;
+  /** "Your part / His promise" splits across all translations. */
+  conditionCount: number;
 }
 
 function text(value: unknown, where: string): string {
@@ -217,6 +229,18 @@ export function buildStudySignalsPackDatabase(
       headingId,
       entrySeq: positiveInt(s.entrySeq, `${at}.entrySeq`),
       locator: text(s.sourceLocator, `${at}.sourceLocator`),
+      conditions: array<SignalConditionInput>(s.conditions ?? [], `${at}.conditions`).map((c, i) => {
+        const where = `${at}.conditions[${i}]`;
+        if (!isStrictCanonicalVerseId(c.conditionVerseId) || c.conditionVerseId < start || c.conditionVerseId > end) {
+          throw packSourceInvalid(`${where}.conditionVerseId must be a verse of this signal.`);
+        }
+        return {
+          code: text(c.translationCode, `${where}.translationCode`),
+          verseId: c.conditionVerseId,
+          endChar: positiveInt(c.conditionEndChar, `${where}.conditionEndChar`),
+          rule: text(c.rule, `${where}.rule`),
+        };
+      }),
     };
   });
 
@@ -295,7 +319,18 @@ export function buildStudySignalsPackDatabase(
       `INSERT INTO verse_signals (category, start_verse_id, end_verse_id, source_id, heading_id, entry_seq, source_locator)
        VALUES (?, ?, ?, ?, ?, ?, ?)`,
     );
-    for (const s of signals) insertSignal.run(s.category, s.start, s.end, s.sourceId, s.headingId, s.entrySeq, s.locator);
+    const insertCondition = db.prepare(
+      `INSERT INTO signal_conditions (signal_id, translation_code, condition_verse_id, condition_end_char, rule)
+       VALUES (?, ?, ?, ?, ?)`,
+    );
+    let conditionCount = 0;
+    for (const s of signals) {
+      const { lastInsertRowid } = insertSignal.run(s.category, s.start, s.end, s.sourceId, s.headingId, s.entrySeq, s.locator);
+      for (const c of s.conditions) {
+        insertCondition.run(lastInsertRowid, c.code, c.verseId, c.endChar, c.rule);
+        conditionCount += 1;
+      }
+    }
 
     const insertCollection = db.prepare(
       'INSERT INTO signal_collections (collection_id, title, source_id, sort_order) VALUES (?, ?, ?, ?)',
@@ -334,6 +369,7 @@ export function buildStudySignalsPackDatabase(
       signalCount: signals.length,
       collectionCount: collections.length,
       dailyPromiseCount: daily.length,
+      conditionCount,
     };
   } catch (error) {
     closeAndDiscard(db, sqlitePath);

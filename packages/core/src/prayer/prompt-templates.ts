@@ -9,7 +9,16 @@
 // `includeUserNotes === true`; otherwise `optionalUserContext` is ignored entirely and never
 // appears in the output.
 
-import type { PrayerCategory, PrayerFramework } from '../domain/types';
+import type { PrayerCategory, PrayerFramework, SignalCategory } from '../domain/types';
+
+/**
+ * FR-504 — praying a Scripture Signal: the kind of word it is, and (for a promise with a condition)
+ * the two halves the card showed. Shapes the prayer; never invents scripture.
+ */
+export interface PrayerSignal {
+  readonly category: SignalCategory;
+  readonly condition?: { readonly yourPart: string; readonly hisPromise: string };
+}
 
 /** The four guided engines that generate prompts; the FR-203 rotation deck has none. */
 export type PromptFramework = Exclude<PrayerFramework, 'DECK'>;
@@ -39,6 +48,8 @@ export interface PrayerPromptRequest {
   readonly includeUserNotes: boolean;
   /** Decrypted personal note (≤500 chars); ignored unless `includeUserNotes === true`. */
   readonly optionalUserContext?: string | null;
+  /** FR-504 — set when praying from a signal card ("Pray this promise"). */
+  readonly signal?: PrayerSignal;
 }
 
 /** One stage of a guided flow — mirrors `C1`'s `sections[]` element. */
@@ -87,6 +98,12 @@ export function generatePrayerPrompt(request: PrayerPromptRequest): PrayerPrompt
   const context = resolveUserContext(request);
   const quote = excerpt === '' ? reference : `"${excerpt}" (${reference})`;
 
+  const signal = request.signal;
+  if (signal !== undefined) {
+    const sections = SIGNAL_SECTIONS[request.framework]({ quote, reference, context, signal });
+    return { mode: 'PRAYER_PROMPT', source: 'OFFLINE_TEMPLATE', prayerText: signalPrayerText(signal, reference, context), sections };
+  }
+
   const sections = FRAMEWORK_SECTIONS[request.framework]({ categoryNoun, framing, quote, context, reference });
 
   return {
@@ -95,6 +112,129 @@ export function generatePrayerPrompt(request: PrayerPromptRequest): PrayerPrompt
     prayerText: buildPrayerText({ categoryNoun, framing, reference, context }),
     sections,
   };
+}
+
+// ---------------------------------------------------------------------------
+// FR-504 — praying a promise, command, warning or wisdom (A2 §4.5): thanksgiving and claiming for a
+// promise, surrender and help to obey for a command, confession and protection for a warning, and
+// asking for understanding for wisdom.
+// ---------------------------------------------------------------------------
+
+interface SignalContext {
+  readonly reference: string;
+  readonly quote: string;
+  readonly context: string | null;
+  readonly signal: PrayerSignal;
+}
+
+/** The heart of each kind of prayer, in the words a guided stage can use. */
+const SIGNAL_RESPONSE: Record<SignalCategory, { thank: string; ask: string; rest: string; release: string }> = {
+  PROMISE: {
+    thank: 'Thank God that He has promised this and that He keeps His word.',
+    ask: 'Ask Him to fulfil this promise in your life today, and tell Him where you most need it.',
+    rest: 'Rest in His faithfulness: the One who promised is faithful.',
+    release: 'your doubt that He will keep His word',
+  },
+  COMMAND: {
+    thank: 'Thank God that His commands are for your good.',
+    ask: 'Ask for grace to obey: name one place today where you will live this out.',
+    rest: 'Rest in His help: what He asks of you, He gives strength to do.',
+    release: 'your resistance and your own way',
+  },
+  WARNING: {
+    thank: 'Thank God that He warns those He loves.',
+    ask: 'Confess where you have drifted toward this, and ask Him to guard your steps.',
+    rest: 'Rest in His mercy: He forgives and restores those who turn to Him.',
+    release: 'the path He is warning you away from',
+  },
+  WISDOM: {
+    thank: 'Thank God that He gives wisdom generously to those who ask.',
+    ask: 'Ask Him for understanding to live this out in the choices in front of you.',
+    rest: 'Rest in His guidance: He will make your way plain.',
+    release: 'your reliance on your own understanding',
+  },
+};
+
+/** For a promise with a condition: name the reader's part, then claim His promise. */
+function conditionSteps(signal: PrayerSignal): { yourPart: string; hisPromise: string } | null {
+  const c = signal.condition;
+  if (signal.category !== 'PROMISE' || c === undefined) return null;
+  const tidy = (text: string): string => clip(text.trim(), 140).replace(/[.,;:]$/, '');
+  return {
+    yourPart: `Your part: "${tidy(c.yourPart)}".`,
+    hisPromise: `His promise: "${tidy(c.hisPromise)}". Thank Him that He will.`,
+  };
+}
+
+const SIGNAL_SECTIONS: Record<PromptFramework, (ctx: SignalContext) => PrayerPromptSection[]> = {
+  LECTIO_DIVINA: (ctx) => {
+    const steps = conditionSteps(ctx.signal);
+    const r = SIGNAL_RESPONSE[ctx.signal.category];
+    return [
+      { stage: 'Lectio', prompt: `Read ${ctx.quote} slowly, listening for the word that is meant for you today.` },
+      { stage: 'Meditatio', prompt: steps === null ? r.thank : `${steps.yourPart} Ask for grace to do it. ${steps.hisPromise}` },
+      { stage: 'Oratio', prompt: withContext(r.ask, ctx.context) },
+      { stage: 'Contemplatio', prompt: r.rest },
+    ];
+  },
+  THREE_RS: (ctx) => {
+    const r = SIGNAL_RESPONSE[ctx.signal.category];
+    const steps = conditionSteps(ctx.signal);
+    return [
+      { stage: 'Rejoice', prompt: `Rejoice in ${ctx.quote}. ${r.thank}` },
+      { stage: 'Repent', prompt: steps === null ? `Repent of ${r.release}.` : `${steps.yourPart} Repent where you have not.` },
+      { stage: 'Request', prompt: withContext(steps === null ? r.ask : `${steps.hisPromise} ${r.ask}`, ctx.context) },
+    ];
+  },
+  ACTS: (ctx) => {
+    const r = SIGNAL_RESPONSE[ctx.signal.category];
+    const steps = conditionSteps(ctx.signal);
+    return [
+      { stage: 'Adoration', prompt: `Adore God as the One who speaks in ${ctx.reference}.` },
+      { stage: 'Confession', prompt: steps === null ? `Confess ${r.release}.` : `${steps.yourPart} Confess where you have fallen short of it.` },
+      { stage: 'Thanksgiving', prompt: steps === null ? r.thank : steps.hisPromise },
+      { stage: 'Supplication', prompt: withContext(r.ask, ctx.context) },
+    ];
+  },
+  BREATH: (ctx) => [
+    { stage: 'Inhale', prompt: `Breathe in slowly, receiving ${ctx.quote}.` },
+    { stage: 'Exhale', prompt: `Breathe out slowly, releasing ${SIGNAL_RESPONSE[ctx.signal.category].release} to God.` },
+  ],
+};
+
+const SIGNAL_OPENING: Record<SignalCategory, (reference: string) => string> = {
+  PROMISE: (ref) => `Faithful Father, You have spoken a promise in ${ref}, and You keep every word You speak.`,
+  COMMAND: (ref) => `Lord, You have shown me Your way in ${ref}. I want to walk in it.`,
+  WARNING: (ref) => `Holy Father, You warn me in ${ref} because You love me.`,
+  WISDOM: (ref) => `Father of lights, You give wisdom in ${ref} to all who ask.`,
+};
+
+const SIGNAL_CLOSING: Record<SignalCategory, string> = {
+  PROMISE: 'I take You at Your word today. Let me live in the confidence that You will do what You have said.',
+  COMMAND: 'Give me a willing heart and the strength to obey, through Christ who strengthens me.',
+  WARNING: 'Turn my feet from every path that leads away from You, and keep me close to You.',
+  WISDOM: 'Make me wise in the choices in front of me, and let my life honour You.',
+};
+
+/** The opening prayer for a signal card or a guided session (FR-504). */
+function signalPrayerText(signal: PrayerSignal, reference: string, context: string | null): string {
+  const c = signal.category === 'PROMISE' ? signal.condition : undefined;
+  // Scripture is quoted exactly as the reader's translation has it, never re-worded into the prayer.
+  const middle =
+    c === undefined
+      ? ''
+      : ` You ask of me: "${clip(c.yourPart, 120).replace(/[,;:]\s*$/, '')}." And You promise: "${clip(c.hisPromise, 120)
+          .replace(/^(and|so|then)\s+/i, '')
+          .replace(/[.;:,]\s*$/, '')}."`;
+  return withContext(`${SIGNAL_OPENING[signal.category](reference)}${middle} ${SIGNAL_CLOSING[signal.category]}`, context);
+}
+
+/**
+ * FR-504 — the short opening prayer the signal card shows under "A prayer to begin". Pure and
+ * offline; the same words open the guided session.
+ */
+export function signalOpeningPrayer(signal: PrayerSignal, reference: string): string {
+  return signalPrayerText(signal, reference, null);
 }
 
 interface SectionContext {

@@ -10,6 +10,7 @@ import type { PrayerCategory } from '../src/domain/types';
 import {
   MAX_USER_CONTEXT_CHARS,
   generatePrayerPrompt,
+  signalOpeningPrayer,
   type PrayerPromptRequest,
   type PromptFramework,
 } from '../src/prayer/prompt-templates';
@@ -126,5 +127,40 @@ describe('generatePrayerPrompt privacy guardrail (B6 / C1 §4.1)', () => {
       (category) => generatePrayerPrompt(request({ category })).sections[1]!.prompt,
     );
     expect(new Set(texts).size).toBe(categories.length);
+  });
+});
+
+describe('FR-504 signal prayers', () => {
+  const base = {
+    framework: 'ACTS' as const,
+    category: 'GUIDANCE' as const,
+    passageReference: 'Proverbs 3:6',
+    passageText: 'In all thy ways acknowledge him, and he shall direct thy paths.',
+    includeUserNotes: false,
+  };
+  const condition = { yourPart: 'In all thy ways acknowledge him,', hisPromise: 'and he shall direct thy paths.' };
+
+  it('prays a promise with its condition, quoting both halves exactly', () => {
+    const prompt = generatePrayerPrompt({ ...base, signal: { category: 'PROMISE', condition } });
+    expect(prompt.sections.map((s) => s.stage)).toEqual(['Adoration', 'Confession', 'Thanksgiving', 'Supplication']);
+    expect(prompt.sections[1]?.prompt).toContain('Your part: "In all thy ways acknowledge him".');
+    expect(prompt.sections[2]?.prompt).toBe('His promise: "and he shall direct thy paths". Thank Him that He will.');
+    expect(prompt.prayerText).toContain('And You promise: "he shall direct thy paths."');
+  });
+
+  it('shapes each kind of signal differently and stays deterministic', () => {
+    const kinds = (['PROMISE', 'COMMAND', 'WARNING', 'WISDOM'] as const).map(
+      (category) => generatePrayerPrompt({ ...base, framework: 'THREE_RS', signal: { category } }).sections[1]?.prompt,
+    );
+    expect(new Set(kinds).size).toBe(4);
+    expect(signalOpeningPrayer({ category: 'COMMAND' }, 'John 13:34')).toBe(signalOpeningPrayer({ category: 'COMMAND' }, 'John 13:34'));
+    expect(signalOpeningPrayer({ category: 'WARNING' }, 'Deuteronomy 28:15-68')).toMatch(/^Holy Father, You warn me in Deuteronomy 28:15-68/);
+  });
+
+  it('ignores a condition on anything but a promise, and never leaks notes without consent', () => {
+    const command = generatePrayerPrompt({ ...base, signal: { category: 'COMMAND', condition } });
+    expect(command.prayerText).not.toContain('Your part');
+    const gated = generatePrayerPrompt({ ...base, optionalUserContext: 'private', signal: { category: 'PROMISE' } });
+    expect(JSON.stringify(gated)).not.toContain('private');
   });
 });
