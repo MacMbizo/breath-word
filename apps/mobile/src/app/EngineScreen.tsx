@@ -40,16 +40,23 @@ const CATEGORIES: readonly { key: PrayerCategory; label: string }[] = [
   { key: 'CUSTOM', label: 'Other' },
 ];
 
-export function EngineScreen() {
+export interface EngineScreenProps {
+  /** FR-504 — open already praying this passage ("Pray this promise" from a signal card). */
+  readonly initialReference?: string;
+  readonly initialText?: string;
+}
+
+export function EngineScreen({ initialReference, initialText }: EngineScreenProps = {}) {
   const styles = useStyles();
   const { colors: THEME } = useTheme();
   const runtime = useCoreRuntime();
   const [userId, setUserId] = useState<string | null>(null);
   const [framework, setFramework] = useState<PromptFramework>('LECTIO_DIVINA');
   const [category, setCategory] = useState<PrayerCategory>('ANXIETY');
-  const [reference, setReference] = useState('Philippians 4:6-7');
+  const [reference, setReference] = useState(initialReference ?? 'Philippians 4:6-7');
   const [passageText, setPassageText] = useState(
-    'Do not be anxious about anything, but in every situation, by prayer and petition, with thanksgiving, present your requests to God.',
+    initialText ??
+      'Do not be anxious about anything, but in every situation, by prayer and petition, with thanksgiving, present your requests to God.',
   );
   const [stageIndex, setStageIndex] = useState(0);
   const [journal, setJournal] = useState('');

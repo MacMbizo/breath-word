@@ -95,6 +95,39 @@ export function ReadingSettingsSheet({ visible, onClose, onFocusMode }: { visibl
       </View>
 
       <View style={styles.section}>
+        <Text style={styles.label}>Promises, commands and warnings</Text>
+        <View style={styles.segmented} accessibilityRole="radiogroup">
+          {(
+            [
+              ['quiet', 'Quiet'],
+              ['labelled', 'Labelled'],
+              ['off', 'Off'],
+            ] as const
+          ).map(([value, label]) => {
+            const selected = prefs.signalsStyle === value;
+            return (
+              <Pressable
+                key={value}
+                onPress={() => update({ signalsStyle: value })}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: selected }}
+                style={[styles.segment, selected && styles.segmentSelected]}
+              >
+                <Text style={[styles.segmentText, selected && styles.segmentTextSelected]}>{label}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        <Text style={styles.rowDetail}>
+          {prefs.signalsStyle === 'quiet'
+            ? 'A small sign beside each verse. Tap it to see the promise and pray it.'
+            : prefs.signalsStyle === 'labelled'
+              ? 'Every marked verse sits on a soft colour, so they stand out as you read.'
+              : 'No signs on the page.'}
+        </Text>
+      </View>
+
+      <View style={styles.section}>
         <Text style={styles.label}>Text size</Text>
         <View style={styles.sizeRow}>
           <Pressable

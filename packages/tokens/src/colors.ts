@@ -50,6 +50,13 @@ export interface ColorTheme {
     readonly activeBg: string;
     readonly activeIcon: string;
   };
+  /** Scripture Signals signs and labels (D1 §4.7): always paired with a shape, never colour alone. */
+  readonly signal: {
+    readonly promise: string;
+    readonly command: string;
+    readonly warning: string;
+    readonly wisdom: string;
+  };
   /** Base colour for drop shadows (alpha is applied by the platform). */
   readonly shadow: string;
 }
@@ -67,6 +74,7 @@ export const COLORS: Record<ThemeName, ColorTheme> = {
     accent: { primary: '#3E6B5E', wash: '#D6E3DC', onWash: '#1F3A32', rubric: '#7A2E24', breathGlow: '#5E8A7C' },
     border: { subtle: '#DCCFB9', strong: '#C9B79C' },
     nav: { bg: '#2A211A', icon: '#D9CCB6', activeBg: '#3E6B5E', activeIcon: '#FFFFFF' },
+    signal: { promise: '#80560A', command: '#3E6B5E', warning: '#8C2B20', wisdom: '#45527F' },
     shadow: '#2A211A',
   },
   selah: {
@@ -81,6 +89,7 @@ export const COLORS: Record<ThemeName, ColorTheme> = {
     accent: { primary: '#3E6B5E', wash: '#D6E6DF', onWash: '#1F3A32', rubric: '#3E6B5E', breathGlow: '#7FA89A' },
     border: { subtle: '#E2E5E1', strong: '#CBD1CC' },
     nav: { bg: '#1E2320', icon: '#C9D3CE', activeBg: '#3E6B5E', activeIcon: '#FFFFFF' },
+    signal: { promise: '#8A5D0C', command: '#3E6B5E', warning: '#9A3B2E', wisdom: '#4B5A8A' },
     shadow: '#1E2320',
   },
   lamplight: {
@@ -95,6 +104,7 @@ export const COLORS: Record<ThemeName, ColorTheme> = {
     accent: { primary: '#E0A458', wash: '#E0A458', onWash: '#12100E', rubric: '#E8806B', breathGlow: '#E0A458' },
     border: { subtle: '#2B2621', strong: '#3A332B' },
     nav: { bg: '#2A2520', icon: '#C9BEAF', activeBg: '#E0A458', activeIcon: '#12100E' },
+    signal: { promise: '#E8B96A', command: '#8CC5B0', warning: '#EE9580', wisdom: '#AEB9E8' },
     shadow: '#000000',
   },
 };

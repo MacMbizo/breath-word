@@ -35,6 +35,11 @@ function pairs(t: ColorTheme): [string, string, string, number][] {
     ['rubric on canvas', t.accent.rubric, t.bg.canvas, 3],
     ['nav icon on pill', t.nav.icon, t.nav.bg, 4.5],
     ['active nav icon', t.nav.activeIcon, t.nav.activeBg, 4.5],
+    // Signal labels are small text, so they meet the body-text bar on every page surface.
+    ...(['promise', 'command', 'warning', 'wisdom'] as const).flatMap((k): [string, string, string, number][] => [
+      [`${k} sign on canvas`, t.signal[k], t.bg.canvas, 4.5],
+      [`${k} sign on surface`, t.signal[k], t.bg.surface, 4.5],
+    ]),
   ];
 }
 

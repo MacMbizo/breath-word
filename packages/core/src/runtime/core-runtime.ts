@@ -23,6 +23,7 @@ import { PrayerEngineRepository } from '../repositories/prayer-engine-repository
 import { PrayerPoolRepository } from '../repositories/prayer-pool-repository';
 import { ReaderRepository } from '../repositories/reader-repository';
 import { ReadingPlanRepository } from '../repositories/reading-plan-repository';
+import { SignalsRepository } from '../repositories/signals-repository';
 import { StudyRefsRepository } from '../repositories/study-refs-repository';
 import { VaultRepository } from '../repositories/vault-repository';
 import { NoteSearchIndex } from '../search/note-search';
@@ -33,6 +34,7 @@ import { createAppearanceStore, type AppearanceStore } from '../stores/appearanc
 import { createPackStore, type PackStore } from '../stores/pack-store';
 import { createPrayerStore, type PrayerStore } from '../stores/prayer-store';
 import { createReaderStore, type ReaderStore } from '../stores/reader-store';
+import { createSignalsStore, type SignalsStore } from '../stores/signals-store';
 import { createStudyStore, type StudyStore } from '../stores/study-store';
 import { createSyncStore, type SyncStore } from '../stores/sync-store';
 import { createVaultStore, type VaultStore } from '../stores/vault-store';
@@ -66,6 +68,8 @@ export interface CoreRepositories {
   readonly inductive: InductiveStudyRepository;
   /** FR-305 — portable normalized vector stylus ink canvases (`ADR-003`). */
   readonly ink: InkCanvasRepository;
+  /** FR-501–FR-505 — Scripture Signals: curated promises, commands, warnings, wisdom; daily promise. */
+  readonly signals: SignalsRepository;
   /** FR-106 — synchronized audio narration metadata, verse timestamps & local LRU cache. */
   readonly audio: AudioRepository;
 }
@@ -93,6 +97,8 @@ export interface CoreStores {
   readonly study: StudyStore;
   /** FR-106 — synchronized narration playback, active verse sync, ambient mixer & sleep timer. */
   readonly audio: AudioStore;
+  /** FR-501–FR-505 — Scripture Signals for the open chapter, the tapped verse's cards, daily promise. */
+  readonly signals: SignalsStore;
 }
 
 /** The wired core, ready for the UI to consume. */
@@ -185,6 +191,7 @@ export function initCoreRuntime(options: InitCoreRuntimeOptions): CoreRuntime {
       contentDb: adapters.contentDb,
       ...studyRefsOpt,
     }),
+    signals: new SignalsRepository({ contentDb: adapters.contentDb }),
     inductive: new InductiveStudyRepository({
       userDb: adapters.userDb,
       localDevice: adapters.localDevice,
@@ -231,6 +238,7 @@ export function initCoreRuntime(options: InitCoreRuntimeOptions): CoreRuntime {
       repository: repositories.audio,
       emitter: events,
     }),
+    signals: createSignalsStore(repositories.signals),
   };
 
   return { adapters, repositories, stores, noteSearch, events };

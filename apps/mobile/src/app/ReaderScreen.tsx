@@ -18,8 +18,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
   bookName,
+  computeVerseMarks,
+  countSignalVerses,
+  SIGNAL_CATEGORY_ORDER,
   strongsOccurrenceRank,
   type Footnote,
+  type SignalCategory,
   type SymbolTag,
   type TranslationSummary,
   type Verse,
@@ -37,6 +41,8 @@ import { useNavClearance } from './nav/FloatingNav';
 import { Icon } from './nav/Icon';
 import { PassageSheet } from './reader/PassageSheet';
 import { ReadingSettingsSheet } from './reader/ReadingSettingsSheet';
+import { SignalCard } from './reader/SignalCard';
+import { SIGNAL_LABELS, SignalSign } from './reader/SignalSign';
 import { WordCard } from './reader/WordCard';
 import { useCurrentUserId } from './study/useCurrentUserId';
 import { useCoreStore, useCoreStoreSelector } from './useCoreStore';
@@ -82,6 +88,10 @@ export function ReaderScreen({ start }: ReaderScreenProps = {}) {
   const highlights = useCoreStoreSelector(runtime.stores.study, (state) => state.highlights);
   const wordAlignments = useCoreStoreSelector(runtime.stores.study, (state) => state.wordAlignments);
   const narratedVerseId = useCoreStoreSelector(runtime.stores.audio, (state) => state.activeVerseId);
+  // FR-501/502 — Scripture Signals for the open chapter and the tapped verse's cards.
+  const chapterSignals = useCoreStoreSelector(runtime.stores.signals, (state) => state.signals);
+  const signalCards = useCoreStoreSelector(runtime.stores.signals, (state) => state.cards);
+  const [signalFocus, setSignalFocus] = useState<SignalCategory | null>(null);
 
   const [translationsReady, setTranslationsReady] = useState(false);
   const [passageOpen, setPassageOpen] = useState(false);
@@ -189,6 +199,48 @@ export function ReaderScreen({ start }: ReaderScreenProps = {}) {
     void runtime.stores.study.getState().loadRangeAlignments(packId, translationCode, firstVerseId, lastVerseId);
   }, [runtime, packId, translationCode, firstVerseId, lastVerseId]);
 
+  // FR-501 — signals for this chapter; a new chapter clears the focus filter and any open card.
+  useEffect(() => {
+    if (status !== 'ready' || location === null) return;
+    setSignalFocus(null);
+    runtime.stores.signals.getState().closeCards();
+    void runtime.stores.signals.getState().loadChapter(location.bookNumber, location.chapter);
+  }, [runtime, status, locationKey]);
+
+  const signalsStyle = theme.prefs.signalsStyle;
+  const verseIds = useMemo(() => (chapter?.verses ?? []).map((v) => v.canonicalVerseId), [chapter]);
+  const signalMarks = useMemo(
+    // Focusing a category (the pills) shows every verse of it, whatever the page style.
+    () => computeVerseMarks(chapterSignals, verseIds, signalFocus !== null ? 'labelled' : signalsStyle, signalFocus ?? undefined),
+    [chapterSignals, verseIds, signalsStyle, signalFocus],
+  );
+  const signalCounts = useMemo(() => countSignalVerses(chapterSignals, verseIds), [chapterSignals, verseIds]);
+  const showSignalPills = signalsStyle !== 'off' && SIGNAL_CATEGORY_ORDER.some((c) => signalCounts[c] > 0);
+
+  const openSignals = useCallback(
+    (canonicalVerseId: number) => {
+      setActiveWord(null);
+      void runtime.stores.signals.getState().openCards(canonicalVerseId, translationCode);
+    },
+    [runtime, translationCode],
+  );
+  const closeSignals = useCallback(() => runtime.stores.signals.getState().closeCards(), [runtime]);
+  const passageText = useCallback(
+    (startVerseId: number, endVerseId: number) =>
+      (chapter?.verses ?? [])
+        .filter((v) => v.canonicalVerseId >= startVerseId && v.canonicalVerseId <= endVerseId)
+        .map((v) => v.plainText)
+        .join(' '),
+    [chapter],
+  );
+  const praySignal = useCallback(
+    (passageReference: string, text: string) => {
+      closeSignals();
+      router.push({ pathname: '/prayer-engines', params: { reference: passageReference, text } });
+    },
+    [router, closeSignals],
+  );
+
   const symbolsByVerse = useMemo(() => {
     const map = new Map<number, SymbolTag[]>();
     for (const h of highlights) {
@@ -214,9 +266,10 @@ export function ReaderScreen({ start }: ReaderScreenProps = {}) {
     (alignment: VerseWordAlignment) => {
       const verse = chapter?.verses.find((v) => v.canonicalVerseId === alignment.canonicalVerseId);
       const text = verse?.spans[alignment.spanIndex]?.text.slice(alignment.charStart, alignment.charEnd) ?? '';
+      runtime.stores.signals.getState().closeCards();
       setActiveWord({ alignment, text });
     },
-    [chapter],
+    [chapter, runtime],
   );
 
   const openCapture = useCallback(() => setCaptureOpen(true), []);
@@ -310,9 +363,42 @@ export function ReaderScreen({ start }: ReaderScreenProps = {}) {
 
             {chapter.verses.length === 0 && <Text style={styles.muted}>{`No text is available for ${reference}.`}</Text>}
 
+            {showSignalPills && !focusMode && (
+              <View style={styles.signalPills} accessibilityRole="tablist" accessibilityLabel="Signals in this chapter">
+                <Pressable
+                  onPress={() => setSignalFocus(null)}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: signalFocus === null }}
+                  style={[styles.signalPill, signalFocus === null && styles.signalPillActive]}
+                >
+                  <Text style={[styles.signalPillText, signalFocus === null && styles.signalPillTextActive]}>All</Text>
+                </Pressable>
+                {SIGNAL_CATEGORY_ORDER.filter((category) => signalCounts[category] > 0).map((category) => {
+                  const active = signalFocus === category;
+                  return (
+                    <Pressable
+                      key={category}
+                      onPress={() => setSignalFocus(active ? null : category)}
+                      accessibilityRole="tab"
+                      accessibilityState={{ selected: active }}
+                      accessibilityLabel={`${SIGNAL_LABELS[category].many}, ${signalCounts[category]} verses`}
+                      style={[styles.signalPill, active && styles.signalPillActive]}
+                    >
+                      <SignalSign category={category} size={15} />
+                      <Text style={[styles.signalPillText, active && styles.signalPillTextActive]}>{String(signalCounts[category])}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            )}
+
             {chapter.verses.map((verse) => (
               <VerseRow
                 key={verse.canonicalVerseId}
+                signs={focusMode ? undefined : signalMarks.get(verse.canonicalVerseId)?.categories}
+                labelled={signalFocus !== null || signalsStyle === 'labelled'}
+                dimmed={signalFocus !== null && !signalMarks.has(verse.canonicalVerseId)}
+                onSign={openSignals}
                 verse={verse}
                 symbols={symbolsByVerse.get(verse.canonicalVerseId)}
                 narrated={narratedVerseId === verse.canonicalVerseId}
@@ -356,7 +442,19 @@ export function ReaderScreen({ start }: ReaderScreenProps = {}) {
 
       {!focusMode && chapter !== null && (
         <View style={[styles.floating, { bottom: floatingBottom }]} pointerEvents="box-none">
-          {activeWord !== null ? (
+          {signalCards !== null && signalCards.length > 0 ? (
+            <SignalCard
+              cards={signalCards}
+              passageText={passageText}
+              translationCode={translationCode}
+              onPray={praySignal}
+              onKeep={() => {
+                closeSignals();
+                setCaptureOpen(true);
+              }}
+              onClose={closeSignals}
+            />
+          ) : activeWord !== null ? (
             <WordCard
               alignment={activeWord.alignment}
               englishWord={activeWord.text}
@@ -428,6 +526,13 @@ export function ReaderScreen({ start }: ReaderScreenProps = {}) {
 }
 
 interface VerseRowProps {
+  /** FR-501 — Scripture Signals categories on this verse (undefined = no sign). */
+  readonly signs: readonly SignalCategory[] | undefined;
+  /** Labelled style (or a focused category): the verse sits on its category's soft wash. */
+  readonly labelled: boolean;
+  /** A category is focused and this verse is not in it. */
+  readonly dimmed: boolean;
+  readonly onSign: (canonicalVerseId: number) => void;
   readonly verse: Verse;
   readonly symbols: readonly SymbolTag[] | undefined;
   readonly narrated: boolean;
@@ -442,6 +547,10 @@ interface VerseRowProps {
 
 /** One verse paragraph. Memoised: tapping a word re-renders only the verse it touched. */
 const VerseRow = memo(function VerseRow({
+  signs,
+  labelled,
+  dimmed,
+  onSign,
   verse,
   symbols,
   narrated,
@@ -454,11 +563,29 @@ const VerseRow = memo(function VerseRow({
   onCapture,
 }: VerseRowProps) {
   const styles = useStyles();
-  const { name: themeName } = useTheme();
+  const { name: themeName, colors, dark } = useTheme();
   const wash = symbols?.[0];
+  const firstSign = signs?.[0];
+  const signWash =
+    labelled && firstSign !== undefined
+      ? withAlpha(colors.signal[firstSign.toLowerCase() as 'promise' | 'command' | 'warning' | 'wisdom'], dark ? 0.14 : 0.09)
+      : undefined;
   return (
+    <View style={[styles.verseRow, signWash !== undefined && [styles.verseRowWashed, { backgroundColor: signWash }], dimmed && styles.verseDimmed]}>
+      {!focusMode && (
+        <Pressable
+          disabled={signs === undefined}
+          onPress={() => onSign(verse.canonicalVerseId)}
+          accessibilityRole={signs === undefined ? undefined : 'button'}
+          accessibilityLabel={signs === undefined ? undefined : `${signs.map((s) => SIGNAL_LABELS[s].one).join(' and ')}, verse ${verse.verse}. Open`}
+          hitSlop={8}
+          style={styles.signGutter}
+        >
+          {signs?.slice(0, 2).map((category) => <SignalSign key={category} category={category} size={17} />)}
+        </Pressable>
+      )}
     <Text
-      style={[styles.verse, wash !== undefined && { backgroundColor: inductiveWash(wash, themeName) }, narrated && styles.verseNarrated]}
+      style={[styles.verse, styles.verseText, wash !== undefined && { backgroundColor: inductiveWash(wash, themeName) }, narrated && styles.verseNarrated]}
       onLongPress={focusMode ? undefined : onCapture}
     >
       <Text
@@ -480,8 +607,15 @@ const VerseRow = memo(function VerseRow({
         </Text>
       )}
     </Text>
+    </View>
   );
 });
+
+/** `#RRGGBB` + alpha → `rgba(…)`, for a category's soft wash (tokens give only the solid colour). */
+function withAlpha(hex: string, alpha: number): string {
+  const n = Number.parseInt(hex.slice(1), 16);
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
+}
 
 const useStyles = makeStyles((c, t) => ({
   root: { flex: 1, backgroundColor: c.bg.canvas },
@@ -536,6 +670,26 @@ const useStyles = makeStyles((c, t) => ({
     color: c.text.primary,
   },
   verseNarrated: { backgroundColor: c.bg.elevated },
+  // FR-501 — a narrow gutter for the signs; the text keeps its full measure beside it.
+  verseRow: { flexDirection: 'row', alignItems: 'flex-start', marginLeft: -(SPACING.lg + 4) },
+  verseRowWashed: { borderRadius: 12, paddingVertical: SPACING.xxs },
+  verseDimmed: { opacity: 0.38 },
+  signGutter: { width: SPACING.lg + 4, paddingTop: 5, alignItems: 'center', gap: 2 },
+  verseText: { flex: 1 },
+  signalPills: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.xs, marginBottom: SPACING.xs },
+  signalPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.xxs + 2,
+    minHeight: 36,
+    paddingHorizontal: SPACING.md,
+    borderRadius: RADII.pill,
+    borderWidth: 1,
+    borderColor: c.border.strong,
+  },
+  signalPillActive: { backgroundColor: c.bg.elevated, borderColor: c.text.secondary },
+  signalPillText: { fontFamily: t.fonts.ui.semibold, fontSize: FONT_SIZES.uiXs + 1, color: c.text.secondary },
+  signalPillTextActive: { color: c.text.primary },
   verseNumber: {
     fontFamily: t.fonts.ui.semibold,
     fontSize: Math.max(10, Math.round(t.scriptureSize * 0.55)),

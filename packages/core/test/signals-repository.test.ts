@@ -10,6 +10,7 @@ import { STUDY_SIGNALS_PACK_DDL } from '../src/content/pack-schema';
 import type { VerseSignal } from '../src/domain/types';
 import { isAppError } from '../src/errors/AppError';
 import { SignalsRepository } from '../src/repositories/signals-repository';
+import { createSignalsStore } from '../src/stores/signals-store';
 import { computeVerseMarks, countSignalVerses } from '../src/signals/marks';
 
 import { NodeContentDbAdapter } from './helpers/node-content-db';
@@ -155,5 +156,24 @@ describe('computeVerseMarks (D1 §4.7)', () => {
     const both = [signal(1, 'WARNING', 5_028_015, 5_028_015), signal(2, 'PROMISE', 5_028_015, 5_028_015)];
     expect(computeVerseMarks(both, deut28, 'quiet').get(5_028_015)?.categories).toEqual(['PROMISE', 'WARNING']);
     expect(countSignalVerses(signals, deut28)).toEqual({ PROMISE: 1, COMMAND: 2, WARNING: 54, WISDOM: 0 });
+  });
+});
+
+describe('createSignalsStore', () => {
+  it('loads chapter signals and opens the cards for a tapped verse', async () => {
+    const store = createSignalsStore(repo);
+    await store.getState().loadChapter(20, 3);
+    expect(store.getState().available).toBe(true);
+    expect(store.getState().signals).toHaveLength(2);
+    await store.getState().openCards(20_003_006, 'KJV');
+    expect(store.getState().cards?.[0]?.headingTitle).toBe('Direction');
+    store.getState().closeCards();
+    expect(store.getState().cards).toBeNull();
+  });
+
+  it('treats a missing pack as "no signs", not an error', async () => {
+    const store = createSignalsStore(new SignalsRepository({ contentDb: new NodeContentDbAdapter() }));
+    await store.getState().loadChapter(20, 3);
+    expect(store.getState()).toMatchObject({ available: false, signals: [], error: null });
   });
 });

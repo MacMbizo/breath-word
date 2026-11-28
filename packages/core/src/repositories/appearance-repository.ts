@@ -9,6 +9,7 @@
 // (an older install may hold a retired theme name such as `daylight`).
 
 import type { LocalDeviceAdapter } from '../adapters';
+import type { SignalsStyle } from '../signals/marks';
 
 /** `workspace_state` key holding the appearance preferences. */
 export const APPEARANCE_KEY = 'appearance';
@@ -30,6 +31,8 @@ export interface AppearancePreferences {
   readonly studyPanelOpen: boolean;
   /** Where the reader was last, so the app reopens there (device-local reading state). */
   readonly lastPassage: LastPassage | null;
+  /** D1 §4.7 — how Scripture Signals are drawn on the page. */
+  readonly signalsStyle: SignalsStyle;
 }
 
 export interface LastPassage {
@@ -58,6 +61,7 @@ export const DEFAULT_APPEARANCE: AppearancePreferences = {
   leftPanelOpen: true,
   studyPanelOpen: true,
   lastPassage: null,
+  signalsStyle: 'quiet',
 };
 
 /** Coerce anything read from storage (or passed by a caller) into valid preferences. */
@@ -74,6 +78,7 @@ export function normalizeAppearance(raw: unknown): AppearancePreferences {
     leftPanelOpen: bool('leftPanelOpen'),
     studyPanelOpen: bool('studyPanelOpen'),
     lastPassage: normalizeLastPassage(value.lastPassage),
+    signalsStyle: value.signalsStyle === 'labelled' || value.signalsStyle === 'off' ? value.signalsStyle : 'quiet',
   };
 }
 
