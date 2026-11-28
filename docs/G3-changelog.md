@@ -1,7 +1,7 @@
 # G3: Living Changelog
 
 **Document ID:** `G3`  
-**Version:** `1.0.55`  
+**Version:** `1.0.56`  
 **Status:** `Active`  
 **Last Updated:** `2026-11-28`  
 **Related Docs:** `G1`, `G4`, `F1`
@@ -14,6 +14,7 @@ This changelog tracks approved changes to the Breath & Word documentation suite.
 
 | Version | Date | Author | Summary |
 | --- | --- | --- | --- |
+| `v1.0.56` | `2026-11-29` | Claude | **Scripture Signals in the mobile reader.** Core: `SignalsRepository` (chapter signals, cards with heading path + source credit + per-translation conditions, circumstance headings, book listings, collections, daily promise with 29 Feb fallback), `computeVerseMarks` / `countSignalVerses` (D1 §4.7 quiet/labelled/focus rules), `signals` store in the runtime, `signalsStyle` appearance preference. Tokens: `signal.*` colour roles, all ≥ 4.5:1 on canvas and surface in every theme. Mobile: sign gutter beside marked verses, labelled washes, chapter pills that focus one category, the signal card (heading, verse, your part / his promise when present, source credit, Pray this promise → guided prayer with the passage, Keep in a prayer pool), Reading settings Quiet · Labelled · Off. `G5` 1.3.0: `FR-501`–`FR-505` Partial. 10 new core tests; gate 13/13. |
 | `v1.0.55` | `2026-11-29` | Claude | **Commands, warnings, wisdom and the 613.** New source BibleData (Brady Stephenson, CC BY 4.0): Nave's Topical Bible (owner-approved subtopics → 243 COMMAND, 395 WARNING, 194 WISDOM ranges, all valid KJV verses) and Maimonides' 613 (collection only, owner decision). Pack-builder: `datasets/csv.ts`, `datasets/nave.ts`, `datasets/commandments.ts`; reference parser reads USFM codes and whole chapters (with chapter lengths); `parse-datasets signals --nave --verses --commandments`. `study_signals` 0.3.0: 2,686 signals, 5 collections, 366 daily promises, CC-BY-4.0. 5 new tests; gate 13/13. `SIG-SRC` 0.4.0 (NT-commands gap closed), `B5` rows, `D1` §4.7 long-range rule, `EXTRAS-FEAT` 0.5.0 §8a Law and Grace study of the 613. |
 | `v1.0.54` | `2026-11-28` | Claude | **Daily promises (FR-505 data).** `datasets/spurgeon.ts` parses CCEL's *Faith's Checkbook*: all 366 days, each promise reference agreeing with Spurgeon's own verse index and a real KJV verse; reflections verbatim. Reference parser now reads book abbreviations ("Gen.", "1 Sam.", "Ps."). `parse-datasets signals --spurgeon`; `study_signals` 0.2.0 = Clarke + Spurgeon + 4 collections. 3 new tests; gate 13/13. `SIG-SRC` 0.3.0, `B5` §4.4 rows updated. |
 | `v1.0.53` | `2026-11-28` | Claude | **First Scripture Signals pack built (Phase 4 step 2).** New pack type `STUDY_SIGNALS` (core `PackType`, `SignalCategory`, `STUDY_SIGNALS_PACK_DDL`; Library label "Signals" on both apps). Pack-builder: plain-English reference parser (`datasets/references.ts`), Clarke parser (`datasets/clarke.ts`), `study-signals-pack.ts` builder (every signal must name a declared, attributed source), `signals-source.ts`, `parse-datasets signals`. Real build: 229 Clarke headings, 1,854 promise ranges, all valid KJV verses, plus 4 Scripture-defined collections. 12 new tests; gate 13/13. `B4` adds `entry_seq`; `SIG-SRC` 0.2.0 records the Prov 14:19 discrepancy against the 1803 scan. |

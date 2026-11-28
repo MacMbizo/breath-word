@@ -1,7 +1,7 @@
 # G5: Requirements Register & Traceability Matrix
 
 **Document ID:** `G5`  
-**Version:** `1.2.0`  
+**Version:** `1.3.0`  
 **Status:** `Active`  
 **Last Updated:** `2026-11-28`  
 **Related Docs:** `G1`, `G3`, `F1`, `AGENTS.md`
@@ -23,10 +23,10 @@ This is the canonical register of every requirement, non-functional budget, cont
 | Phase 1 | 5 | 0 | 0 | 0 | 0 | 5 |
 | Phase 2 | 7 | 0 | 0 | 0 | 0 | 7 |
 | Phase 3 | 3 | 3 | 0 | 0 | 0 | 6 |
-| Phase 4 | 0 | 0 | 8 | 0 | 0 | 8 |
+| Phase 4 | 0 | 5 | 3 | 0 | 0 | 8 |
 | Phase 5 | 0 | 0 | 3 | 0 | 0 | 3 |
 | v1.1 | 0 | 0 | 0 | 0 | 0 | 0 |
-| **Total** | **15** | **3** | **11** | **0** | **0** | **29** |
+| **Total** | **15** | **8** | **6** | **0** | **0** | **29** |
 
 Notes: the 29 rows are FR-101–105 (Phase 1), FR-107 & FR-201–206 (Phase 2, with FR-204's Phase-5 AI mode tracked inside the FR-204 row), FR-106 & FR-301–305 (Phase 3), FR-501–508 (Phase 4) and FR-401–403 (Phase 5). Both Phase 1 (Section 13; `G3` `v1.0.39`–`v1.0.40`) and Phase 2 (`G3` `v1.0.41`–`v1.0.42`) have passed their exit gates, including live two-device PowerSync round-trip and shared-pool join-by-code verification. Phase 3 is built on the host and desktop-verified (`G3` `v1.0.44`); its device exit-gate clauses are open (Section 14). v1.1 carries no `FR-*` IDs (it is a deferral list, Section 3).
 
@@ -55,11 +55,11 @@ Notes: the 29 rows are FR-101–105 (Phase 1), FR-107 & FR-201–206 (Phase 2, w
 | `FR-401` | Grounded AI "Smart Synopsis" | `A2` §4.4 | "Asking an unsupported question returns the explicit fallback string; every factual claim renders a verified citation popover." | P5 | Not started | Not implemented |
 | `FR-402` | Desktop Multi-Pane Docking & Shortcuts | `A2` §4.4 | "Workspace panel layout persists in `workspace_state` across restarts; `Ctrl/Cmd+K` jumps to `\"rom 8:28\"` in <200ms." | P5 | Not started | Not implemented (no Dockview wiring in app code; `workspace_state` only referenced in comments/specs) |
 | `FR-403` | Church Web Companion | `A2` §4.4 | "Opening `https://app.breathandword.app/join/<CODE>` on mobile Chrome lets a user join and run a Prayer Deck session." | P5 | Not started | Not implemented |
-| `FR-501` | Scripture Signals Overlay | `A2` §4.5 | "With Signals on, Romans 8 shows a mark on every verse the installed `study_signals` pack lists for Romans 8; tapping a mark opens a card naming the source compilation; marks stay distinguishable in greyscale and with Reduced Motion on." | P4 | Not started | Not implemented |
-| `FR-502` | Signal Pills & Named Collections | `A2` §4.5 | "Tapping the "Promises" pill in Romans lists exactly the pack's Romans promises with a matching count; opening "The Beatitudes" lists Matt 5:3–12 and tapping 5:8 scrolls the reader to `40005008`." | P4 | Not started | Not implemented |
-| `FR-503` | Promises for My Circumstance | `A2` §4.5 | "Choosing "Afraid" offline lists the pack's promises under that heading; capturing one inserts a `prayer_pool_items` row in an `ANXIETY` (or chosen) pool in ≤ 2 taps." | P4 | Not started | Not implemented |
-| `FR-504` | "Pray This Promise" | `A2` §4.5 | "With airplane mode on, "Pray this promise" on Isa 41:10 opens a structured prayer built from that verse and logs a `prayer_session_logs` entry on finish." | P4 | Not started | Not implemented |
-| `FR-505` | Daily Promise & Recall | `A2` §4.5 | "On 1 March the home surface shows that day's entry offline; a promise captured last week reappears in the next 5-Minute Prayer Session ordered by `last_prayed_at`." | P4 | Not started | Not implemented |
+| `FR-501` | Scripture Signals Overlay | `A2` §4.5 | "With Signals on, Romans 8 shows a mark on every verse the installed `study_signals` pack lists for Romans 8; tapping a mark opens a card naming the source compilation; marks stay distinguishable in greyscale and with Reduced Motion on." | P4 | Partial | `packages/core/src/repositories/signals-repository.ts`, `src/signals/marks.ts`, `src/stores/signals-store.ts` (`test/signals-repository.test.ts`); pack ETL `tools/pack-builder/src/study-signals-pack.ts` + `datasets/{clarke,nave}.ts`; mobile `ReaderScreen.tsx` (sign gutter, labelled wash), `reader/SignalSign.tsx`, `reader/SignalCard.tsx` with source credit. **Gap:** desktop reader; device verification. |
+| `FR-502` | Signal Pills & Named Collections | `A2` §4.5 | "Tapping the "Promises" pill in Romans lists exactly the pack's Romans promises with a matching count; opening "The Beatitudes" lists Matt 5:3–12 and tapping 5:8 scrolls the reader to `40005008`." | P4 | Partial | Mobile chapter pills (All + each sign with its count) focus one category and dim the rest (`ReaderScreen.tsx`, `countSignalVerses`); collections in the pack (`getCollections`). **Gap:** collections browse screen, book-wide list ("Promises in Romans"). |
+| `FR-503` | Promises for My Circumstance | `A2` §4.5 | "Choosing "Afraid" offline lists the pack's promises under that heading; capturing one inserts a `prayer_pool_items` row in an `ANXIETY` (or chosen) pool in ≤ 2 taps." | P4 | Partial | Data: Clarke headings in `study_signals`; `getCircumstanceHeadings` / `getHeadingSignals`. **Gap:** owner-reviewed circumstance mapping and the "Promises for when I'm…" screen. |
+| `FR-504` | "Pray This Promise" | `A2` §4.5 | "With airplane mode on, "Pray this promise" on Isa 41:10 opens a structured prayer built from that verse and logs a `prayer_session_logs` entry on finish." | P4 | Partial | Signal card "Pray this promise" opens guided prayer with the passage (`app/prayer-engines.tsx` params); "Keep in a prayer pool" opens capture. **Gap:** category prayer templates and the "your part / his promise" splits (rule approved, data not built). |
+| `FR-505` | Daily Promise & Recall | `A2` §4.5 | "On 1 March the home surface shows that day's entry offline; a promise captured last week reappears in the next 5-Minute Prayer Session ordered by `last_prayed_at`." | P4 | Partial | Data: all 366 *Faith's Checkbook* days; `getDailyPromise` + store `loadDailyPromise`. **Gap:** home surface and recall of kept promises. |
 | `FR-506` | Personal Signals | `A2` §4.5 | "A personal Promise tag added on Android appears on iPad after sync; hiding the curated layer leaves only personal tags; Supabase shows only `e2ee:v1:` ciphertext for the note." | P4 | Not started | Not implemented |
 | `FR-507` | Truth Chain (Linked Passages) | `A2` §4.5 | "Opening the chain on 1 John 1:9 shows its condition and promise and at least one linked passage with its source named; tapping a link navigates there and back." | P4 | Not started | Not implemented |
 | `FR-508` | Unfolding Story (Chronological Reading Mode) | `A2` §4.5 | "Opening the David era shows 1 Samuel 22:1–2 followed by Psalm 142 with a "written here" marker and the Adullam place pin; every date names its source and reads "approx."; leaving the mode returns to the same verse in canonical order." | P4 | Not started | Not implemented |
@@ -397,12 +397,13 @@ Canonical registry (26 codes). Cross-checked against the `AppError` contract in 
 - **External open items:** Bible.org NET redistribution terms (`B5`); BSB verse-level audio timestamp availability (`B5` / `B4`).
 - **Pending verification:** nothing gating Phase 1 or Phase 2 — all four Gate-1 spikes (`B3` §4.5), Phase-1 `FR-101..105` on-device verification (`G3` `v1.0.37`–`v1.0.40`), and Phase-2 real-device two-device PowerSync round-trip + shared-pool join-by-code verification (`G3` `v1.0.42`) are complete. Phase 3 device clauses still open: on-device run of the mobile study screen and two-stream mixer (needs a new native build for `expo-audio`), iPad stroke → Android/Desktop rendering, cross-device sync of highlights/notes/ink, and the FR-106 ±250 ms check once an audio edition with timestamps exists.
 - **Rows currently `Partial`:** `FR-106` (no narration timestamps data), `FR-301` (no English word alignments; tap via the interlinear), `FR-304` (in-app reminder, no OS notification).
-- **Rows currently `Not started`:** `FR-501`–`FR-508` — Phase 4; `FR-401`–`FR-403` — Phase 5.
+- **Rows currently `Not started`:** `FR-506`–`FR-508` — Phase 4; `FR-401`–`FR-403` — Phase 5.
 
 ## Change Log
 
 | Version | Date | Author | Note |
 | --- | --- | --- | --- |
+| `1.3.0` | `2026-11-29` | Claude | `FR-501`–`FR-505` → `Partial`: signals pack built, core repository/store, mobile reader signs, pills and card with "Pray this promise"; each row names its gap. |
 | `1.2.0` | `2026-11-28` | Claude | Added `FR-508` Unfolding Story (Phase 4, `Not started`); 29 rows. |
 | `1.1.0` | `2026-11-28` | Claude | **New Phase 4 — Scripture Signals & Promise Prayer.** Added `FR-501`–`FR-507` (`A2` 1.1.0 §4.5) as `Not started`; former Phase-4 rows `FR-401`–`FR-403` and FR-204 AI mode move to Phase 5 (`A3` 1.1.0). Coverage 21 → 28 rows. |
 | `1.0.4` | `2026-11-27` | Claude | **Phase-3 build.** `FR-302`, `FR-303`, `FR-305` → `Implemented`; `FR-106`, `FR-301`, `FR-304` → `Partial` with the exact gap in each row (narration timestamps data; English word alignments; OS-level reminder). Coverage summary and Section 14 updated (`G3` `v1.0.44`). |
