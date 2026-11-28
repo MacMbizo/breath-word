@@ -1,7 +1,7 @@
 # Advanced Study Feature Candidates (Research Backlog)
 
 **Document ID:** `EXTRAS-FEAT`  
-**Version:** `0.4.0`  
+**Version:** `0.5.0`  
 **Status:** `Draft — Research / Pre-Approval`  
 **Last Updated:** `2026-11-28`  
 **Related Docs:** `A2`, `A3`, `B4`, `B5`, `B6`, `D1`, `G1`, source: `extras.md` (root)
@@ -177,6 +177,22 @@ a Command unlocking its Promise, or the Condition behind a blessing.
   likely **Phase 4 / v1.1+** territory, pending the evaluation-order
   spike below.
 
+### 8a. Law and Grace — studying the 613 (owner idea, 2026-11-29)
+
+The 613 commandments ship now as a browsable collection (`study_signals`). The owner's direction for later: they
+should not stay a flat list. The temple and sacrifice laws show what was required **before** grace came through
+Jesus and His sacrifice on the cross, and that "before and after" is the point. A separate study module (not marks in
+the main reader) could:
+
+- group the 613 by theme (worship, sacrifice and temple, purity, justice, mercy, family …) using the categories the
+  dataset already carries (Mishneh Torah book and category);
+- pair each group with where the New Testament speaks to it (e.g. sacrifice → Hebrews 9–10; the greatest commandment
+  → Matthew 22:36–40; fulfilment → Matthew 5:17), from attributed cross-reference sources, never invented links;
+- let a reader walk "what was required → what Christ fulfilled → how we live now", ending in prayer.
+
+Needs: an `A2` requirement and phase slot, a source for the NT pairings (TSK / OpenBible cross-references are a
+start), and `D3` design. Not scheduled.
+
 ### 9. Suggested Evaluation Order
 
 1. **`bcv-parser`** — trivial integration, immediate UX win for reference input.
@@ -195,6 +211,7 @@ a Command unlocking its Promise, or the Condition behind a blessing.
 ## Change Log
 
 - `0.1.0` | `2026-11-27` | Devin | Initial feature-candidate catalog distilled from `extras.md`, mapped to `A2`/`A3` phases.
+- `0.5.0` | `2026-11-29` | Claude | §8a Law and Grace study of the 613 (owner idea).
 - `0.4.0` | `2026-11-28` | Claude | §6 Unfolding Story promoted to `A2` `FR-508` (Phase 4).
 - `0.3.0` | `2026-11-28` | Claude | §1, §2, §7, §8 promoted to `A2` `FR-501`–`FR-507` (Phase 4); curated sources replace LLM classification.
 - `0.2.0` | `2026-11-27` | Devin | Added Unfolding Story (chronological narrative mode), Scripture Signals (thematic highlight overlays + filterable category index), and Truth Chain (structural passage mapping) as candidates §6–§8; renumbered evaluation order to §9.

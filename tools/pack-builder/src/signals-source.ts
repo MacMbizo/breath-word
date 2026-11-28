@@ -2,12 +2,23 @@
 // Attribution text is fixed here, per B5 §4.4: every signal names its compilation and edition.
 
 import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 
 import { CLARKE_SOURCE_ID, parseClarkePromises, type ClarkeParseResult } from './datasets/clarke';
+import { COMMANDMENTS_613_SOURCE_ID, parseCommandments613, type Commandment } from './datasets/commandments';
+import { NAVE_SOURCE_ID, parseNaveSignals, type NaveParseResult } from './datasets/nave';
+import { chapterExtents } from './datasets/reading-plans';
 import { SPURGEON_SOURCE_ID, parseFaithsCheckbook, type SpurgeonParseResult } from './datasets/spurgeon';
+import { packSourceInvalid } from './pack-common';
 import { STUDY_SIGNALS_PACK_ID, type StudySignalsPackSource } from './study-signals-pack';
 
 export const SCRIPTURE_SOURCE_ID = 'scripture';
+
+/** BibleData is CC BY 4.0: the credit must name the author and link the licence (B5). */
+export const BIBLEDATA_ATTRIBUTION =
+  "Commands, warnings and wisdom from Orville J. Nave's Topical Bible (public domain), and the 613 commandments " +
+  "(Maimonides' enumeration), both as structured by BibleData, © Brady Stephenson, licensed CC BY 4.0 — " +
+  'https://creativecommons.org/licenses/by/4.0/ (https://github.com/BradyStephenson/bible-data).';
 
 export const STUDY_SIGNALS_ATTRIBUTION =
   'Promises compiled by Samuel Clarke (1684–1750), A Collection of the Promises of Scripture, under their ' +
@@ -138,9 +149,120 @@ export function withFaithsCheckbook(source: StudySignalsPackSource, spurgeon: Sp
   };
 }
 
+const NAVE_GROUPS = { COMMAND: 'Commands', WARNING: 'Warnings', WISDOM: 'Wisdom', PROMISE: 'Promises' } as const;
+
+/**
+ * Add Nave's commands, warnings and wisdom (owner-approved topics) and the 613 commandments
+ * collection. Both come through BibleData (CC BY 4.0), so the pack becomes CC-BY-4.0.
+ */
+export function withBibleData(
+  source: StudySignalsPackSource,
+  nave: NaveParseResult | undefined,
+  commandments: Commandment[] | undefined,
+): StudySignalsPackSource {
+  const next: StudySignalsPackSource = {
+    ...source,
+    metadata: {
+      ...source.metadata,
+      licenseSpdx: 'CC-BY-4.0',
+      attributionText: `${source.metadata.attributionText} ${BIBLEDATA_ATTRIBUTION}`,
+    },
+    sources: [...source.sources],
+    headings: [...source.headings],
+    signals: [...source.signals],
+    collections: [...(source.collections ?? [])],
+  };
+  let entrySeq = Math.max(0, ...source.signals.map((signal) => signal.entrySeq));
+
+  if (nave !== undefined) {
+    next.sources.push({
+      sourceId: NAVE_SOURCE_ID,
+      title: "Nave's Topical Bible",
+      compiler: 'Orville J. Nave (1841–1917)',
+      edition: 'Public-domain text as structured by BibleData (Brady Stephenson, CC BY 4.0)',
+      license: 'Public Domain (text); CC BY 4.0 (BibleData structure)',
+      attributionText: "From Nave's Topical Bible, via BibleData (Brady Stephenson, CC BY 4.0).",
+      sourceUrl: 'https://github.com/BradyStephenson/bible-data',
+    });
+    const parents = new Map<string, string>();
+    const childOrder = new Map<string, number>();
+    for (const group of nave.groups) {
+      const category = group.selection.category;
+      let parentId = parents.get(category);
+      if (parentId === undefined) {
+        parentId = `${NAVE_SOURCE_ID}:${category.toLowerCase()}`;
+        parents.set(category, parentId);
+        next.headings.push({ headingId: parentId, sourceId: NAVE_SOURCE_ID, title: NAVE_GROUPS[category], sortOrder: parents.size });
+      }
+      const order = (childOrder.get(parentId) ?? 0) + 1;
+      childOrder.set(parentId, order);
+      const headingId = `${parentId}.${order}`;
+      next.headings.push({ headingId, sourceId: NAVE_SOURCE_ID, parentId, title: group.selection.title, sortOrder: order });
+      for (const range of group.ranges) {
+        entrySeq += 1;
+        next.signals.push({
+          category,
+          startVerseId: range.start,
+          endVerseId: range.end,
+          sourceId: NAVE_SOURCE_ID,
+          headingId,
+          entrySeq,
+          sourceLocator: `Nave: ${group.naveLabel}`,
+        });
+      }
+    }
+  }
+
+  if (commandments !== undefined) {
+    next.sources.push({
+      sourceId: COMMANDMENTS_613_SOURCE_ID,
+      title: 'The 613 Commandments of the Torah',
+      compiler: "Moses Maimonides' enumeration (Sefer HaMitzvot), as structured by BibleData",
+      edition: 'BibleData-Commandments (Brady Stephenson, CC BY 4.0)',
+      license: 'CC BY 4.0',
+      attributionText: "Maimonides' enumeration of the 613 commandments, via BibleData (Brady Stephenson, CC BY 4.0).",
+      sourceUrl: 'https://github.com/BradyStephenson/bible-data',
+    });
+    next.collections!.push({
+      collectionId: 'commandments_613',
+      title: 'The 613 Commandments of the Torah',
+      sourceId: COMMANDMENTS_613_SOURCE_ID,
+      sortOrder: (source.collections?.length ?? 0) + 1,
+      items: commandments.map((c) => ({
+        startVerseId: c.range.start,
+        endVerseId: c.range.end,
+        label: `${c.number}. ${c.concept} (${c.positive ? 'positive' : 'negative'})`,
+      })),
+    });
+  }
+  return next;
+}
+
+/** Every verse id in a stored Free Use Bible API translation (`*.helloao-complete-json.json.gz`). */
+export function verseIdsFromHelloao(path: string): number[] {
+  const bytes = readFileSync(path);
+  const json = JSON.parse((path.endsWith('.gz') ? gunzipSync(bytes) : bytes).toString('utf8')) as {
+    books: { order: number; chapters: { chapter: { number: number; content: { type: string; number?: number }[] } }[] }[];
+  };
+  const ids: number[] = [];
+  for (const book of json.books) {
+    if (book.order > 66) continue;
+    for (const { chapter } of book.chapters) {
+      for (const item of chapter.content) {
+        if (item.type === 'verse' && item.number !== undefined) ids.push(book.order * 1_000_000 + chapter.number * 1_000 + item.number);
+      }
+    }
+  }
+  return ids;
+}
+
 export interface SignalsSourceFiles {
   clarkeHtml: string;
   spurgeonText?: string;
+  naveCsv?: string;
+  commandmentsCsv?: string;
+  /** A Protestant verse list (helloao JSON) for Nave's whole-chapter references. */
+  versesJson?: string;
 }
 
 export function studySignalsSourceFromFiles(
@@ -160,5 +282,13 @@ export function studySignalsSourceFromFiles(
     unresolved.push(...spurgeon.unresolved.map((miss) => `Spurgeon ${miss.date}: ${miss.citation} (${miss.reason})`));
     source = withFaithsCheckbook(source, spurgeon);
   }
+  let nave: NaveParseResult | undefined;
+  if (files.naveCsv !== undefined) {
+    if (files.versesJson === undefined) throw packSourceInvalid('--nave needs --verses <translation.json.gz> for chapter lengths.');
+    nave = parseNaveSignals(readFileSync(files.naveCsv, 'utf8'), chapterExtents(verseIdsFromHelloao(files.versesJson)));
+    unresolved.push(...nave.unresolved.map((miss) => `Nave ${miss.topic}: ${miss.reference} (${miss.reason})`));
+  }
+  const commandments = files.commandmentsCsv === undefined ? undefined : parseCommandments613(readFileSync(files.commandmentsCsv, 'utf8'));
+  if (nave !== undefined || commandments !== undefined) source = withBibleData(source, nave, commandments);
   return { source, unresolved };
 }

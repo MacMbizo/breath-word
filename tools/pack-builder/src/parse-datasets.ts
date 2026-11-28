@@ -117,6 +117,8 @@ const USAGE = `Usage:
   parse-datasets study-refs [--openbible <cross_references.txt>] [--theographic <dir>]
                             --out <source.json> [--content-version <v>]
   parse-datasets signals    --clarke <clarke.html> [--spurgeon <checkbook.txt>]
+                            [--nave <NavesTopicalDictionary.csv> --verses <translation.json.gz>]
+                            [--commandments <BibleData-Commandments.csv>]
                             --out <source.json> [--content-version <v>]
 `;
 
@@ -169,7 +171,13 @@ export function main(argv: readonly string[]): void {
     }
     const spurgeon = one('--spurgeon');
     const { source, unresolved } = studySignalsSourceFromFiles(
-      { clarkeHtml: clarke, ...(spurgeon !== undefined ? { spurgeonText: spurgeon } : {}) },
+      {
+        clarkeHtml: clarke,
+        ...(spurgeon !== undefined ? { spurgeonText: spurgeon } : {}),
+        ...(one('--nave') !== undefined ? { naveCsv: one('--nave')! } : {}),
+        ...(one('--verses') !== undefined ? { versesJson: one('--verses')! } : {}),
+        ...(one('--commandments') !== undefined ? { commandmentsCsv: one('--commandments')! } : {}),
+      },
       contentVersion,
       builtAt,
     );

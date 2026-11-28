@@ -5,6 +5,7 @@
 import { BOOKS, toCanonicalVerseId } from '@breath-and-word/core';
 
 import { packSourceInvalid } from '../pack-common';
+import { USFM_BOOK_CODES } from '../usfm';
 
 export interface VerseRange {
   start: number;
@@ -36,6 +37,8 @@ for (const book of BOOKS) {
   BOOK_BY_KEY.set(bookKey(book.name), book.number);
   BOOK_BY_KEY.set(bookKey(book.osis), book.number);
 }
+// USFM codes as Nave (BibleData) writes them: "JHN 3:16", "PHP 4:6", "JUD 24".
+USFM_BOOK_CODES.forEach((code, index) => BOOK_BY_KEY.set(code.toLowerCase(), index + 1));
 for (const [key, number] of Object.entries(ALIASES)) BOOK_BY_KEY.set(key, number);
 
 function bookKey(name: string): string {
@@ -71,12 +74,36 @@ function verse(book: number, chapter: number, verseNo: number, raw: string): num
   return toCanonicalVerseId({ book, chapter, verse: verseNo });
 }
 
+export interface ReferenceOptions {
+  /**
+   * What a bare number list after ";" means. Clarke: "Ezekiel 18:21-23; 30-32" continues the
+   * chapter's verses (`verses`, default). Nave: "1CH 6:3-15; 24" adds chapter 24 (`chapters`).
+   */
+  bareNumbersAfterSemicolon?: 'verses' | 'chapters';
+  /** Last verse of each chapter, keyed `book:chapter`; needed to read whole-chapter references. */
+  chapterExtents?: ReadonlyMap<string, number>;
+}
+
+function wholeChapters(book: number, tokens: string[], part: string, extents: ReadonlyMap<string, number> | undefined): VerseRange[] {
+  if (extents === undefined) throw referenceInvalid(`whole-chapter reference "${part}" (no chapter lengths given)`);
+  return tokens.map((token) => {
+    const [from = '', to] = token.split('-');
+    const first = Number(from);
+    const last = to === undefined ? first : Number(to);
+    const lastVerse = extents.get(`${book}:${last}`);
+    if (!Number.isInteger(first) || lastVerse === undefined || !extents.has(`${book}:${first}`) || last < first) {
+      throw referenceInvalid(`no such chapter in "${part}"`);
+    }
+    return { start: verse(book, first, 1, part), end: verse(book, last, lastVerse, part) };
+  });
+}
+
 /**
  * Parse a reference list into contiguous verse ranges. Throws `PACK_PARSE_FAILED` for anything it
- * cannot read with certainty (whole-chapter references, unknown books), so callers can report it
- * instead of guessing.
+ * cannot read with certainty (whole chapters without chapter lengths, unknown books), so callers
+ * can report it instead of guessing.
  */
-export function parseReferenceList(input: string): VerseRange[] {
+export function parseReferenceList(input: string, options: ReferenceOptions = {}): VerseRange[] {
   const text = input.replace(/[–—]/g, '-').replace(/\s+/g, ' ').trim().replace(/\.$/, '');
   const ranges: VerseRange[] = [];
   let book: number | undefined;
@@ -100,9 +127,16 @@ export function parseReferenceList(input: string): VerseRange[] {
     const cleaned = numbers.replace(/(\d)[a-z]\b/g, '$1').replace(/\s/g, '');
     const namesBook = bookName !== undefined && bookName.trim().length > 0;
     if (!cleaned.includes(':')) {
-      if (SINGLE_CHAPTER.has(currentBook)) chapter = 1;
-      // "Ezekiel 18:21-23; 30-32": a bare verse list after ";" continues the same chapter.
-      else if (namesBook || chapter === undefined) throw referenceInvalid(`whole-chapter reference "${part}"`);
+      if (SINGLE_CHAPTER.has(currentBook)) {
+        chapter = 1;
+      } else if (namesBook || chapter === undefined || options.bareNumbersAfterSemicolon === 'chapters') {
+        // "EXO 28", "NUM 17; HEB 9:4", "1CH 6:3; 24": whole chapters.
+        const chapters = wholeChapters(currentBook, cleaned.split(',').filter((t) => t.length > 0), part, options.chapterExtents);
+        ranges.push(...chapters);
+        chapter = undefined;
+        continue;
+      }
+      // Otherwise ("Ezekiel 18:21-23; 30-32") a bare verse list continues the same chapter.
     }
     for (const token of cleaned.split(',')) {
       if (token.length === 0) continue;

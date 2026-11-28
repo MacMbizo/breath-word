@@ -65,9 +65,9 @@ Phase 4 source rows (verification detail in `SIG-SRC`):
 | --- | --- | --- | --- | --- |
 | Clarke, *Promises of Scripture* (1803 ed.) | `study_signals` | Public Domain | Credit compiler + edition | Built 2026-11-28. `[OPEN]` full reconciliation against the 1803 scan (Prov 14:19 missing in the 2009 reformat) |
 | Spurgeon, *Faith's Checkbook* (1888) | `study_signals` | Public Domain | Credit Spurgeon; CCEL as digitiser | Built 2026-11-28 (366 days, cross-checked with Spurgeon's index). `[OPEN]` spot-check wording against the 1889 scan |
-| Nave's Topical Bible (unedited) | `study_signals` | Public Domain | Credit Nave; use an unedited edition only | `[OPEN]` pick the source file |
-| Maimonides' 613 (Jewish Encyclopedia, 1906) | `study_signals` | Public Domain | Credit JE 1906; present as a Jewish enumeration | `[OPEN]` |
-| "1,050 New Testament Commands" (CAI) | `study_signals` | Copyrighted | Permission needed | `[OPEN]` owner to decide whether to ask |
+| Nave's Topical Bible via **BibleData** | `study_signals` | Public Domain text; **CC BY 4.0** structure (Brady Stephenson) | Credit Nave + BibleData with licence link; pack licensed CC-BY-4.0 | Built 2026-11-29 (owner-approved topics) |
+| Maimonides' 613 via **BibleData** | `study_signals` | CC BY 4.0 | Credit Maimonides' enumeration + BibleData; present as the 613 of the Torah | Built 2026-11-29 as a collection |
+| "1,050 New Testament Commands" (CAI) | — | Copyrighted | — | Not needed: Nave's precepts of Jesus and the apostles cover NT commands |
 
 ## Acceptance / Done Criteria
 

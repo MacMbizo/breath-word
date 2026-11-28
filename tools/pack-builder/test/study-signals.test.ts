@@ -7,10 +7,12 @@ import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { parseClarkePromises } from '../src/datasets/clarke';
+import { parseCommandments613 } from '../src/datasets/commandments';
+import { parseNaveSignals } from '../src/datasets/nave';
 import { parseReferenceList } from '../src/datasets/references';
 import { parseFaithsCheckbook } from '../src/datasets/spurgeon';
 import { DatabaseSync } from '../src/node-sqlite';
-import { studySignalsSourceFromClarke, withFaithsCheckbook } from '../src/signals-source';
+import { studySignalsSourceFromClarke, withBibleData, withFaithsCheckbook } from '../src/signals-source';
 import { buildStudySignalsPackDatabase, type StudySignalsPackSource } from '../src/study-signals-pack';
 
 const tmpRoot = mkdtempSync(join(tmpdir(), 'bw-signals-etl-'));
@@ -253,6 +255,104 @@ describe('parseFaithsCheckbook', () => {
         )
         .get() as { title: string; verse: number; credit: string };
       expect(row).toEqual({ title: "GOD'S HIGH PLACES", verse: 19_091_014, credit: expect.stringContaining('Spurgeon') });
+    } finally {
+      db.close();
+    }
+  });
+});
+
+describe('Nave chapters and USFM codes', () => {
+  const extents = new Map([
+    ['2:28', 43],
+    ['2:29', 46],
+    ['13:6', 81],
+    ['13:24', 31],
+  ]);
+
+  it('reads USFM codes and whole chapters when chapter lengths are known', () => {
+    expect(parseReferenceList('EXO 28', { chapterExtents: extents })).toEqual([{ start: 2_028_001, end: 2_028_043 }]);
+    expect(parseReferenceList('EXO 28; 29', { bareNumbersAfterSemicolon: 'chapters', chapterExtents: extents })).toEqual([
+      { start: 2_028_001, end: 2_028_043 },
+      { start: 2_029_001, end: 2_029_046 },
+    ]);
+    expect(parseReferenceList('1CH 6:3-15,50-53; 24', { bareNumbersAfterSemicolon: 'chapters', chapterExtents: extents })).toEqual([
+      { start: 13_006_003, end: 13_006_015 },
+      { start: 13_006_050, end: 13_006_053 },
+      { start: 13_024_001, end: 13_024_031 },
+    ]);
+    expect(parseReferenceList('JHN 13:34,35')).toEqual([{ start: 43_013_034, end: 43_013_035 }]);
+  });
+});
+
+const NAVE_FIXTURE = [
+  'section,subject,entry',
+  'C,COMMANDMENTS,"-General scriptures concerning EXO 20:3-17',
+  '-PRECEPTS OF JESUS. EXPLICITLY STATED MAT 5:16; JHN 13:34,35',
+  '     -See DECALOGUE',
+  '-OTHER APOSTLES',
+  '          -PRECEPTS OF, EXPLICITLY STATED JAS 1:19; Jude 1:3,4"',
+  'W,WISDOM,"-SPIRITUAL',
+  '     -UNCLASSIFIED SCRIPTURES RELATING TO JOB 28:12-28',
+  '-SPIRITUAL, FROM GOD EXO 4:11,12"',
+].join('\n');
+
+describe('parseNaveSignals', () => {
+  const selections = [
+    { subject: 'COMMANDMENTS', path: ['PRECEPTS OF JESUS'], category: 'COMMAND' as const, title: 'Commands of Jesus' },
+    { subject: 'COMMANDMENTS', path: ['OTHER APOSTLES', 'PRECEPTS OF'], category: 'COMMAND' as const, title: 'Other apostles' },
+    { subject: 'WISDOM', path: ['SPIRITUAL', 'UNCLASSIFIED SCRIPTURES RELATING TO'], category: 'WISDOM' as const, title: 'Spiritual wisdom' },
+    { subject: 'WISDOM', path: ['SPIRITUAL, FROM GOD'], category: 'WISDOM' as const, title: 'Wisdom from God' },
+  ];
+  const result = parseNaveSignals(NAVE_FIXTURE, new Map(), selections);
+
+  it('follows the outline to the approved subtopic only', () => {
+    expect(result.groups.map((g) => [g.selection.title, g.ranges])).toEqual([
+      ['Commands of Jesus', [{ start: 40_005_016, end: 40_005_016 }, { start: 43_013_034, end: 43_013_035 }]],
+      ['Other apostles', [{ start: 59_001_019, end: 59_001_019 }, { start: 65_001_003, end: 65_001_004 }]],
+      ['Spiritual wisdom', [{ start: 18_028_012, end: 18_028_028 }]],
+      ['Wisdom from God', [{ start: 2_004_011, end: 2_004_012 }]],
+    ]);
+    expect(result.unresolved).toEqual([]);
+  });
+
+  it('refuses a topic that is not in the data', () => {
+    expectRejected(
+      () => parseNaveSignals(NAVE_FIXTURE, new Map(), [{ subject: 'COMMANDMENTS', path: ['NOT THERE'], category: 'COMMAND', title: 'x' }]),
+      /not found/,
+    );
+  });
+});
+
+describe('parseCommandments613 and withBibleData', () => {
+  const header = 'commandment_number,commandment_concept,commandment_polarity,reference_id';
+  const rows = Array.from({ length: 613 }, (_, i) => `${i + 1},Concept ${i + 1},${i < 248 ? 'P' : 'N'},EXO 20:${(i % 17) + 1}`);
+  const csv = [header, ...rows, ',,,'].join('\n');
+
+  it('needs exactly 613 commandments and keeps their polarity', () => {
+    const list = parseCommandments613(csv);
+    expect(list).toHaveLength(613);
+    expect(list[0]).toEqual({ number: 1, concept: 'Concept 1', positive: true, citation: 'EXO 20:1', range: { start: 2_020_001, end: 2_020_001 } });
+    expectRejected(() => parseCommandments613([header, ...rows.slice(1)].join('\n')), /expected 613/);
+  });
+
+  it('adds Nave signals and the 613 collection under a CC BY 4.0 credit that links the licence', () => {
+    const base = studySignalsSourceFromClarke(parseClarkePromises(CLARKE_FIXTURE), '0.0.3-test', '2026-11-29T00:00:00Z');
+    const nave = parseNaveSignals(NAVE_FIXTURE, new Map(), [
+      { subject: 'COMMANDMENTS', path: ['PRECEPTS OF JESUS'], category: 'COMMAND', title: 'Commands of Jesus' },
+    ]);
+    const source = withBibleData(base, nave, parseCommandments613(csv));
+    expect(source.metadata.licenseSpdx).toBe('CC-BY-4.0');
+    const path = freshPath();
+    const stats = buildStudySignalsPackDatabase(source, path);
+    expect(stats.signalCount).toBe(4 + 2);
+    const db = new DatabaseSync(path);
+    try {
+      const command = db
+        .prepare("SELECT h.title FROM verse_signals v JOIN signal_headings h USING (heading_id) WHERE v.category = 'COMMAND' AND v.start_verse_id = ?")
+        .get(43_013_034) as { title: string };
+      expect(command.title).toBe('Commands of Jesus');
+      const items = db.prepare("SELECT COUNT(*) AS n FROM signal_collection_items WHERE collection_id = 'commandments_613'").get() as { n: number };
+      expect(items.n).toBe(613);
     } finally {
       db.close();
     }

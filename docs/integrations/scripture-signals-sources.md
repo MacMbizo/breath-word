@@ -1,7 +1,7 @@
 # Scripture Signals — Content Sources (Phase 4)
 
 **Document ID:** `SIG-SRC`  
-**Version:** `0.3.0`  
+**Version:** `0.4.0`  
 **Status:** `Draft — sources verified, licence review in progress`  
 **Last Updated:** `2026-11-28`  
 **Related Docs:** `A2` §4.5 (`FR-501`–`FR-508`), `B4` (Pack Type 5), `B5` §4.4, `D1` §4.7–4.8
@@ -68,6 +68,15 @@ Checked 2026-11-28 by opening each page.
   Spurgeon's own "Index of Bible Verses Used"** and resolves to a real KJV verse. Reflections are kept verbatim
   (whitespace only normalized). Five CCEL entries have an unbalanced quotation mark; the reference is read from
   the end of the line instead. Credit: Spurgeon (1888, public domain), digitized by CCEL.
+- **Nave's commands, warnings and wisdom + the 613 (`study_signals` 0.3.0, 2026-11-29).** Source: **BibleData**
+  (Brady Stephenson, CC BY 4.0, https://github.com/BradyStephenson/bible-data): `NavesTopicalDictionary.csv` and
+  `BibleData-Commandments.csv`. Owner-approved Nave subtopics (code: `APPROVED_NAVE_TOPICS`): commands of Jesus,
+  of Paul and of the other apostles; obedience enjoined; duty to God and to others (**COMMAND**, 243 ranges); the
+  wicked warned, punishment of the wicked, denunciations against disobedience (**WARNING**, 395); spiritual wisdom
+  and wisdom from God (**WISDOM**, 194). All 832 ranges resolve to real KJV verses; whole-chapter references use
+  KJV chapter lengths. The 613 (248 positive, 365 negative) are a **collection only**, not on-page marks (owner,
+  2026-11-29). The pack is now CC BY 4.0 with the BibleData credit and licence link. This also closes gap 1 (NT
+  commands): Nave lists the precepts of Jesus and the apostles, so the CAI permission request is not needed.
 - Owner decisions applied: the conditional-split rule (gap 4) is approved; Nave's topics stand in for NT
   commands, warnings and wisdom until the topic lists are approved; a permission request to Christian
   Assemblies International is to be drafted.
@@ -79,6 +88,7 @@ Checked 2026-11-28 by opening each page.
 
 ## Change Log
 
+- `0.4.0` | `2026-11-29` | Claude | §4: Nave's topics and the 613 via BibleData (CC BY 4.0); gap 1 closed.
 - `0.3.0` | `2026-11-28` | Claude | §4: Faith's Checkbook added (366 days, all agree with Spurgeon's index).
 - `0.2.0` | `2026-11-28` | Claude | §4: first `study_signals` build from Clarke (1,854 ranges, all valid KJV verses); Prov 14:19 discrepancy found; owner decisions recorded.
 - `0.1.0` | `2026-11-28` | Claude | Initial verification of Clarke, Spurgeon, Nave, Torrey, Maimonides/JE, Theographic;

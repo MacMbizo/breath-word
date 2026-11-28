@@ -112,6 +112,9 @@ they ship as **three depths of one system**, all drawn from the same `study_sign
    Warnings · Wisdom) plus named collections; choosing one lights that category and dims the rest of the chapter.
 
 Reading settings gain **Signals style: Quiet (A) · Labelled (B: every signed verse in its soft wash) · Off**.
+**Long ranges (owner, 2026-11-29):** sources such as Nave sometimes list a long passage (e.g. Deut 28:15–68).
+In **Quiet** style only the first verse of a range longer than 3 verses gets the sign; the card shows the whole range.
+Labelled style and the focus pills show every verse.
 Prayer surfaces: "Promises for when I'm…" (board E) and Today's promise + promises you kept (board F).
 
 | Category | Sign (meaningful, not generic) | Selah | Parchment | Lamplight |

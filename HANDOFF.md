@@ -2,7 +2,7 @@
 
 > **Read this first** when resuming work in a fresh session or on a new machine. It is a concise
 > orientation, **not** a replacement for the specs. Authoritative specs live in `docs/` — start at
-> `docs/G1-index.md`. The living changelog is `docs/G3-changelog.md` (currently `v1.0.53`); the
+> `docs/G1-index.md`. The living changelog is `docs/G3-changelog.md` (currently `v1.0.55`); the
 > requirements register is `docs/G5-requirements-register.md` (currently `1.1.0`).
 
 ---
@@ -90,8 +90,10 @@ apps; English Bible versions catalogued.** Everything up to `b3590c0` is pushed 
 - **Design chosen** (`D1` §4.7, canvas https://claude.ai/artifact/UjW6NYcCWGryuyZAeWkkdR): quiet margin signs →
   labelled card with "Pray this promise" → focus pills; Signals style setting Quiet · Labelled · Off.
 - **Built (2026-11-28):** `study_signals` 0.1.0 from Clarke — `pnpm --filter @breath-and-word/pack-builder exec tsx
-  src/parse-datasets.ts signals --clarke sources/signals/clarke_whatsaith.html --out <json>` then `pack-builder
-  --source <json> --out out`. Source HTML + 1803 OCR live in git-ignored `tools/pack-builder/sources/signals/`.
+  src/parse-datasets.ts signals --clarke sources/signals/clarke_whatsaith.html --spurgeon sources/signals/spurgeon_checkbook.txt
+  --nave sources/signals/naves_bibledata.csv --verses sources/english/KJV.helloao-complete-json.json.gz --commandments
+  sources/signals/commandments_bibledata.csv --out <json>` then `pack-builder --source <json> --out out` (0.3.0 = 2,686
+  signals, 366 daily promises, 5 collections). Source HTML + 1803 OCR live in git-ignored `tools/pack-builder/sources/signals/`.
 - **Build order:** source research + `B4` `study_signals` schema → pack-builder ETL (one compilation first) → core
   repository → `signal.*` tokens + contrast test → reader marks + card (mobile, desktop) → pills → prayer flows.
 
