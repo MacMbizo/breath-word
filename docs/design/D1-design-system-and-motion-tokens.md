@@ -129,6 +129,27 @@ the dimmed text in focus mode must still pass 4.5:1; focus-mode dimming respects
 the curated layer can be hidden and personal signals (`FR-506`) are styled distinctly. Colours above are mockup values —
 add them to `packages/tokens` as `signal.*` roles and extend the contrast test before use.
 
+**Who is speaking, to whom, and what it means for me (owner decisions 2026-11-29).** Canvas:
+https://claude.ai/artifact/CZv54EhXpnY8ULMm79J4dL (boards: model, Option A, Option B, Relevance). "Your part / His
+promise" is replaced by **parties and roles**, because some verses are God speaking to His people or about a nation
+(Jer 18:8, 2 Chr 7:14), and some are all God's work (Rom 5:10). "Their part" was rejected: it is not reverent and could
+be read as God's.
+
+- **Parties:** the human party (named "You", "His people", "A nation"… from the passage) and **God, always named
+  "God"**. Human roles: *to do · to say · to trust · to believe*, or **When** (a circumstance, Ps 27:10). God's roles:
+  *will do · has done · has said*.
+- **The card (board "Relevance", combining A and B):** **It says** — a ledger, party name in the margin with its role
+  beneath, the verse part beside it, and the specific asks and acts as chips when a part lists three or more;
+  **Then** — the context line, who spoke, through whom, to whom ("God, to Solomon, by night, after the temple was
+  dedicated"); **For me** — the verse turned toward the reader in the first person, God's part first and the condition
+  after, marked "A Breath & Word reading of the verse, not Scripture text". Pray this promise opens from that line
+  ("Lord, You promised to hear from heaven…"). The context line shows on whole-verse cards too ("Spoken").
+- **Reach**, shown not assumed, set per passage: **Direct** (spoken to every reader), **Shared** (to His people then,
+  prayed by His people now; "we/our"), **A truth about God** (spoken about others; what it shows of Him reaches the
+  reader).
+- **Who writes "For me":** rules draft a line where the sentence allows it; **only lines the owner approves ship**
+  (`tools/pack-builder/data/signal-readings.csv`). No AI. Mis-splits are dropped by a reviewed override list.
+
 ### 4.8 Reference mockup v2 (adopted 2026-11-28)
 
 [`mockups/breath-and-word-editorial-mockups-v2.html`](mockups/breath-and-word-editorial-mockups-v2.html) (made in

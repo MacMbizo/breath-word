@@ -50,21 +50,3 @@ export function splitCondition(text: string): ConditionSplit | null {
 const STATEMENT_VERB = /\b(?:shall|will|wilt|shalt|am|is|are|art|was|wast|were|hath|hast|has|have|loved|said)\b/i;
 /** A command does not open with a subject ("For I the LORD love…", "The fear of the LORD…"). */
 const STATEMENT_START = /^[\s¶]*(?:(?:and|but|for|or|now|then|even)\s+)?(?:I|he|she|thou|they|we|it|there|the|a|an|that|since|though|as|like|made)\b/i;
-
-export interface ConditionRow {
-  translationCode: string;
-  verseId: number;
-  text: string;
-  split: ConditionSplit;
-}
-
-/** One line per split for the owner's review (CSV: translation, reference id, rule, your part, his promise). */
-export function conditionReviewCsv(rows: readonly ConditionRow[]): string {
-  const cell = (value: string): string => `"${value.replace(/"/g, '""')}"`;
-  const lines = rows.map((row) =>
-    [row.translationCode, String(row.verseId), row.split.rule, row.text.slice(0, row.split.endChar).trim(), row.text.slice(row.split.endChar).trim()]
-      .map(cell)
-      .join(','),
-  );
-  return ['translation,verse_id,rule,your_part,his_promise', ...lines].join('\n') + '\n';
-}

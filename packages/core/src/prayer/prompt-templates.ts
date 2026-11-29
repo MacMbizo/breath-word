@@ -9,15 +9,28 @@
 // `includeUserNotes === true`; otherwise `optionalUserContext` is ignored entirely and never
 // appears in the output.
 
-import type { PrayerCategory, PrayerFramework, SignalCategory } from '../domain/types';
+import type { PrayerCategory, PrayerFramework, SignalCategory, SignalPartRole, SignalParty } from '../domain/types';
+
+/** One labelled part of a split verse, as the card showed it (D1 §4.7). */
+export interface PrayerSignalPart {
+  readonly party: SignalParty;
+  readonly role: SignalPartRole;
+  /** "God", "You", "His people", "When"… */
+  readonly label: string;
+  /** Exactly as the reader's translation has it. */
+  readonly text: string;
+}
 
 /**
- * FR-504 — praying a Scripture Signal: the kind of word it is, and (for a promise with a condition)
- * the two halves the card showed. Shapes the prayer; never invents scripture.
+ * FR-504 — praying a Scripture Signal: the kind of word it is, the parts the card showed (who is
+ * asked, what God does) and the owner-approved "For me" reading. Shapes the prayer; never invents
+ * scripture.
  */
 export interface PrayerSignal {
   readonly category: SignalCategory;
-  readonly condition?: { readonly yourPart: string; readonly hisPromise: string };
+  readonly parts?: readonly PrayerSignalPart[];
+  /** The approved "For me" line ("God promises to…"), turned into the prayer's first words. */
+  readonly reading?: string;
 }
 
 /** The four guided engines that generate prompts; the FR-203 rotation deck has none. */
@@ -155,15 +168,41 @@ const SIGNAL_RESPONSE: Record<SignalCategory, { thank: string; ask: string; rest
   },
 };
 
-/** For a promise with a condition: name the reader's part, then claim His promise. */
+const tidyPart = (text: string): string =>
+  clip(text.trim(), 140)
+    .replace(/^(and|so|then)\s+/i, '')
+    .replace(/[.,;:]\s*$/, '');
+
+/** Who a human part was spoken to, as the prayer names it. */
+function askedOf(label: string): string {
+  if (label === 'You') return 'me';
+  if (label === 'His people') return 'Your people';
+  return label.charAt(0).toLowerCase() + label.slice(1);
+}
+
+/**
+ * For a promise with parts: what God asks (of whom), then what He will do or has done. Labels are
+ * God-centred ("What God asks", "What God will do"), so no part of His is ever called the reader's.
+ */
 function conditionSteps(signal: PrayerSignal): { yourPart: string; hisPromise: string } | null {
-  const c = signal.condition;
-  if (signal.category !== 'PROMISE' || c === undefined) return null;
-  const tidy = (text: string): string => clip(text.trim(), 140).replace(/[.,;:]$/, '');
-  return {
-    yourPart: `Your part: "${tidy(c.yourPart)}".`,
-    hisPromise: `His promise: "${tidy(c.hisPromise)}". Thank Him that He will.`,
-  };
+  const parts = signal.parts ?? [];
+  if (signal.category !== 'PROMISE' || parts.length < 2) return null;
+  const human = parts.filter((p) => p.party === 'HUMAN');
+  const god = parts.filter((p) => p.party === 'GOD');
+  if (god.length === 0) return null;
+  const quote = (list: readonly PrayerSignalPart[]): string => list.map((p) => `"${tidyPart(p.text)}"`).join(' ');
+  const done = god.filter((p) => p.role === 'HAS_DONE');
+  const will = god.filter((p) => p.role !== 'HAS_DONE');
+  const asks = human.filter((p) => p.role !== 'WHEN');
+  const when = human.filter((p) => p.role === 'WHEN');
+  const first =
+    asks.length > 0
+      ? `What God asks${asks[0]!.label === 'You' ? '' : ` of ${askedOf(asks[0]!.label)}`}: ${quote(asks)}.`
+      : when.length > 0
+        ? `When ${quote(when)}.`
+        : `What God has done: ${quote(done)}.`;
+  const promise = will.length > 0 ? will : done;
+  return { yourPart: first, hisPromise: `What God will do: ${quote(promise)}. Thank Him that He will.` };
 }
 
 const SIGNAL_SECTIONS: Record<PromptFramework, (ctx: SignalContext) => PrayerPromptSection[]> = {
@@ -216,16 +255,39 @@ const SIGNAL_CLOSING: Record<SignalCategory, string> = {
   WISDOM: 'Make me wise in the choices in front of me, and let my life honour You.',
 };
 
+/** "God promises to hear…, if we who are called by His name…" → "Lord, You promised to hear…, by Your name…". */
+function readingAsAddress(reading: string): string {
+  const addressed = reading
+    .replace(/^God promises (to|that)\b/, 'You promised $1')
+    .replace(/^God is\b/, 'You are')
+    .replace(/^God\b/, 'You')
+    .replace(/\bHimself\b/g, 'Yourself')
+    .replace(/\bHis\b/g, 'Your')
+    .replace(/\bHim\b/g, 'You')
+    .replace(/\bHe is\b/g, 'You are')
+    .replace(/\bHe\b/g, 'You');
+  return `Lord, ${addressed}`;
+}
+
 /** The opening prayer for a signal card or a guided session (FR-504). */
 function signalPrayerText(signal: PrayerSignal, reference: string, context: string | null): string {
-  const c = signal.category === 'PROMISE' ? signal.condition : undefined;
+  if (signal.reading !== undefined && signal.reading.trim() !== '') {
+    return withContext(`${readingAsAddress(signal.reading.trim())} ${SIGNAL_CLOSING[signal.category]}`, context);
+  }
   // Scripture is quoted exactly as the reader's translation has it, never re-worded into the prayer.
-  const middle =
-    c === undefined
-      ? ''
-      : ` You ask of me: "${clip(c.yourPart, 120).replace(/[,;:]\s*$/, '')}." And You promise: "${clip(c.hisPromise, 120)
-          .replace(/^(and|so|then)\s+/i, '')
-          .replace(/[.;:,]\s*$/, '')}."`;
+  const parts = signal.category === 'PROMISE' ? (signal.parts ?? []) : [];
+  const said = parts.map((p) => {
+    const body = clip(p.text, 120)
+      .replace(/^(and|so|then)\s+/i, '')
+      .replace(/[.;:,]\s*$/, '');
+    // A clipped quote already ends in "…"; it takes no full stop of its own.
+    const quote = `"${body}${body.endsWith('…') ? '' : '.'}"`;
+    if (p.party === 'GOD') {
+      return p.role === 'HAS_DONE' ? `You have done it: ${quote}` : p.role === 'HAS_SAID' ? `You have said: ${quote}` : `And You promise: ${quote}`;
+    }
+    return p.role === 'WHEN' ? `When ${quote}` : `You ask of ${askedOf(p.label)}: ${quote}`;
+  });
+  const middle = said.length < 2 ? '' : ` ${said.join(' ')}`;
   return withContext(`${SIGNAL_OPENING[signal.category](reference)}${middle} ${SIGNAL_CLOSING[signal.category]}`, context);
 }
 

@@ -1,9 +1,18 @@
 // FR-501 / FR-504 — the Scripture Signals card in the reader's right-hand column (D1 §4.8 desktop
-// layout): heading, the verse, "your part / his promise" when the pack carries the split for this
-// translation, an opening prayer, "Pray this promise", and the source credit on every card.
+// layout): heading, the verse, an opening prayer, "Pray this promise", and the source credit on
+// every card. A split verse shows the "Relevance" layout (D1 §4.7, owner decisions 2026-11-29):
+// IT SAYS — each part under its party ("You", "His people"… and always "God") with a role word and
+// the specific asks and acts; THEN — who spoke, through whom, to whom; FOR ME — the approved reading.
 import { useEffect, useState } from 'react';
 
-import { signalOpeningPrayer, type PrayerSignal, type SignalCard as SignalCardData } from '@breath-and-word/core';
+import {
+  SIGNAL_READING_NOTE,
+  prayerSignalFromCard,
+  signalOpeningPrayer,
+  signalPartsView,
+  type PrayerSignal,
+  type SignalCard as SignalCardData,
+} from '@breath-and-word/core';
 
 import { Icon } from '../shell/Icon';
 
@@ -19,6 +28,8 @@ export interface SignalCardProps {
 }
 
 const PREVIEW_CHARS = 600;
+/** How far a promise reaches, as the "For me" box names it. */
+const REACH_LABELS = { DIRECT: 'Spoken to you', SHARED: 'His people then and now', TRUTH: 'A truth about God' } as const;
 const LABEL = 'font-ui text-[11px] font-semibold uppercase tracking-[0.08em]';
 
 export function SignalCard({ cards, passageText, translationCode, onPray, onKeep, onClose }: SignalCardProps) {
@@ -29,10 +40,9 @@ export function SignalCard({ cards, passageText, translationCode, onPray, onKeep
 
   const full = passageText(card.startVerseId, card.endVerseId);
   const text = full.length > PREVIEW_CHARS ? `${full.slice(0, PREVIEW_CHARS).trimEnd()}…` : full;
-  const condition = card.category === 'PROMISE' ? card.conditions.find((c) => c.translationCode === translationCode) : undefined;
-  const yourPart = condition === undefined ? '' : text.slice(0, condition.conditionEndChar).trim();
-  const hisPromise = condition === undefined ? '' : text.slice(condition.conditionEndChar).trim();
-  const signal: PrayerSignal = condition === undefined ? { category: card.category } : { category: card.category, condition: { yourPart, hisPromise } };
+  // Parts are offsets into the whole verse, so they are cut from the full text, never the preview.
+  const parts = card.category === 'PROMISE' ? signalPartsView(card, full, translationCode) : [];
+  const signal: PrayerSignal = prayerSignalFromCard(card, full, translationCode);
   const heading = card.headingPath[card.headingPath.length - 1] ?? card.headingTitle;
   const label = SIGNAL_LABELS[card.category].one;
 
@@ -41,7 +51,7 @@ export function SignalCard({ cards, passageText, translationCode, onPray, onKeep
       <div className="flex items-center gap-sm">
         <SignalSign category={card.category} />
         <span className={`${LABEL} flex-1`} style={{ color: signalColor(card.category) }}>
-          {condition === undefined ? label : `${label} with a condition`}
+          {label}
         </span>
         <span className="font-ui text-uiXs font-semibold text-ink-secondary">{card.passageReference}</span>
         <button type="button" onClick={onClose} className="flex h-8 w-8 items-center justify-center rounded-pill text-ink-secondary hover:bg-sunken" aria-label="Close">
@@ -71,18 +81,59 @@ export function SignalCard({ cards, passageText, translationCode, onPray, onKeep
 
       {heading !== null && heading !== undefined && <h3 className="font-display text-[26px] font-semibold leading-tight text-ink-primary">{heading}</h3>}
 
-      {condition !== undefined ? (
-        <div className="flex flex-col gap-xs">
-          <span className={`${LABEL} text-ink-secondary`}>Your part</span>
-          <p className="font-scripture text-uiMd leading-relaxed text-ink-primary">{yourPart}</p>
-          <div className="mt-xs flex flex-col gap-xxs rounded-md bg-sunken p-md">
-            <span className={LABEL} style={{ color: signalColor(card.category) }}>His promise</span>
-            <p className="font-display text-[24px] font-semibold leading-snug text-ink-primary">{hisPromise}</p>
-          </div>
-          <span className="font-ui text-[11px] text-ink-secondary">Split where the sentence itself sets the condition.</span>
+      {parts.length > 0 ? (
+        <div className="flex flex-col gap-sm">
+          <span className={`${LABEL} text-ink-secondary`}>It says</span>
+          {parts.map((part, i) => (
+            <div key={i} className="grid grid-cols-[88px_1fr] gap-md">
+              <div className="flex flex-col gap-[2px] pt-[3px]">
+                <span
+                  className="font-scripture text-uiSm font-semibold"
+                  style={{ color: signalColor(part.party === 'GOD' ? 'PROMISE' : 'COMMAND') }}
+                >
+                  {part.label}
+                </span>
+                {part.roleLabel !== '' && <span className="font-ui text-[12px] text-ink-secondary">{part.roleLabel}</span>}
+              </div>
+              <div className="flex flex-col gap-xs">
+                <p className="font-scripture text-uiMd leading-relaxed text-ink-primary">{part.text}</p>
+                {part.chips.length > 0 && (
+                  <ul className="flex flex-wrap gap-xxs" aria-label={part.party === 'GOD' ? 'What God does' : 'What is asked'}>
+                    {part.chips.map((chip) => (
+                      <li
+                        key={chip}
+                        className="rounded-pill border bg-sunken px-sm py-[3px] font-ui text-[12px] text-ink-primary"
+                        style={{ borderColor: signalColor(part.party === 'GOD' ? 'PROMISE' : 'COMMAND') }}
+                      >
+                        {chip}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </div>
+          ))}
         </div>
       ) : (
         text !== '' && <p className="font-scripture text-uiMd leading-relaxed text-ink-primary">{text}</p>
+      )}
+
+      {card.context !== null && (
+        <div className="flex flex-col gap-xxs">
+          <span className={`${LABEL} text-ink-secondary`}>{parts.length > 0 ? 'Then' : 'Spoken'}</span>
+          <p className="font-ui text-uiSm leading-relaxed text-ink-primary">{card.context.contextLine}</p>
+        </div>
+      )}
+
+      {card.reading !== null && (
+        <div className="flex flex-col gap-xs rounded-md bg-sunken p-md">
+          <div className="flex items-center justify-between gap-sm">
+            <span className={`${LABEL} text-accent`}>For me</span>
+            <span className="font-ui text-[12px] text-ink-secondary">{REACH_LABELS[card.reading.reach]}</span>
+          </div>
+          <p className="font-scripture text-[19px] leading-relaxed text-ink-primary">{card.reading.reading}</p>
+          <span className="font-ui text-[11px] text-ink-secondary">{SIGNAL_READING_NOTE}</span>
+        </div>
       )}
 
       <div className="flex flex-col gap-xxs rounded-md border border-hairline p-md">

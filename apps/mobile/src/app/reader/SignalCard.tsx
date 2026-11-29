@@ -1,12 +1,21 @@
 // FR-501 / FR-504 — the card that rises when a Scripture Signals sign is tapped (D1 §4.7–4.8).
 //
 // One card per mark on the verse (a verse can be both a promise and a command); chips switch
-// between them. It names the source on every card, splits "your part" from "his promise" when the
-// pack carries a condition for this translation, and leads into prayer.
+// between them. It names the source on every card and leads into prayer. For a split verse it
+// shows the "Relevance" layout (D1 §4.7, owner decisions 2026-11-29): IT SAYS — each part under its
+// party ("You", "His people"… and always "God") with a role word and the specific asks and acts;
+// THEN — who spoke, through whom, to whom; FOR ME — the owner-approved reading.
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
-import { signalOpeningPrayer, type PrayerSignal, type SignalCard as SignalCardData } from '@breath-and-word/core';
+import {
+  SIGNAL_READING_NOTE,
+  prayerSignalFromCard,
+  signalOpeningPrayer,
+  signalPartsView,
+  type PrayerSignal,
+  type SignalCard as SignalCardData,
+} from '@breath-and-word/core';
 import { FONT_SIZES, MIN_TOUCH_TARGET, RADII, SPACING } from '@breath-and-word/tokens';
 
 import { makeStyles, useTheme } from '../../theme/ThemeProvider';
@@ -24,6 +33,9 @@ export interface SignalCardProps {
   readonly onClose: () => void;
 }
 
+/** How far a promise reaches, as the "For me" box names it. */
+const REACH_LABELS = { DIRECT: 'Spoken to you', SHARED: 'His people then and now', TRUTH: 'A truth about God' } as const;
+
 /** Long passages are shown in part; the reference always gives the whole range. */
 const PREVIEW_CHARS = 420;
 
@@ -38,21 +50,20 @@ export function SignalCard({ cards, passageText, translationCode, onPray, onKeep
   const label = SIGNAL_LABELS[card.category].one;
   const full = passageText(card.startVerseId, card.endVerseId);
   const text = full.length > PREVIEW_CHARS ? `${full.slice(0, PREVIEW_CHARS).trimEnd()}…` : full;
-  const condition = card.category === 'PROMISE' ? card.conditions.find((c) => c.translationCode === translationCode) : undefined;
-  const yourPart = condition === undefined ? '' : text.slice(0, condition.conditionEndChar).trim();
-  const hisPromise = condition === undefined ? '' : text.slice(condition.conditionEndChar).trim();
+  // Parts are offsets into the whole verse, so they are cut from the full text, never the preview.
+  const parts = card.category === 'PROMISE' ? signalPartsView(card, full, translationCode) : [];
   const heading = card.headingPath[card.headingPath.length - 1] ?? card.headingTitle;
-  const prayerSignal: PrayerSignal =
-    condition === undefined ? { category: card.category } : { category: card.category, condition: { yourPart, hisPromise } };
+  const prayerSignal = prayerSignalFromCard(card, full, translationCode);
   const openingPrayer = signalOpeningPrayer(prayerSignal, card.passageReference);
   const color = colors.signal[card.category.toLowerCase() as 'promise' | 'command' | 'warning' | 'wisdom'];
+  const godColor = colors.signal.promise;
 
   return (
     <View style={styles.card} accessibilityRole="summary">
       <View style={styles.topRow}>
         <View style={styles.kind}>
           <SignalSign category={card.category} size={18} />
-          <Text style={[styles.kindText, { color }]}>{condition === undefined ? label : `${label} with a condition`}</Text>
+          <Text style={[styles.kindText, { color }]}>{label}</Text>
         </View>
         <Text style={styles.reference}>{card.passageReference}</Text>
         <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" style={styles.closeButton}>
@@ -81,18 +92,50 @@ export function SignalCard({ cards, passageText, translationCode, onPray, onKeep
 
       {heading !== null && heading !== undefined && <Text style={styles.heading}>{heading}</Text>}
 
-      {condition !== undefined ? (
-        <View style={styles.split}>
-          <Text style={styles.partLabel}>YOUR PART</Text>
-          <Text style={styles.verse}>{yourPart}</Text>
-          <View style={styles.promiseBox}>
-            <Text style={[styles.partLabel, { color }]}>HIS PROMISE</Text>
-            <Text style={styles.promise}>{hisPromise}</Text>
-          </View>
-          <Text style={styles.note}>Split where the sentence itself sets the condition.</Text>
+      {parts.length > 0 ? (
+        <View style={styles.section}>
+          <Text style={styles.partLabel}>IT SAYS</Text>
+          {parts.map((part, i) => (
+            <View key={i} style={styles.ledgerRow}>
+              <View style={styles.ledgerParty}>
+                <Text style={[styles.partyName, { color: part.party === 'GOD' ? godColor : colors.signal.command }]}>{part.label}</Text>
+                {part.roleLabel !== '' && <Text style={styles.roleLabel}>{part.roleLabel}</Text>}
+              </View>
+              <View style={styles.ledgerBody}>
+                <Text style={styles.verse}>{part.text}</Text>
+                {part.chips.length > 0 && (
+                  <View style={styles.partChips}>
+                    {part.chips.map((chip) => (
+                      <Text key={chip} style={[styles.partChip, { borderColor: part.party === 'GOD' ? godColor : colors.signal.command }]}>
+                        {chip}
+                      </Text>
+                    ))}
+                  </View>
+                )}
+              </View>
+            </View>
+          ))}
         </View>
       ) : (
         text !== '' && <Text style={styles.verse}>{text}</Text>
+      )}
+
+      {card.context !== null && (
+        <View style={styles.section}>
+          <Text style={styles.partLabel}>{parts.length > 0 ? 'THEN' : 'SPOKEN'}</Text>
+          <Text style={styles.contextLine}>{card.context.contextLine}</Text>
+        </View>
+      )}
+
+      {card.reading !== null && (
+        <View style={styles.forMe}>
+          <View style={styles.forMeTop}>
+            <Text style={[styles.partLabel, { color: colors.accent.primary }]}>FOR ME</Text>
+            <Text style={styles.reachText}>{REACH_LABELS[card.reading.reach]}</Text>
+          </View>
+          <Text style={styles.forMeText}>{card.reading.reading}</Text>
+          <Text style={styles.note}>{SIGNAL_READING_NOTE}</Text>
+        </View>
       )}
 
       <View style={styles.opening}>
@@ -145,10 +188,30 @@ const useStyles = makeStyles((c, t) => ({
   chipText: { fontFamily: t.fonts.ui.medium, fontSize: FONT_SIZES.uiXs + 1, color: c.text.primary, maxWidth: 180 },
   heading: { fontFamily: t.fonts.display.semibold, fontSize: 22, color: c.text.primary },
   verse: { fontFamily: t.fonts.scripture.regular, fontSize: FONT_SIZES.uiMd + 1, lineHeight: (FONT_SIZES.uiMd + 1) * 1.55, color: c.text.primary },
-  split: { gap: SPACING.xs },
+  section: { gap: SPACING.xs },
   partLabel: { fontFamily: t.fonts.ui.semibold, fontSize: 11, letterSpacing: 1, color: c.text.secondary },
-  promiseBox: { gap: SPACING.xxs, marginTop: SPACING.xs, padding: SPACING.md, borderRadius: 16, backgroundColor: c.bg.sunken },
-  promise: { fontFamily: t.fonts.display.semibold, fontSize: 24, lineHeight: 30, color: c.text.primary },
+  ledgerRow: { flexDirection: 'row', gap: SPACING.md },
+  ledgerParty: { width: 84, paddingTop: 3, gap: 2 },
+  partyName: { fontFamily: t.fonts.scripture.medium, fontSize: FONT_SIZES.uiSm + 1 },
+  roleLabel: { fontFamily: t.fonts.ui.regular, fontSize: 12, color: c.text.secondary },
+  ledgerBody: { flex: 1, gap: SPACING.xs },
+  partChips: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.xxs + 2 },
+  partChip: {
+    fontFamily: t.fonts.ui.medium,
+    fontSize: 12,
+    paddingHorizontal: SPACING.sm,
+    paddingVertical: 4,
+    borderRadius: RADII.pill,
+    borderWidth: 1,
+    overflow: 'hidden',
+    backgroundColor: c.bg.sunken,
+    color: c.text.primary,
+  },
+  contextLine: { fontFamily: t.fonts.ui.regular, fontSize: FONT_SIZES.uiSm + 1, lineHeight: (FONT_SIZES.uiSm + 1) * 1.5, color: c.text.primary },
+  forMe: { gap: SPACING.xs, padding: SPACING.md + 2, borderRadius: 16, backgroundColor: c.bg.sunken },
+  forMeTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
+  reachText: { fontFamily: t.fonts.ui.regular, fontSize: 12, color: c.text.secondary },
+  forMeText: { fontFamily: t.fonts.scripture.regular, fontSize: FONT_SIZES.uiMd + 3, lineHeight: (FONT_SIZES.uiMd + 3) * 1.5, color: c.text.primary },
   primary: {
     minHeight: MIN_TOUCH_TARGET + 6,
     alignItems: 'center',

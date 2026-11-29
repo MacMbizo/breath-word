@@ -242,8 +242,7 @@ export function ReaderScreen({ start }: ReaderScreenProps = {}) {
         params: {
           reference: passageReference,
           text,
-          signal: signal.category,
-          ...(signal.condition !== undefined ? { yourPart: signal.condition.yourPart, hisPromise: signal.condition.hisPromise } : {}),
+          signal: JSON.stringify(signal),
         },
       });
     },

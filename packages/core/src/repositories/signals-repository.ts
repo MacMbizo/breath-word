@@ -12,8 +12,13 @@ import type {
   SignalCategory,
   SignalCollection,
   SignalCollectionItem,
-  SignalCondition,
+  SignalContext,
   SignalHeading,
+  SignalPart,
+  SignalPartRole,
+  SignalParty,
+  SignalReach,
+  SignalReading,
   SignalSourceInfo,
   VerseSignal,
 } from '../domain/types';
@@ -88,7 +93,7 @@ export class SignalsRepository {
     return rows.map(mapSignalRow);
   }
 
-  /** FR-501/FR-504 — the cards for one verse: each mark with its heading path, credit and conditions. */
+  /** FR-501/FR-504 — the cards for one verse: each mark with its heading path, credit, parts, context and reading. */
   async getSignalCards(verseId: number, translationCode?: string): Promise<SignalCard[]> {
     const pack = await this.requirePack();
     const { rows } = await this.contentDb.query<SignalRow>(
@@ -104,6 +109,7 @@ export class SignalsRepository {
 
     const sources = await this.getSources();
     const headings = await this.headingIndex(pack);
+    const tables = await this.packTables(pack);
     const cards: SignalCard[] = [];
     for (const row of rows) {
       const source = sources.get(row.source_id);
@@ -112,7 +118,9 @@ export class SignalsRepository {
         ...mapSignalRow(row),
         headingPath: headingPath(row.heading_id, headings),
         source,
-        conditions: await this.getConditions(pack, row.signal_id, translationCode),
+        parts: await this.getParts(pack, tables, row.signal_id, translationCode),
+        context: tables.has('passage_contexts') ? await this.getContext(pack, row.start_verse_id) : null,
+        reading: tables.has('signal_readings') ? await this.getReading(pack, row.start_verse_id, row.end_verse_id) : null,
       });
     }
     return cards;
@@ -252,25 +260,88 @@ export class SignalsRepository {
     };
   }
 
-  private async getConditions(pack: string, signalId: number, translationCode?: string): Promise<SignalCondition[]> {
-    const { rows } = await this.contentDb.query<{
-      translation_code: string;
-      condition_verse_id: number;
-      condition_end_char: number;
-      rule: string;
-    }>(
+  /**
+   * Tables in the attached pack: packs before 0.5.0 carry `signal_conditions`, not parts. Read on
+   * every card load (not cached), so a pack upgraded from Library mid-session is read correctly.
+   */
+  private async packTables(pack: string): Promise<Set<string>> {
+    const { rows } = await this.contentDb.query<{ name: string }>(`SELECT name FROM ${pack}.sqlite_master WHERE type = 'table'`);
+    return new Set(rows.map((row) => row.name));
+  }
+
+  private async getParts(pack: string, tables: Set<string>, signalId: number, translationCode?: string): Promise<SignalPart[]> {
+    const byTranslation = translationCode === undefined ? '' : 'AND translation_code = ?';
+    const params = translationCode === undefined ? [signalId] : [signalId, translationCode];
+    if (tables.has('signal_parts')) {
+      const { rows } = await this.contentDb.query<{
+        translation_code: string;
+        verse_id: number;
+        seq: number;
+        end_char: number | null;
+        party: string;
+        role: string;
+        rule: string;
+      }>(
+        `SELECT translation_code, verse_id, seq, end_char, party, role, rule
+           FROM ${pack}.signal_parts
+          WHERE signal_id = ? ${byTranslation}
+          ORDER BY translation_code ASC, seq ASC`,
+        params,
+      );
+      const parts: SignalPart[] = [];
+      let previous: { code: string; end: number } | null = null;
+      for (const row of rows) {
+        const startChar: number = previous !== null && previous.code === row.translation_code ? previous.end : 0;
+        parts.push({
+          translationCode: row.translation_code,
+          verseId: row.verse_id,
+          seq: row.seq,
+          startChar,
+          endChar: row.end_char,
+          party: row.party as SignalParty,
+          role: row.role as SignalPartRole,
+          rule: row.rule,
+        });
+        previous = { code: row.translation_code, end: row.end_char ?? startChar };
+      }
+      return parts;
+    }
+    if (!tables.has('signal_conditions')) return [];
+    // Packs before 0.5.0: a condition and its promise, read as the reader's part and God's.
+    const { rows } = await this.contentDb.query<{ translation_code: string; condition_verse_id: number; condition_end_char: number; rule: string }>(
       `SELECT translation_code, condition_verse_id, condition_end_char, rule
          FROM ${pack}.signal_conditions
-        WHERE signal_id = ? ${translationCode === undefined ? '' : 'AND translation_code = ?'}
+        WHERE signal_id = ? ${byTranslation}
         ORDER BY translation_code ASC`,
-      translationCode === undefined ? [signalId] : [signalId, translationCode],
+      params,
     );
-    return rows.map((row) => ({
-      translationCode: row.translation_code,
-      conditionVerseId: row.condition_verse_id,
-      conditionEndChar: row.condition_end_char,
-      rule: row.rule,
-    }));
+    return rows.flatMap((row) => [
+      { translationCode: row.translation_code, verseId: row.condition_verse_id, seq: 1, startChar: 0, endChar: row.condition_end_char, party: 'HUMAN', role: 'DO', rule: row.rule },
+      { translationCode: row.translation_code, verseId: row.condition_verse_id, seq: 2, startChar: row.condition_end_char, endChar: null, party: 'GOD', role: 'WILL_DO', rule: row.rule },
+    ]);
+  }
+
+  /** The most specific curated passage that holds the verse (who spoke, to whom). */
+  private async getContext(pack: string, verseId: number): Promise<SignalContext | null> {
+    const { rows } = await this.contentDb.query<{ context_line: string; human_label: string; reach: string }>(
+      `SELECT context_line, human_label, reach
+         FROM ${pack}.passage_contexts
+        WHERE start_verse_id <= ? AND end_verse_id >= ?
+        ORDER BY (end_verse_id - start_verse_id) ASC
+        LIMIT 1`,
+      [verseId, verseId],
+    );
+    const row = rows[0];
+    return row === undefined ? null : { contextLine: row.context_line, humanLabel: row.human_label, reach: row.reach as SignalReach };
+  }
+
+  private async getReading(pack: string, startVerseId: number, endVerseId: number): Promise<SignalReading | null> {
+    const { rows } = await this.contentDb.query<{ reading: string; reach: string }>(
+      `SELECT reading, reach FROM ${pack}.signal_readings WHERE start_verse_id = ? AND end_verse_id = ?`,
+      [startVerseId, endVerseId],
+    );
+    const row = rows[0];
+    return row === undefined ? null : { reading: row.reading, reach: row.reach as SignalReach };
   }
 
   private async headingIndex(pack: string): Promise<Map<string, HeadingRow>> {

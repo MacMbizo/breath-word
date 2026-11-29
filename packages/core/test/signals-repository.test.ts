@@ -53,8 +53,18 @@ beforeAll(() => {
     signal.run('PROMISE', 19_037_023, 19_037_023, 'clarke', 'clarke:p1.c1.s7', 4, 'Psalm 37:23'); // id 4
 
     db.prepare(
-      `INSERT INTO signal_conditions (signal_id, translation_code, condition_verse_id, condition_end_char, rule)
-       VALUES (1, 'KJV', 20003006, 32, 'IMPERATIVE_AND_HE_SHALL')`,
+      `INSERT INTO signal_parts (signal_id, translation_code, verse_id, seq, end_char, party, role, rule)
+       VALUES (1, 'KJV', 20003006, 1, 32, 'HUMAN', 'TRUST', 'IMPERATIVE_AND_PROMISE'),
+              (1, 'KJV', 20003006, 2, NULL, 'GOD', 'WILL_DO', 'IMPERATIVE_AND_PROMISE')`,
+    ).run();
+    db.prepare(
+      `INSERT INTO passage_contexts (start_verse_id, end_verse_id, context_line, human_label, reach)
+       VALUES (20001001, 20999999, 'Solomon''s proverbs, for every reader', 'You', 'DIRECT'),
+              (20001001, 20009018, 'A father, to his son', 'You', 'DIRECT')`,
+    ).run();
+    db.prepare(
+      `INSERT INTO signal_readings (start_verse_id, end_verse_id, reach, reading)
+       VALUES (20003006, 20003006, 'DIRECT', 'God promises to direct my paths, as I acknowledge Him in all my ways.')`,
     ).run();
 
     db.prepare("INSERT INTO signal_collections (collection_id, title, source_id, sort_order) VALUES ('beatitudes', 'The Beatitudes', 'clarke', 1)").run();
@@ -91,12 +101,21 @@ describe('SignalsRepository', () => {
     ]);
   });
 
-  it('builds the card for a verse: heading path, credit and the per-translation condition', async () => {
+  it('builds the card for a verse: heading path, credit, parts, context and the approved reading', async () => {
     const [card] = await repo.getSignalCards(20_003_006, 'KJV');
     expect(card?.headingPath).toEqual(['Blessings Promised to Believers', 'Promises of Temporal Blessings', 'Direction']);
     expect(card?.source.attributionText).toBe("From Samuel Clarke's Collection (1803).");
-    expect(card?.conditions).toEqual([{ translationCode: 'KJV', conditionVerseId: 20_003_006, conditionEndChar: 32, rule: 'IMPERATIVE_AND_HE_SHALL' }]);
-    expect((await repo.getSignalCards(20_003_006, 'BSB'))[0]?.conditions).toEqual([]);
+    expect(card?.parts.map((p) => [p.party, p.role, p.startChar, p.endChar])).toEqual([
+      ['HUMAN', 'TRUST', 0, 32],
+      ['GOD', 'WILL_DO', 32, null],
+    ]);
+    expect(card?.context).toEqual({ contextLine: 'A father, to his son', humanLabel: 'You', reach: 'DIRECT' });
+    expect(card?.reading?.reading).toBe('God promises to direct my paths, as I acknowledge Him in all my ways.');
+    const [bsb] = await repo.getSignalCards(20_003_006, 'BSB');
+    expect(bsb?.parts).toEqual([]);
+    expect(bsb?.context?.contextLine).toBe('A father, to his son');
+    const [psalm] = await repo.getSignalCards(19_037_023, 'KJV');
+    expect([psalm?.context, psalm?.reading]).toEqual([null, null]);
   });
 
   it('lists circumstance headings and the promises under them in source order', async () => {
@@ -156,6 +175,50 @@ describe('computeVerseMarks (D1 §4.7)', () => {
     const both = [signal(1, 'WARNING', 5_028_015, 5_028_015), signal(2, 'PROMISE', 5_028_015, 5_028_015)];
     expect(computeVerseMarks(both, deut28, 'quiet').get(5_028_015)?.categories).toEqual(['PROMISE', 'WARNING']);
     expect(countSignalVerses(signals, deut28)).toEqual({ PROMISE: 1, COMMAND: 2, WARNING: 54, WISDOM: 0 });
+  });
+});
+
+describe('SignalsRepository with a pack built before 0.5.0', () => {
+  it('reads its your-part / his-promise splits as the reader\'s part and God\'s, with no context or reading', async () => {
+    const legacyPath = join(tmpRoot, 'study_signals_legacy.sqlite');
+    const start = STUDY_SIGNALS_PACK_DDL.indexOf('CREATE TABLE signal_parts');
+    const end = STUDY_SIGNALS_PACK_DDL.indexOf('CREATE TABLE signal_collections');
+    const legacyDdl =
+      STUDY_SIGNALS_PACK_DDL.slice(0, start) +
+      `CREATE TABLE signal_conditions (
+    signal_id INTEGER NOT NULL REFERENCES verse_signals(signal_id) ON DELETE CASCADE,
+    translation_code TEXT NOT NULL,
+    condition_verse_id INTEGER NOT NULL,
+    condition_end_char INTEGER NOT NULL,
+    rule TEXT NOT NULL,
+    PRIMARY KEY (signal_id, translation_code)
+);
+` +
+      STUDY_SIGNALS_PACK_DDL.slice(end);
+    const db = new DatabaseSync(legacyPath);
+    try {
+      db.exec(legacyDdl);
+      db.prepare("INSERT INTO signal_sources (source_id, title, compiler, edition, license, attribution_text) VALUES ('clarke', 'T', 'C', 'E', 'PD', 'Credit.')").run();
+      db.prepare(
+        `INSERT INTO verse_signals (category, start_verse_id, end_verse_id, source_id, heading_id, entry_seq, source_locator)
+         VALUES ('PROMISE', 20003006, 20003006, 'clarke', NULL, 1, 'Proverbs 3:6')`,
+      ).run();
+      db.prepare("INSERT INTO signal_conditions VALUES (1, 'KJV', 20003006, 32, 'IMPERATIVE_AND_PROMISE')").run();
+    } finally {
+      db.close();
+    }
+    const legacyDb = new NodeContentDbAdapter();
+    try {
+      await legacyDb.attachPack('study_signals', legacyPath);
+      const [card] = await new SignalsRepository({ contentDb: legacyDb }).getSignalCards(20_003_006, 'KJV');
+      expect(card?.parts.map((p) => [p.party, p.role, p.startChar, p.endChar])).toEqual([
+        ['HUMAN', 'DO', 0, 32],
+        ['GOD', 'WILL_DO', 32, null],
+      ]);
+      expect([card?.context, card?.reading]).toEqual([null, null]);
+    } finally {
+      legacyDb.close();
+    }
   });
 });
 

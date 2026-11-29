@@ -290,13 +290,33 @@ CREATE INDEX idx_verse_signals_range ON verse_signals(start_verse_id, end_verse_
 CREATE INDEX idx_verse_signals_cat ON verse_signals(category, start_verse_id);
 CREATE INDEX idx_verse_signals_heading ON verse_signals(heading_id, entry_seq);
 
-CREATE TABLE signal_conditions (
+CREATE TABLE signal_parts (
     signal_id INTEGER NOT NULL REFERENCES verse_signals(signal_id) ON DELETE CASCADE,
     translation_code TEXT NOT NULL,
-    condition_verse_id INTEGER NOT NULL,
-    condition_end_char INTEGER NOT NULL,
+    verse_id INTEGER NOT NULL,
+    seq INTEGER NOT NULL,
+    end_char INTEGER,
+    party TEXT NOT NULL CHECK (party IN ('HUMAN','GOD')),
+    role TEXT NOT NULL CHECK (role IN ('DO','SAY','TRUST','BELIEVE','WHEN','WILL_DO','HAS_DONE','HAS_SAID')),
     rule TEXT NOT NULL,
-    PRIMARY KEY (signal_id, translation_code)
+    PRIMARY KEY (signal_id, translation_code, seq)
+);
+
+CREATE TABLE passage_contexts (
+    start_verse_id INTEGER NOT NULL,
+    end_verse_id INTEGER NOT NULL,
+    context_line TEXT NOT NULL,
+    human_label TEXT NOT NULL,
+    reach TEXT NOT NULL CHECK (reach IN ('DIRECT','SHARED','TRUTH')),
+    PRIMARY KEY (start_verse_id, end_verse_id)
+);
+
+CREATE TABLE signal_readings (
+    start_verse_id INTEGER NOT NULL,
+    end_verse_id INTEGER NOT NULL,
+    reach TEXT NOT NULL CHECK (reach IN ('DIRECT','SHARED','TRUTH')),
+    reading TEXT NOT NULL,
+    PRIMARY KEY (start_verse_id, end_verse_id)
 );
 
 CREATE TABLE signal_collections (

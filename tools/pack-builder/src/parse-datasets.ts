@@ -8,7 +8,7 @@
 // here, per B5: STEPBible is CC BY 4.0 (credit "STEPBible.org / Tyndale House, Cambridge" + licence
 // link); OpenBible.info is CC BY 4.0; Theographic is CC BY-SA 4.0, so the study_refs pack is BY-SA.
 
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -17,8 +17,8 @@ import { chapterExtents, defaultReadingPlans } from './datasets/reading-plans';
 import { parseStepLexicon, parseStepTaggedText } from './datasets/stepbible';
 import { parseTheographic } from './datasets/theographic';
 import { EXEGESIS_PACK_ID, type ExegesisPackSource } from './exegesis-pack';
-import { conditionReviewCsv } from './datasets/conditions';
-import { studySignalsSourceFromFiles } from './signals-source';
+import { readingsCsv } from './datasets/signal-parts';
+import { partsReviewCsv, studySignalsSourceFromFiles } from './signals-source';
 import { STUDY_REFS_PACK_ID, type StudyRefsPackSource } from './study-refs-pack';
 
 export const STEPBIBLE_ATTRIBUTION =
@@ -120,6 +120,8 @@ const USAGE = `Usage:
   parse-datasets signals    --clarke <clarke.html> [--spurgeon <checkbook.txt>]
                             [--nave <NavesTopicalDictionary.csv> --verses <translation.json.gz>]
                             [--commandments <BibleData-Commandments.csv>] [--condition-pack <trans.sqlite>…]
+                            [--contexts <passage-contexts.json>] [--overrides <signal-parts-overrides.json>]
+                            [--readings <signal-readings.csv>  (read, then updated in place with new drafts)]
                             --out <source.json> [--content-version <v>]
 `;
 
@@ -171,7 +173,8 @@ export function main(argv: readonly string[]): void {
       return;
     }
     const spurgeon = one('--spurgeon');
-    const { source, unresolved, conditionRows } = studySignalsSourceFromFiles(
+    const readingsPath = one('--readings');
+    const { source, unresolved, partRows, readings } = studySignalsSourceFromFiles(
       {
         clarkeHtml: clarke,
         ...(spurgeon !== undefined ? { spurgeonText: spurgeon } : {}),
@@ -179,6 +182,9 @@ export function main(argv: readonly string[]): void {
         ...(one('--verses') !== undefined ? { versesJson: one('--verses')! } : {}),
         ...(one('--commandments') !== undefined ? { commandmentsCsv: one('--commandments')! } : {}),
         conditionPacks: multi.get('--condition-pack') ?? [],
+        ...(one('--contexts') !== undefined ? { contextsJson: one('--contexts')! } : {}),
+        ...(one('--overrides') !== undefined ? { overridesJson: one('--overrides')! } : {}),
+        ...(readingsPath !== undefined && existsSync(readingsPath) ? { readingsCsv: readingsPath } : {}),
       },
       contentVersion,
       builtAt,
@@ -189,10 +195,17 @@ export function main(argv: readonly string[]): void {
         `${source.collections?.length ?? 0} collections, ${source.dailyPromises?.length ?? 0} daily promises -> ${out}\n`,
     );
     for (const miss of unresolved) process.stdout.write(`  check: ${miss}\n`);
-    if (conditionRows.length > 0) {
-      const review = `${out}.conditions-review.csv`;
-      writeFileSync(review, conditionReviewCsv(conditionRows));
-      process.stdout.write(`parse-datasets: ${conditionRows.length} your-part / his-promise splits to review -> ${review}\n`);
+    if (partRows.length > 0) {
+      const review = `${out}.parts-review.csv`;
+      writeFileSync(review, partsReviewCsv(partRows));
+      process.stdout.write(`parse-datasets: ${partRows.length} split verses (parts, roles, context) to review -> ${review}\n`);
+    }
+    if (readingsPath !== undefined && readings.length > 0) {
+      writeFileSync(readingsPath, readingsCsv(readings));
+      const count = (status: string): number => readings.filter((r) => r.status === status).length;
+      process.stdout.write(
+        `parse-datasets: "For me" readings ${count('approved')} approved, ${count('draft')} drafts, ${count('write')} to write -> ${readingsPath}\n`,
+      );
     }
     return;
   }

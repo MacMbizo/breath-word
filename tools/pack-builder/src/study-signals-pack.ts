@@ -26,6 +26,8 @@ import {
 
 import { STUDY_SIGNALS_PACK_DDL, type SignalCategory } from '@breath-and-word/core';
 
+import { GOD_ROLES, HUMAN_ROLES, REACHES, type SignalParty, type SignalPartRole, type SignalReach } from './datasets/signal-parts';
+
 /** The runtime's default signals pack id. */
 export const STUDY_SIGNALS_PACK_ID = 'study_signals';
 
@@ -66,16 +68,33 @@ export interface VerseSignalInput {
   entrySeq: number;
   /** Where in the source this entry is, for audit (e.g. the citation as printed). */
   sourceLocator: string;
-  /** "Your part / His promise" splits for this signal, one per translation (approved rule). */
-  conditions?: SignalConditionInput[];
+  /** The verse's parts (who is asked, what God does), one set per translation (D1 §4.7). */
+  parts?: SignalPartsInput[];
 }
 
-export interface SignalConditionInput {
+export interface SignalPartsInput {
   translationCode: string;
-  conditionVerseId: number;
-  /** The condition is the verse text `[0, conditionEndChar)` in that translation. */
-  conditionEndChar: number;
+  verseId: number;
+  /** The split rule that found the parts (or OVERRIDE). */
   rule: string;
+  /** In order; each part ends at `endChar` (the last at the end of the verse, `null`). */
+  parts: { endChar: number | null; party: SignalParty; role: SignalPartRole }[];
+}
+
+export interface PassageContextRow {
+  startVerseId: number;
+  endVerseId: number;
+  contextLine: string;
+  humanLabel: string;
+  reach: SignalReach;
+}
+
+/** An owner-approved "For me" reading (only approved lines reach the pack). */
+export interface SignalReadingInput {
+  startVerseId: number;
+  endVerseId: number;
+  reach: SignalReach;
+  reading: string;
 }
 
 export interface SignalCollectionInput {
@@ -105,6 +124,8 @@ export interface StudySignalsPackSource {
   signals: VerseSignalInput[];
   collections?: SignalCollectionInput[];
   dailyPromises?: DailyPromiseInput[];
+  passageContexts?: PassageContextRow[];
+  readings?: SignalReadingInput[];
 }
 
 export interface StudySignalsPackBuildStats {
@@ -113,8 +134,10 @@ export interface StudySignalsPackBuildStats {
   signalCount: number;
   collectionCount: number;
   dailyPromiseCount: number;
-  /** "Your part / His promise" splits across all translations. */
-  conditionCount: number;
+  /** Split verses across all translations (each has two or more parts). */
+  splitCount: number;
+  contextCount: number;
+  readingCount: number;
 }
 
 function text(value: unknown, where: string): string {
@@ -229,17 +252,32 @@ export function buildStudySignalsPackDatabase(
       headingId,
       entrySeq: positiveInt(s.entrySeq, `${at}.entrySeq`),
       locator: text(s.sourceLocator, `${at}.sourceLocator`),
-      conditions: array<SignalConditionInput>(s.conditions ?? [], `${at}.conditions`).map((c, i) => {
-        const where = `${at}.conditions[${i}]`;
-        if (!isStrictCanonicalVerseId(c.conditionVerseId) || c.conditionVerseId < start || c.conditionVerseId > end) {
-          throw packSourceInvalid(`${where}.conditionVerseId must be a verse of this signal.`);
+      parts: array<SignalPartsInput>(s.parts ?? [], `${at}.parts`).map((p, i) => {
+        const where = `${at}.parts[${i}]`;
+        if (!isStrictCanonicalVerseId(p.verseId) || p.verseId < start || p.verseId > end) {
+          throw packSourceInvalid(`${where}.verseId must be a verse of this signal.`);
         }
-        return {
-          code: text(c.translationCode, `${where}.translationCode`),
-          verseId: c.conditionVerseId,
-          endChar: positiveInt(c.conditionEndChar, `${where}.conditionEndChar`),
-          rule: text(c.rule, `${where}.rule`),
-        };
+        const list = array<SignalPartsInput['parts'][number]>(p.parts, `${where}.parts`);
+        if (list.length < 2) throw packSourceInvalid(`${where}.parts must hold at least two parts.`);
+        let previous = 0;
+        const parts = list.map((part, j) => {
+          const w = `${where}.parts[${j}]`;
+          const last = j === list.length - 1;
+          if (last ? part.endChar !== null : part.endChar === null) {
+            throw packSourceInvalid(`${w}.endChar must be null for the last part only.`);
+          }
+          if (!last) {
+            const endChar = positiveInt(part.endChar, `${w}.endChar`);
+            if (endChar <= previous) throw packSourceInvalid(`${w}.endChar must increase.`);
+            previous = endChar;
+          }
+          const roles = part.party === 'GOD' ? GOD_ROLES : part.party === 'HUMAN' ? HUMAN_ROLES : [];
+          if (!roles.includes(part.role)) {
+            throw packSourceInvalid(`${w}: role "${String(part.role)}" does not belong to party "${String(part.party)}".`);
+          }
+          return { endChar: part.endChar, party: part.party, role: part.role };
+        });
+        return { code: text(p.translationCode, `${where}.translationCode`), verseId: p.verseId, rule: text(p.rule, `${where}.rule`), parts };
       }),
     };
   });
@@ -284,6 +322,29 @@ export function buildStudySignalsPackDatabase(
     };
   });
 
+  const reach = (value: unknown, where: string): SignalReach => {
+    if (!REACHES.includes(value as SignalReach)) throw packSourceInvalid(`${where} "${String(value)}" must be one of ${REACHES.join(', ')}.`);
+    return value as SignalReach;
+  };
+  const contextKeys = new Set<string>();
+  const contexts = array<PassageContextRow>(source.passageContexts ?? [], 'passageContexts').map((c, index) => {
+    const at = `passageContexts[${index}]`;
+    const r = range(c.startVerseId, c.endVerseId, at);
+    const key = `${r.start}-${r.end}`;
+    if (contextKeys.has(key)) throw packSourceInvalid(`${at}: range ${key} is duplicated.`);
+    contextKeys.add(key);
+    return { ...r, line: text(c.contextLine, `${at}.contextLine`), label: text(c.humanLabel, `${at}.humanLabel`), reach: reach(c.reach, `${at}.reach`) };
+  });
+  const readingKeys = new Set<string>();
+  const readings = array<SignalReadingInput>(source.readings ?? [], 'readings').map((r, index) => {
+    const at = `readings[${index}]`;
+    const v = range(r.startVerseId, r.endVerseId, at);
+    const key = `${v.start}-${v.end}`;
+    if (readingKeys.has(key)) throw packSourceInvalid(`${at}: range ${key} is duplicated.`);
+    readingKeys.add(key);
+    return { ...v, reach: reach(r.reach, `${at}.reach`), reading: text(r.reading, `${at}.reading`) };
+  });
+
   rmSync(sqlitePath, { force: true });
   const db = new DatabaseSync(sqlitePath);
   try {
@@ -319,18 +380,25 @@ export function buildStudySignalsPackDatabase(
       `INSERT INTO verse_signals (category, start_verse_id, end_verse_id, source_id, heading_id, entry_seq, source_locator)
        VALUES (?, ?, ?, ?, ?, ?, ?)`,
     );
-    const insertCondition = db.prepare(
-      `INSERT INTO signal_conditions (signal_id, translation_code, condition_verse_id, condition_end_char, rule)
-       VALUES (?, ?, ?, ?, ?)`,
+    const insertPart = db.prepare(
+      `INSERT INTO signal_parts (signal_id, translation_code, verse_id, seq, end_char, party, role, rule)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     );
-    let conditionCount = 0;
+    let splitCount = 0;
     for (const s of signals) {
       const { lastInsertRowid } = insertSignal.run(s.category, s.start, s.end, s.sourceId, s.headingId, s.entrySeq, s.locator);
-      for (const c of s.conditions) {
-        insertCondition.run(lastInsertRowid, c.code, c.verseId, c.endChar, c.rule);
-        conditionCount += 1;
+      for (const p of s.parts) {
+        p.parts.forEach((part, seq) => insertPart.run(lastInsertRowid, p.code, p.verseId, seq + 1, part.endChar, part.party, part.role, p.rule));
+        splitCount += 1;
       }
     }
+
+    const insertContext = db.prepare(
+      `INSERT INTO passage_contexts (start_verse_id, end_verse_id, context_line, human_label, reach) VALUES (?, ?, ?, ?, ?)`,
+    );
+    for (const c of contexts) insertContext.run(c.start, c.end, c.line, c.label, c.reach);
+    const insertReading = db.prepare(`INSERT INTO signal_readings (start_verse_id, end_verse_id, reach, reading) VALUES (?, ?, ?, ?)`);
+    for (const r of readings) insertReading.run(r.start, r.end, r.reach, r.reading);
 
     const insertCollection = db.prepare(
       'INSERT INTO signal_collections (collection_id, title, source_id, sort_order) VALUES (?, ?, ?, ?)',
@@ -369,7 +437,9 @@ export function buildStudySignalsPackDatabase(
       signalCount: signals.length,
       collectionCount: collections.length,
       dailyPromiseCount: daily.length,
-      conditionCount,
+      splitCount,
+      contextCount: contexts.length,
+      readingCount: readings.length,
     };
   } catch (error) {
     closeAndDiscard(db, sqlitePath);

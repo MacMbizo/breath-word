@@ -465,13 +465,39 @@ export interface SignalSourceInfo {
   sourceUrl: string | null;
 }
 
-/** "Your part" / "His promise" split of a verse, for one translation (D1 §4.7). */
-export interface SignalCondition {
+/** Who a part of a verse belongs to: the one addressed, or God (always named "God", D1 §4.7). */
+export type SignalParty = 'HUMAN' | 'GOD';
+/** HUMAN: what is asked (DO · SAY · TRUST · BELIEVE) or a circumstance (WHEN). GOD: WILL_DO · HAS_DONE · HAS_SAID. */
+export type SignalPartRole = 'DO' | 'SAY' | 'TRUST' | 'BELIEVE' | 'WHEN' | 'WILL_DO' | 'HAS_DONE' | 'HAS_SAID';
+/** DIRECT: to every reader · SHARED: to His people then and now · TRUTH: spoken about others, read for what it shows of God. */
+export type SignalReach = 'DIRECT' | 'SHARED' | 'TRUTH';
+
+/** One part of a split verse, for one translation (D1 §4.7). */
+export interface SignalPart {
   translationCode: string;
-  conditionVerseId: number;
-  /** The condition is the verse text `[0, conditionEndChar)` in that translation. */
-  conditionEndChar: number;
+  verseId: number;
+  seq: number;
+  /** The part is the verse text `[startChar, endChar ?? text.length)` in that translation. */
+  startChar: number;
+  endChar: number | null;
+  party: SignalParty;
+  role: SignalPartRole;
   rule: string;
+}
+
+/** Who spoke, through whom, to whom (curated per passage). */
+export interface SignalContext {
+  /** e.g. "God, to Solomon, by night, after the temple was dedicated". */
+  contextLine: string;
+  /** What the card calls the human party: "You", "His people", "A nation". */
+  humanLabel: string;
+  reach: SignalReach;
+}
+
+/** The owner-approved "For me" line: the verse turned toward the reader. Not Scripture text. */
+export interface SignalReading {
+  reading: string;
+  reach: SignalReach;
 }
 
 /** Everything the signal card shows for one mark on a verse. */
@@ -479,7 +505,10 @@ export interface SignalCard extends VerseSignal {
   /** Heading path from the top, e.g. ["Blessings Promised to Believers", …, "Direction"]. */
   headingPath: string[];
   source: SignalSourceInfo;
-  conditions: SignalCondition[];
+  /** The split verse's parts, in order (empty when the verse is shown whole). */
+  parts: SignalPart[];
+  context: SignalContext | null;
+  reading: SignalReading | null;
 }
 
 /** A heading in a source's own outline (Clarke's topics, Nave's groups). */

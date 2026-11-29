@@ -138,14 +138,52 @@ describe('FR-504 signal prayers', () => {
     passageText: 'In all thy ways acknowledge him, and he shall direct thy paths.',
     includeUserNotes: false,
   };
-  const condition = { yourPart: 'In all thy ways acknowledge him,', hisPromise: 'and he shall direct thy paths.' };
+  const parts = [
+    { party: 'HUMAN', role: 'TRUST', label: 'You', text: 'In all thy ways acknowledge him,' },
+    { party: 'GOD', role: 'WILL_DO', label: 'God', text: 'and he shall direct thy paths.' },
+  ] as const;
 
-  it('prays a promise with its condition, quoting both halves exactly', () => {
-    const prompt = generatePrayerPrompt({ ...base, signal: { category: 'PROMISE', condition } });
+  it('prays a promise with its parts, quoting each exactly under God-centred labels', () => {
+    const prompt = generatePrayerPrompt({ ...base, signal: { category: 'PROMISE', parts } });
     expect(prompt.sections.map((s) => s.stage)).toEqual(['Adoration', 'Confession', 'Thanksgiving', 'Supplication']);
-    expect(prompt.sections[1]?.prompt).toContain('Your part: "In all thy ways acknowledge him".');
-    expect(prompt.sections[2]?.prompt).toBe('His promise: "and he shall direct thy paths". Thank Him that He will.');
-    expect(prompt.prayerText).toContain('And You promise: "he shall direct thy paths."');
+    expect(prompt.sections[1]?.prompt).toContain('What God asks: "In all thy ways acknowledge him".');
+    expect(prompt.sections[2]?.prompt).toBe('What God will do: "he shall direct thy paths". Thank Him that He will.');
+    expect(prompt.prayerText).toContain('You ask of me: "In all thy ways acknowledge him." And You promise: "he shall direct thy paths."');
+  });
+
+  it('names who was asked, and never calls God\'s finished work the reader\'s part', () => {
+    const chron = generatePrayerPrompt({
+      ...base,
+      signal: {
+        category: 'PROMISE',
+        parts: [
+          { party: 'HUMAN', role: 'DO', label: 'His people', text: 'If my people … turn from their wicked ways;' },
+          { party: 'GOD', role: 'WILL_DO', label: 'God', text: 'then will I hear from heaven' },
+        ],
+      },
+    });
+    expect(chron.sections[1]?.prompt).toContain('What God asks of Your people:');
+    expect(chron.prayerText).toContain('You ask of Your people:');
+    const romans = generatePrayerPrompt({
+      ...base,
+      signal: {
+        category: 'PROMISE',
+        parts: [
+          { party: 'GOD', role: 'HAS_DONE', label: 'God', text: 'we were reconciled to God by the death of his Son,' },
+          { party: 'GOD', role: 'WILL_DO', label: 'God', text: 'we shall be saved by his life.' },
+        ],
+      },
+    });
+    expect(romans.prayerText).toContain('You have done it: "we were reconciled to God by the death of his Son."');
+    expect(romans.prayerText).not.toContain('You ask of');
+  });
+
+  it('opens with the approved "For me" reading, addressed to God', () => {
+    const reading =
+      'God promises to hear from heaven, forgive our sin, and heal our land, if we who are called by His name humble ourselves, pray, seek His face, and turn from our wicked ways.';
+    expect(signalOpeningPrayer({ category: 'PROMISE', parts, reading }, '2 Chronicles 7:14')).toMatch(
+      /^Lord, You promised to hear from heaven, forgive our sin, and heal our land, if we who are called by Your name humble ourselves, pray, seek Your face, and turn from our wicked ways\. I take You at Your word today\./,
+    );
   });
 
   it('shapes each kind of signal differently and stays deterministic', () => {
@@ -158,8 +196,8 @@ describe('FR-504 signal prayers', () => {
   });
 
   it('ignores a condition on anything but a promise, and never leaks notes without consent', () => {
-    const command = generatePrayerPrompt({ ...base, signal: { category: 'COMMAND', condition } });
-    expect(command.prayerText).not.toContain('Your part');
+    const command = generatePrayerPrompt({ ...base, signal: { category: 'COMMAND', parts } });
+    expect(command.prayerText).not.toContain('You ask of');
     const gated = generatePrayerPrompt({ ...base, optionalUserContext: 'private', signal: { category: 'PROMISE' } });
     expect(JSON.stringify(gated)).not.toContain('private');
   });

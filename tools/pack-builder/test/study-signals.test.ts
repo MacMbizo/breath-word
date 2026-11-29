@@ -8,12 +8,22 @@ import { afterAll, describe, expect, it } from 'vitest';
 
 import { parseClarkePromises } from '../src/datasets/clarke';
 import { parseCommandments613 } from '../src/datasets/commandments';
-import { conditionReviewCsv, splitCondition } from '../src/datasets/conditions';
+import { splitCondition } from '../src/datasets/conditions';
 import { parseNaveSignals } from '../src/datasets/nave';
 import { parseReferenceList } from '../src/datasets/references';
+import {
+  classifyParts,
+  contextFor,
+  draftReading,
+  mergeReadings,
+  parseReadingsCsv,
+  readingsCsv,
+  type PassageContextInput,
+  type ReadingRow,
+} from '../src/datasets/signal-parts';
 import { parseFaithsCheckbook } from '../src/datasets/spurgeon';
 import { DatabaseSync } from '../src/node-sqlite';
-import { studySignalsSourceFromClarke, withBibleData, withFaithsCheckbook } from '../src/signals-source';
+import { loadPassageContexts, partsReviewCsv, studySignalsSourceFromClarke, withBibleData, withFaithsCheckbook } from '../src/signals-source';
 import { buildStudySignalsPackDatabase, type StudySignalsPackSource } from '../src/study-signals-pack';
 
 const tmpRoot = mkdtempSync(join(tmpdir(), 'bw-signals-etl-'));
@@ -125,7 +135,7 @@ describe('buildStudySignalsPackDatabase', () => {
   it('builds a verified pack where every signal names its source', () => {
     const path = freshPath();
     const stats = buildStudySignalsPackDatabase(source(), path);
-    expect(stats).toEqual({ sourceCount: 2, headingCount: 7, signalCount: 4, collectionCount: 4, dailyPromiseCount: 0, conditionCount: 0 });
+    expect(stats).toEqual({ sourceCount: 2, headingCount: 7, signalCount: 4, collectionCount: 4, dailyPromiseCount: 0, splitCount: 0, contextCount: 0, readingCount: 0 });
 
     const db = new DatabaseSync(path);
     try {
@@ -387,18 +397,143 @@ describe('splitCondition (your part / his promise)', () => {
     expect(parts('The LORD is my shepherd; I shall not want.')).toBeNull();
   });
 
-  it('stores a split with its signal and lists it for review', () => {
-    const base = studySignalsSourceFromClarke(parseClarkePromises(CLARKE_FIXTURE), '0.0.4-test', '2026-11-29T00:00:00Z');
+  it('stores the parts of a split with its signal, and the contexts and approved readings', () => {
+    const base = studySignalsSourceFromClarke(parseClarkePromises(CLARKE_FIXTURE), '0.0.5-test', '2026-11-29T00:00:00Z');
     const proverbs = base.signals.findIndex((s) => s.startVerseId === 20_003_006);
     base.signals[proverbs] = {
       ...base.signals[proverbs]!,
-      conditions: [{ translationCode: 'KJV', conditionVerseId: 20_003_006, conditionEndChar: 32, rule: 'IMPERATIVE_AND_PROMISE' }],
+      parts: [
+        {
+          translationCode: 'KJV',
+          verseId: 20_003_006,
+          rule: 'IMPERATIVE_AND_PROMISE',
+          parts: [
+            { endChar: 32, party: 'HUMAN', role: 'TRUST' },
+            { endChar: null, party: 'GOD', role: 'WILL_DO' },
+          ],
+        },
+      ],
+    };
+    const source: StudySignalsPackSource = {
+      ...base,
+      passageContexts: [{ startVerseId: 20_001_001, endVerseId: 20_009_018, contextLine: 'A father, to his son', humanLabel: 'You', reach: 'DIRECT' }],
+      readings: [{ startVerseId: 20_003_006, endVerseId: 20_003_006, reach: 'DIRECT', reading: 'God promises to direct my paths, as I acknowledge Him in all my ways.' }],
     };
     const path = freshPath();
-    expect(buildStudySignalsPackDatabase(base, path).conditionCount).toBe(1);
-    const csv = conditionReviewCsv([
-      { translationCode: 'KJV', verseId: 20_003_006, text: 'In all thy ways acknowledge him, and he shall direct thy paths.', split: { endChar: 32, rule: 'IMPERATIVE_AND_PROMISE' } },
-    ]);
-    expect(csv.split('\n')[1]).toBe('"KJV","20003006","IMPERATIVE_AND_PROMISE","In all thy ways acknowledge him,","and he shall direct thy paths."');
+    const stats = buildStudySignalsPackDatabase(source, path);
+    expect([stats.splitCount, stats.contextCount, stats.readingCount]).toEqual([1, 1, 1]);
+    const db = new DatabaseSync(path, { readOnly: true });
+    try {
+      expect(db.prepare('SELECT seq, end_char, party, role FROM signal_parts ORDER BY seq').all()).toEqual([
+        { seq: 1, end_char: 32, party: 'HUMAN', role: 'TRUST' },
+        { seq: 2, end_char: null, party: 'GOD', role: 'WILL_DO' },
+      ]);
+    } finally {
+      db.close();
+    }
+  });
+
+  it('rejects a role that does not belong to its party', () => {
+    const base = studySignalsSourceFromClarke(parseClarkePromises(CLARKE_FIXTURE), '0.0.5-test', '2026-11-29T00:00:00Z');
+    const proverbs = base.signals.findIndex((s) => s.startVerseId === 20_003_006);
+    base.signals[proverbs] = {
+      ...base.signals[proverbs]!,
+      parts: [
+        {
+          translationCode: 'KJV',
+          verseId: 20_003_006,
+          rule: 'IMPERATIVE_AND_PROMISE',
+          parts: [
+            { endChar: 32, party: 'GOD', role: 'TRUST' },
+            { endChar: null, party: 'GOD', role: 'WILL_DO' },
+          ],
+        },
+      ],
+    };
+    expectRejected(() => buildStudySignalsPackDatabase(base, freshPath()), /does not belong to party "GOD"/);
+  });
+});
+
+describe('signal parts, contexts and "For me" readings', () => {
+  const PROV = 'In all your ways acknowledge him, and he will make your paths straight.';
+  const CHRON =
+    'if my people who are called by my name will humble themselves, pray, seek my face, and turn from their wicked ways; then I will hear from heaven, will forgive their sin, and will heal their land.';
+  const direct: PassageContextInput = { startVerseId: 20_001_001, endVerseId: 20_009_018, contextLine: 'A father, to his son', humanLabel: 'You', reach: 'DIRECT' };
+  const shared: PassageContextInput = {
+    startVerseId: 14_007_012,
+    endVerseId: 14_007_022,
+    contextLine: 'God, to Solomon, by night, after the temple was dedicated',
+    humanLabel: 'His people',
+    reach: 'SHARED',
+  };
+
+  it('names the parties and roles of a split', () => {
+    const split = splitCondition(PROV)!;
+    expect(classifyParts(PROV, split)?.map((p) => `${p.party}:${p.role}`)).toEqual(['HUMAN:DO', 'GOD:WILL_DO']);
+    expect(classifyParts('When my father and my mother forsake me, then the LORD will take me up.', { endChar: 41, rule: 'IF_CLAUSE' })?.[0]?.role).toBe('WHEN');
+    const romans = 'For if, when we were enemies, we were reconciled to God by the death of his Son, much more, being reconciled, we shall be saved by his life.';
+    expect(classifyParts(romans, { endChar: 107, rule: 'IF_CLAUSE' })?.map((p) => p.role)).toEqual(['HAS_DONE', 'WILL_DO']);
+  });
+
+  it('follows an owner override: excluded, or roles set by hand', () => {
+    const split = splitCondition(PROV)!;
+    expect(classifyParts(PROV, split, { exclude: true, reason: 'test' })).toBeNull();
+    expect(classifyParts(PROV, split, { roles: ['TRUST', 'WILL_DO'], reason: 'test' })?.[0]?.role).toBe('TRUST');
+  });
+
+  it('takes the most specific passage context', () => {
+    const contexts = loadPassageContexts(
+      JSON.stringify({
+        books: [{ book: 20, contextLine: "Solomon's proverbs, for every reader", humanLabel: 'You', reach: 'DIRECT' }],
+        passages: [direct],
+      }),
+    );
+    expect(contextFor(20_003_006, contexts)?.contextLine).toBe('A father, to his son');
+    expect(contextFor(20_016_003, contexts)?.contextLine).toBe("Solomon's proverbs, for every reader");
+    expect(contextFor(19_023_001, contexts)).toBeNull();
+  });
+
+  it('drafts a first-person reading, God first and the condition after', () => {
+    const prov = classifyParts(PROV, splitCondition(PROV)!)!;
+    expect(draftReading(PROV, prov, direct, { godVoice: false })).toBe('God promises to make my paths straight, as I in all my ways acknowledge Him.');
+    const chron = classifyParts(CHRON, splitCondition(CHRON)!)!;
+    expect(draftReading(CHRON, chron, shared, { godVoice: true })).toBe(
+      'God promises to hear from heaven, forgive our sin, and heal our land, if we who are called by His name humble ourselves, pray, seek His face, and turn from our wicked ways.',
+    );
+  });
+
+  it('leaves a reading for a person when the rules cannot write it clearly', () => {
+    const truth: PassageContextInput = { ...shared, humanLabel: 'A nation', reach: 'TRUTH' };
+    const chron = classifyParts(CHRON, splitCondition(CHRON)!)!;
+    expect(draftReading(CHRON, chron, truth, { godVoice: true })).toBeNull();
+    const wisdom = 'Don’t forsake her, and she will preserve you.';
+    expect(draftReading(wisdom, classifyParts(wisdom, splitCondition(wisdom)!)!, direct, { godVoice: false })).toBeNull();
+  });
+
+  it('keeps the owner\'s approved wording when drafts are refreshed', () => {
+    const row = (over: Partial<ReadingRow>): ReadingRow => ({
+      startVerseId: 20_003_006,
+      endVerseId: 20_003_006,
+      reference: 'Proverbs 3:6',
+      reach: 'DIRECT',
+      status: 'draft',
+      reading: 'old draft',
+      draft: 'old draft',
+      ...over,
+    });
+    const approved = row({ status: 'approved', reading: 'My wording.' });
+    expect(mergeReadings([approved], [row({ reading: 'new draft', draft: 'new draft' })])).toEqual([{ ...approved, draft: 'new draft' }]);
+    expect(mergeReadings([row({})], [row({ reading: 'new draft', draft: 'new draft' })])[0]?.reading).toBe('new draft');
+    const csv = readingsCsv([approved]);
+    expect(parseReadingsCsv(csv)).toEqual([approved]);
+    expect(() => parseReadingsCsv(csv.replace('"approved","My wording."', '"approved",""'))).toThrow(/needs a reading/);
+  });
+
+  it('lists each split for review with its parties, roles, context and draft', () => {
+    const parts = classifyParts(PROV, splitCondition(PROV)!)!;
+    const csv = partsReviewCsv([{ translationCode: 'WEB', verseId: 20_003_006, text: PROV, rule: 'IMPERATIVE_AND_PROMISE', parts, context: direct, draft: 'd' }]);
+    expect(csv.split('\n')[1]).toBe(
+      '"WEB","20003006","Proverbs 3:6","A father, to his son","You","DIRECT","IMPERATIVE_AND_PROMISE","HUMAN","DO","In all your ways acknowledge him,","GOD","WILL_DO","and he will make your paths straight.","d"',
+    );
   });
 });

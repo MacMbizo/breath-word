@@ -1,9 +1,9 @@
 # Choosing Which English Versions to Build (Selection Method)
 
 **Document ID:** `EXTRAS-SEL`  
-**Version:** `0.1.0`  
-**Status:** `Draft — Proposal for owner decision`  
-**Last Updated:** `2026-11-28`  
+**Version:** `1.0.0`  
+**Status:** `Approved — signed off by the owner 2026-11-29`  
+**Last Updated:** `2026-11-29`  
 **Related Docs:** `EXTRAS-ENG`, `EXTRAS-SRC`, `B4`, `B5`, `A2` (`FR-102`, `FR-105`), `A3`, `B6`
 
 ## Purpose & Scope
@@ -19,7 +19,7 @@ would be wrong for three reasons:
    copyrighted. Public-domain texts serve tradition, study and access. They do not replace those.
 
 This document proposes a repeatable way to choose a small set, and a privacy-safe way to adjust it after launch.
-It is a proposal, not approved scope: the shortlist enters `B5`/`A3` only when the owner signs it off.
+It was a proposal; the owner signed off the shortlist and the ~11-pack cap on 2026-11-29. Each version still needs its `B5` row and a confirmed source before it is built.
 
 ## Body
 
@@ -100,7 +100,7 @@ The honest gap: most English readers use NIV, ESV, KJV, NLT, NKJV or CSB, and on
 
 ## Open Questions
 
-- Owner sign-off on the 8 proposed versions and the ~11 cap.
+- ~~Owner sign-off on the 8 proposed versions and the ~11 cap.~~ Signed off 2026-11-29.
 - Confirm that eBible.org publishes USFM for each proposed version. If it does not, write a JSON → pack path in the
   ETL from the stored Free Use Bible API files.
 - The Catholic canon (DRA) and the LXX (Brenton) need the book list and `versification_maps` to handle books

@@ -6,13 +6,26 @@ import { gunzipSync } from 'node:zlib';
 
 import { CLARKE_SOURCE_ID, parseClarkePromises, type ClarkeParseResult } from './datasets/clarke';
 import { COMMANDMENTS_613_SOURCE_ID, parseCommandments613, type Commandment } from './datasets/commandments';
-import { splitCondition, type ConditionRow } from './datasets/conditions';
+import { splitCondition } from './datasets/conditions';
 import { NAVE_SOURCE_ID, parseNaveSignals, type NaveParseResult } from './datasets/nave';
 import { chapterExtents } from './datasets/reading-plans';
+import {
+  classifyParts,
+  contextFor,
+  draftReading,
+  mergeReadings,
+  parseReadingsCsv,
+  type ClassifiedPart,
+  type PartOverride,
+  type PassageContextInput,
+  type ReadingRow,
+} from './datasets/signal-parts';
 import { SPURGEON_SOURCE_ID, parseFaithsCheckbook, type SpurgeonParseResult } from './datasets/spurgeon';
 import { DatabaseSync } from './node-sqlite';
 import { packSourceInvalid } from './pack-common';
-import { STUDY_SIGNALS_PACK_ID, type SignalConditionInput, type StudySignalsPackSource } from './study-signals-pack';
+import { STUDY_SIGNALS_PACK_ID, type SignalPartsInput, type StudySignalsPackSource } from './study-signals-pack';
+
+import { formatCanonicalRange } from '@breath-and-word/core';
 
 export const SCRIPTURE_SOURCE_ID = 'scripture';
 
@@ -258,17 +271,38 @@ export function verseIdsFromHelloao(path: string): number[] {
   return ids;
 }
 
+/** One split verse for the owner's review: its parts, its context and the "For me" draft. */
+export interface PartsReviewRow {
+  translationCode: string;
+  verseId: number;
+  text: string;
+  rule: string;
+  parts: ClassifiedPart[];
+  context: PassageContextInput | null;
+  draft: string | null;
+}
+
+export interface SignalPartsConfig {
+  contexts: readonly PassageContextInput[];
+  overrides: Readonly<Record<string, PartOverride>>;
+}
+
+/** Translations whose wording the "For me" drafts start from, best first (modern English first). */
+const DRAFT_TRANSLATIONS = ['WEB', 'BSB'];
+
 /**
- * Add "your part / his promise" splits (approved rule, `datasets/conditions.ts`) for single-verse
- * promises, computed on the exact verse text of each built translation pack, so the app's
- * character offsets always match what it shows. Returns the splits for the owner's review list.
+ * Split single-verse promises into parts (approved rule, `datasets/conditions.ts`), classify each
+ * part's party and role (`datasets/signal-parts.ts`), computed on the exact verse text of each
+ * built translation pack so the app's character offsets always match what it shows. Returns the
+ * rows for the owner's review and one "For me" draft row per verse.
  */
-export function withConditions(
+export function withParts(
   source: StudySignalsPackSource,
   translationPackPaths: readonly string[],
-): { source: StudySignalsPackSource; rows: ConditionRow[] } {
-  const rows: ConditionRow[] = [];
-  const byVerse = new Map<number, SignalConditionInput[]>();
+  config: SignalPartsConfig,
+): { source: StudySignalsPackSource; rows: PartsReviewRow[]; drafts: ReadingRow[] } {
+  const rows: PartsReviewRow[] = [];
+  const byVerse = new Map<number, SignalPartsInput[]>();
   const wanted = new Set(
     source.signals.filter((s) => s.category === 'PROMISE' && s.startVerseId === s.endVerseId).map((s) => s.startVerseId),
   );
@@ -284,9 +318,23 @@ export function withConditions(
         if (!wanted.has(verse.id)) continue;
         const split = splitCondition(verse.text);
         if (split === null) continue;
-        rows.push({ translationCode: verse.code, verseId: verse.id, text: verse.text, split });
+        const override = config.overrides[String(verse.id)];
+        const parts = classifyParts(verse.text, split, override);
+        if (parts === null) continue;
+        const rule = override?.roles !== undefined ? 'OVERRIDE' : split.rule;
+        const context = contextFor(verse.id, config.contexts);
+        const godVoice = context !== null && /^(?:God|Jesus)\b/.test(context.contextLine);
+        rows.push({
+          translationCode: verse.code,
+          verseId: verse.id,
+          text: verse.text,
+          rule,
+          parts,
+          context,
+          draft: draftReading(verse.text, parts, context, { godVoice }),
+        });
         const list = byVerse.get(verse.id) ?? [];
-        list.push({ translationCode: verse.code, conditionVerseId: verse.id, conditionEndChar: split.endChar, rule: split.rule });
+        list.push({ translationCode: verse.code, verseId: verse.id, rule, parts });
         byVerse.set(verse.id, list);
       }
     } finally {
@@ -295,15 +343,95 @@ export function withConditions(
   }
   const signals = source.signals.map((signal) =>
     signal.category === 'PROMISE' && signal.startVerseId === signal.endVerseId && byVerse.has(signal.startVerseId)
-      ? { ...signal, conditions: byVerse.get(signal.startVerseId) }
+      ? { ...signal, parts: byVerse.get(signal.startVerseId) }
       : signal,
   );
-  return { source: { ...source, signals }, rows };
+
+  const drafts: ReadingRow[] = [];
+  for (const verseId of [...new Set(rows.map((r) => r.verseId))].sort((a, b) => a - b)) {
+    const candidates = rows.filter((r) => r.verseId === verseId);
+    const best =
+      DRAFT_TRANSLATIONS.map((code) => candidates.find((r) => r.translationCode === code && r.draft !== null)).find((r) => r !== undefined);
+    const draft = best?.draft ?? '';
+    const context = (best ?? candidates[0]!).context;
+    drafts.push({
+      startVerseId: verseId,
+      endVerseId: verseId,
+      reference: formatCanonicalRange(verseId, verseId),
+      reach: context?.reach ?? 'DIRECT',
+      status: draft === '' ? 'write' : 'draft',
+      reading: draft,
+      draft,
+    });
+  }
+  return { source: { ...source, signals }, rows, drafts };
+}
+
+/** The curated passage table (`data/passage-contexts.json`): book defaults plus specific passages. */
+export function loadPassageContexts(json: string): PassageContextInput[] {
+  const data = JSON.parse(json) as {
+    books: { book: number; contextLine: string; humanLabel: string; reach: PassageContextInput['reach'] }[];
+    passages: PassageContextInput[];
+  };
+  return [
+    ...data.books.map((b) => ({
+      startVerseId: b.book * 1_000_000 + 1_001,
+      // Psalm 119:176 is the longest chapter and verse; Revelation 22:21 the last verse of all.
+      endVerseId: Math.min(b.book * 1_000_000 + 150_176, 66_022_021),
+      contextLine: b.contextLine,
+      humanLabel: b.humanLabel,
+      reach: b.reach,
+    })),
+    ...data.passages.map((p) => ({
+      startVerseId: p.startVerseId,
+      endVerseId: p.endVerseId,
+      contextLine: p.contextLine,
+      humanLabel: p.humanLabel,
+      reach: p.reach,
+    })),
+  ];
+}
+
+/** One line per split verse for the owner's review. */
+export function partsReviewCsv(rows: readonly PartsReviewRow[]): string {
+  const cell = (value: string): string => `"${value.replace(/"/g, '""')}"`;
+  const header =
+    'translation,verse_id,reference,context,human_label,reach,rule,part1_party,part1_role,part1_text,part2_party,part2_role,part2_text,for_me_draft';
+  const lines = rows.map((row) => {
+    const texts: string[] = [];
+    let from = 0;
+    for (const part of row.parts) {
+      const to = part.endChar ?? row.text.length;
+      texts.push(row.text.slice(from, to).trim());
+      from = to;
+    }
+    const partCells = row.parts.slice(0, 2).flatMap((part, i) => [part.party, part.role, texts[i] ?? '']);
+    return [
+      row.translationCode,
+      String(row.verseId),
+      formatCanonicalRange(row.verseId, row.verseId),
+      row.context?.contextLine ?? '',
+      row.context?.humanLabel ?? '',
+      row.context?.reach ?? '',
+      row.rule,
+      ...partCells,
+      row.draft ?? '',
+    ]
+      .map(cell)
+      .join(',');
+  });
+  return [header, ...lines].join('\n') + '\n';
 }
 
 export interface SignalsSourceFiles {
   /** Built translation packs whose verse text the conditional splits are computed on. */
   conditionPacks?: string[];
+  /** The curated passage table (`data/passage-contexts.json`). */
+  contextsJson?: string;
+  /** Per-verse split corrections (`data/signal-parts-overrides.json`). */
+  overridesJson?: string;
+  /** The owner's "For me" readings (`data/signal-readings.csv`); only approved rows ship. */
+  readingsCsv?: string;
   clarkeHtml: string;
   spurgeonText?: string;
   naveCsv?: string;
@@ -316,7 +444,7 @@ export function studySignalsSourceFromFiles(
   files: SignalsSourceFiles,
   contentVersion: string,
   builtAt: string,
-): { source: StudySignalsPackSource; unresolved: string[]; conditionRows: ConditionRow[] } {
+): { source: StudySignalsPackSource; unresolved: string[]; partRows: PartsReviewRow[]; readings: ReadingRow[] } {
   const clarke = parseClarkePromises(readFileSync(files.clarkeHtml, 'utf8'));
   let source = studySignalsSourceFromClarke(clarke, contentVersion, builtAt);
   const unresolved = clarke.unresolved.map((miss) => `Clarke ${miss.heading}: ${miss.citation} (${miss.reason})`);
@@ -337,11 +465,26 @@ export function studySignalsSourceFromFiles(
   }
   const commandments = files.commandmentsCsv === undefined ? undefined : parseCommandments613(readFileSync(files.commandmentsCsv, 'utf8'));
   if (nave !== undefined || commandments !== undefined) source = withBibleData(source, nave, commandments);
-  let conditionRows: ConditionRow[] = [];
+  const contexts = files.contextsJson === undefined ? [] : loadPassageContexts(readFileSync(files.contextsJson, 'utf8'));
+  if (contexts.length > 0) source = { ...source, passageContexts: contexts };
+  const overrides =
+    files.overridesJson === undefined
+      ? {}
+      : (JSON.parse(readFileSync(files.overridesJson, 'utf8')) as { verses: Record<string, PartOverride> }).verses;
+  let partRows: PartsReviewRow[] = [];
+  let readings: ReadingRow[] = files.readingsCsv === undefined ? [] : parseReadingsCsv(readFileSync(files.readingsCsv, 'utf8'));
   if ((files.conditionPacks ?? []).length > 0) {
-    const result = withConditions(source, files.conditionPacks ?? []);
+    const result = withParts(source, files.conditionPacks ?? [], { contexts, overrides });
     source = result.source;
-    conditionRows = result.rows;
+    partRows = result.rows;
+    readings = mergeReadings(readings, result.drafts);
   }
-  return { source, unresolved, conditionRows };
+  const approved = readings.filter((r) => r.status === 'approved');
+  if (approved.length > 0) {
+    source = {
+      ...source,
+      readings: approved.map((r) => ({ startVerseId: r.startVerseId, endVerseId: r.endVerseId, reach: r.reach, reading: r.reading })),
+    };
+  }
+  return { source, unresolved, partRows, readings };
 }

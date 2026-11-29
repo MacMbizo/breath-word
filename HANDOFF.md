@@ -2,8 +2,8 @@
 
 > **Read this first** when resuming work in a fresh session or on a new machine. It is a concise
 > orientation, **not** a replacement for the specs. Authoritative specs live in `docs/` — start at
-> `docs/G1-index.md`. The living changelog is `docs/G3-changelog.md` (currently `v1.0.57`); the
-> requirements register is `docs/G5-requirements-register.md` (currently `1.1.0`).
+> `docs/G1-index.md`. The living changelog is `docs/G3-changelog.md` (currently `v1.0.58`); the
+> requirements register is `docs/G5-requirements-register.md` (currently `1.5.0`).
 
 ---
 
@@ -54,7 +54,7 @@ breath-word/
 6. **UI & a11y:** tokens only (no hex), UI-thread animations with Reduced Motion fallbacks, Hebrew/Aramaic
    wrapped in `dir="rtl"` + `unicode-bidi: isolate` (mobile: RLI/LRI…PDI isolates + `writingDirection`).
 7. **Errors & gate:** every thrown error is a canonical C3 `AppError`.
-   **Gate: `pnpm turbo lint typecheck test` → must be 13/13** (core 294 tests, pack-builder 90, tokens 47).
+   **Gate: `pnpm turbo lint typecheck test` → must be 13/13** (core 317 tests, pack-builder 122, tokens 47).
 
 ## 4. Dev environment
 
@@ -67,18 +67,35 @@ breath-word/
 
 ## 5. Status snapshot (as of 2026-11-29)
 
-**Phases 1–3 built; Phase 4 (Scripture Signals & Promise Prayer) is the active build and its core is working on
-mobile and desktop.** Everything up to `19d1d9e` is pushed to `origin/main`; **`111df14` and `8c2eff8` are committed
-locally and NOT pushed** — ask the owner before pushing (each push needs its own approval).
+**Phases 1–3 built; Phase 4 (Scripture Signals & Promise Prayer) is the active build.** Everything up to `329c378` is
+pushed to `origin/main`; the parties / "For me" work (`G3` v1.0.58) is committed locally — ask the owner before pushing
+(each push needs its own approval).
 
-**Where the last session stopped (2026-11-29):**
-- Phone (S25 Ultra) has the latest release APK (signals, card, Pray this promise). The owner should check the Library
-  shows **Scripture Signals v0.4.0** (re-install if older) and try KJV Proverbs 3. Not yet verified on the phone.
-- A dev pack server (`node tools/pack-builder/scripts/serve-packs.mjs`, :8787) was left running on this PC for the
-  phone; restart it if the phone needs packs (`out/manifest.json` points downloads at `http://192.168.1.8:8787/`).
-- Owner to review `docs/integrations/review/signals-conditions-review-0.4.0.csv` (110 your-part / his-promise splits).
-- Offered next: the tap-to-fill blank in "A prayer to begin" (D1 §4.8), and hiding the Focus chips in guided prayer
-  when praying a signal.
+**Owner decisions 2026-11-29:**
+- Proverbs 3 signals **verified on the phone** by the owner (0.4.0 pack).
+- **Clarke headings → circumstances: approved** for `FR-503` (the mapping table itself still has to be drafted for review).
+- **`EXTRAS-SEL` signed off** (1.0.0): build the ~11 English packs; each still needs its `B5` row and a confirmed source.
+- **Parties, not "your part / his promise"** (`D1` §4.7, canvas https://claude.ai/artifact/CZv54EhXpnY8ULMm79J4dL):
+  the human party is named from the passage ("You", "His people", "A nation"), **God is always "God"** ("Their part" was
+  rejected as irreverent). Roles: *to do · to say · to trust · to believe* / *When*; God *will do · has done · has said*.
+  The card: **It says** (ledger + chips) · **Then** (who spoke, through whom, to whom) · **For me** (first-person reading,
+  God first, condition after, "not Scripture text"). Reach: Direct · Shared · A truth about God.
+- **"For me" lines: rules draft, the owner approves; only approved lines ship. No AI.**
+
+**Where this session stopped (2026-11-29):**
+- `study_signals` **0.5.0** built (`out/`, manifest points at `http://192.168.1.8:8787/`) and installed + verified on the
+  desktop: legacy 0.4.0 card, Prov 3:6 and 2 Chr 7:14 (chips, context, and — with a throwaway preview pack — the For me box
+  and the reading-led opening prayer). Not yet on the phone (needs a new release APK for the new card code).
+- **Owner to review:** `docs/integrations/review/signals-parts-review-0.5.0.csv` (113 split verses: parties, roles,
+  context, reach, draft) and `tools/pack-builder/data/signal-readings.csv` (14 rule drafts, 48 marked `write`): edit the
+  `reading`, set `status` to `approved`, rebuild. Contexts live in `data/passage-contexts.json`; split corrections in
+  `data/signal-parts-overrides.json`. The old `signals-conditions-review-0.4.0.csv` is superseded (could not be deleted:
+  the file was locked — delete it when it is closed).
+- Rebuild: the parse command below plus `--contexts data/passage-contexts.json --overrides data/signal-parts-overrides.json
+  --readings data/signal-readings.csv --content-version <v>`; then re-point the manifest's study_signals `downloadUrl` at
+  the LAN server (the builder writes the packs.breathandword.app URL).
+- Offered next: `FR-503` "Promises for when I'm…" (draft the Clarke heading → circumstance table for review), `FR-505`
+  today's promise + recall, the tap-to-fill blank in "A prayer to begin", the `EXTRAS-SEL` packs.
 
 ### Running on real devices (2026-11-28)
 - **Android phone (S25 Ultra):** the release APK runs there, installed over **wireless debugging** (`adb pair` then
@@ -115,8 +132,9 @@ locally and NOT pushed** — ask the owner before pushing (each push needs its o
 - **Pack 0.4.0** adds the splits: add `--condition-pack out/trans_kjv-1.1.0.sqlite --condition-pack
   out/trans_web-1.1.0.sqlite` to the parse command (writes `<out>.conditions-review.csv`).
 - **Code map:** core `repositories/signals-repository.ts`, `signals/marks.ts` (quiet / labelled / focus rules),
+  `signals/parts-view.ts` (party labels, role words, chips, `prayerSignalFromCard`, `parsePrayerSignal`),
   `stores/signals-store.ts`, `prayer/prompt-templates.ts` (`signal`, `signalOpeningPrayer`); pack-builder
-  `datasets/{references,clarke,spurgeon,nave,commandments,conditions,csv}.ts`, `study-signals-pack.ts`,
+  `datasets/{references,clarke,spurgeon,nave,commandments,conditions,signal-parts,csv}.ts`, `study-signals-pack.ts`,
   `signals-source.ts`; mobile `ReaderScreen.tsx`, `reader/Signal{Sign,Card}.tsx`, `app/prayer-engines.tsx` params;
   desktop `ReaderView.tsx`, `study/Signal{Sign,Card}.tsx`, `App.tsx` `PrayRequest`, `shell/SidePanel.tsx`.
 - **Phase 4 still to build:** `FR-503` "Promises for when I'm…" screen (owner to approve a Clarke heading →
@@ -199,7 +217,7 @@ locally and NOT pushed** — ask the owner before pushing (each push needs its o
 
 ```powershell
 pnpm install
-pnpm turbo lint typecheck test                                  # THE GATE -> 12/12
+pnpm turbo lint typecheck test                                  # THE GATE -> 13/13
 
 pnpm --filter @breath-and-word/desktop tauri dev                 # desktop
 pnpm --filter @breath-and-word/mobile run:android                # mobile dev build (Expo Go won't work)

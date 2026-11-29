@@ -9,6 +9,7 @@ export * from './prayer/prompt-templates';
 export * from './errors/AppError';
 export * from './audio/sleep-fade';
 export * from './signals/marks';
+export * from './signals/parts-view';
 export * from './events';
 export * from './adapters';
 export * from './sync';

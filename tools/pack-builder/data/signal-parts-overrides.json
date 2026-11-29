@@ -1,0 +1,14 @@
+{
+  "about": "Per-verse corrections to the split rule, keyed by BBCCCVVV (all translations). exclude = not a condition and its outcome; roles = one per part, in order.",
+  "verses": {
+    "21010010": { "exclude": true, "reason": "Ecclesiastes 10:10 is a proverb about a blunt axe, not a condition and a promise." },
+    "40025031": { "exclude": true, "reason": "Matthew 25:31 describes an event (when the Son of Man comes), not a condition on the reader." },
+    "43012026": { "exclude": true, "reason": "John 12:26 is two promises in one verse; the rule splits it mid-sentence." },
+    "45005017": { "exclude": true, "reason": "Romans 5:17 is an argument from the lesser to the greater, not a condition on the reader." },
+    "45005010": { "roles": ["HAS_DONE", "WILL_DO"], "reason": "Romans 5:10 is all God's work: reconciled by the death of His Son, saved by His life." },
+    "45008017": { "roles": ["BELIEVE", "WILL_DO"], "reason": "Romans 8:17: being His children is received by faith; the inheritance is God's gift." },
+    "14007014": { "roles": ["DO", "WILL_DO"], "reason": "2 Chronicles 7:14: humble, pray, seek, turn are mostly acts; 'pray' alone made the rule say 'to say'." },
+    "55002013": { "roles": ["WHEN", "WILL_DO"], "reason": "2 Timothy 2:13: our faithlessness is a circumstance, not a duty; His faithfulness is the promise." },
+    "24007023": { "roles": ["HAS_SAID", "WILL_DO"], "reason": "Jeremiah 7:23: God recalls what He commanded at Sinai." }
+  }
+}

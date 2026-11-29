@@ -318,14 +318,41 @@ CREATE TABLE verse_signals (
 CREATE INDEX idx_verse_signals_range ON verse_signals(start_verse_id, end_verse_id);
 CREATE INDEX idx_verse_signals_cat ON verse_signals(category, start_verse_id);
 
-CREATE TABLE signal_conditions (          -- optional "your part" / "his promise" split (SIG-SRC gap 4; owner-approved rule)
+CREATE TABLE signal_parts (               -- from 0.5.0: the parts of a split verse (D1 §4.7; owner decisions 2026-11-29)
     signal_id INTEGER NOT NULL REFERENCES verse_signals(signal_id) ON DELETE CASCADE,
     translation_code TEXT NOT NULL,      -- splits are per translation (word order differs)
-    condition_verse_id INTEGER NOT NULL,
-    condition_end_char INTEGER NOT NULL, -- condition = verse text [0, end) in that translation
-    rule TEXT NOT NULL,                  -- e.g. 'IF_CLAUSE', 'IMPERATIVE_AND_HE_SHALL' (deterministic, reviewed)
-    PRIMARY KEY (signal_id, translation_code)
+    verse_id INTEGER NOT NULL,
+    seq INTEGER NOT NULL,                -- 1, 2, … in reading order
+    end_char INTEGER,                    -- part = verse text [previous end_char or 0, end_char); NULL = to the end
+    party TEXT NOT NULL CHECK (party IN ('HUMAN','GOD')),
+    role TEXT NOT NULL CHECK (role IN ('DO','SAY','TRUST','BELIEVE','WHEN','WILL_DO','HAS_DONE','HAS_SAID')),
+    rule TEXT NOT NULL,                  -- 'IF_CLAUSE', 'IMPERATIVE_AND_PROMISE' (deterministic) or 'OVERRIDE' (owner-reviewed)
+    PRIMARY KEY (signal_id, translation_code, seq)
 );
+-- HUMAN roles: DO · SAY · TRUST · BELIEVE, or WHEN (a circumstance, not a duty). GOD roles: WILL_DO (the
+-- promise) · HAS_DONE (His finished work) · HAS_SAID (what He spoke). God is always shown as "God".
+
+CREATE TABLE passage_contexts (           -- curated: who spoke, through whom, to whom (tools/pack-builder/data/passage-contexts.json)
+    start_verse_id INTEGER NOT NULL,
+    end_verse_id INTEGER NOT NULL,       -- book defaults + specific passages; the shortest range holding a verse wins
+    context_line TEXT NOT NULL,          -- 'God, to Solomon, by night, after the temple was dedicated'
+    human_label TEXT NOT NULL,           -- what the card calls the human party: 'You', 'His people', 'A nation'
+    reach TEXT NOT NULL CHECK (reach IN ('DIRECT','SHARED','TRUTH')),
+    PRIMARY KEY (start_verse_id, end_verse_id)
+);
+-- DIRECT = spoken to every reader; SHARED = to His people then, prayed by His people now; TRUTH = spoken
+-- about others, read for what it shows of God.
+
+CREATE TABLE signal_readings (            -- "For me" lines: rules draft them, ONLY owner-approved rows ship
+    start_verse_id INTEGER NOT NULL,     -- (tools/pack-builder/data/signal-readings.csv, status = approved)
+    end_verse_id INTEGER NOT NULL,
+    reach TEXT NOT NULL CHECK (reach IN ('DIRECT','SHARED','TRUTH')),
+    reading TEXT NOT NULL,               -- modern English, first person; shown as "not Scripture text"
+    PRIMARY KEY (start_verse_id, end_verse_id)
+);
+-- Packs before 0.5.0 carry `signal_conditions (signal_id, translation_code, condition_verse_id,
+-- condition_end_char, rule)` instead of the three tables above; the core repository reads them as a
+-- HUMAN/DO part and a GOD/WILL_DO part with no context or reading.
 
 CREATE TABLE signal_collections (         -- FR-502 named collections (Beatitudes, Ten Commandments, 613 ...)
     collection_id TEXT PRIMARY KEY,
