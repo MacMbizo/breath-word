@@ -82,20 +82,30 @@ pushed to `origin/main`; the parties / "For me" work (`G3` v1.0.58) is committed
   God first, condition after, "not Scripture text"). Reach: Direct · Shared · A truth about God.
 - **"For me" lines: Claude writes them in session (revised the same day), the owner approves; only approved lines ship. The app runs no AI.**
 
-**Where this session stopped (2026-11-29):**
-- `study_signals` **0.5.0** (now 0.5.1) built (`out/`, manifest points at `http://192.168.1.8:8787/`) and installed + verified on the
-  desktop: legacy 0.4.0 card, Prov 3:6 and 2 Chr 7:14 (chips, context, and — with a throwaway preview pack — the For me box
-  and the reading-led opening prayer). Not yet on the phone (needs a new release APK for the new card code).
-- **Owner to review:** `docs/integrations/review/signals-parts-review-0.5.1.csv` (113 split verses: parties, roles,
-  context, reach, draft) and `tools/pack-builder/data/signal-readings.csv` (all 62 "For me" lines written by Claude at the owner's
-  request, `drafted_by` claude, `based_on` the passage): reword if needed (then set `drafted_by` to `owner`), set
-  `status` to `approved`, rebuild. New readings: `pnpm exec tsx scripts/apply-readings.ts <json> data/signal-readings.csv`. Contexts live in `data/passage-contexts.json`; split corrections in
-  `data/signal-parts-overrides.json`. Pack is now **0.5.2**: all 62 For me readings **approved by the owner** and shipped in it; install it from Library to see them.
+**Where this session stopped (2026-11-29, evening):**
+- **Shipped and pushed** (`origin/main` = `74addf3`; `f967b0a` local): parties & roles, It says · Then · For me cards,
+  all **62 "For me" readings written by Claude and approved by the owner**, `study_signals` **0.5.2** (in `out/`).
+  Desktop-verified (0.5.0 + preview); the owner reports the new phone build installed and working.
+- **Phone:** new release APK (card code + `EXPO_PUBLIC_PACK_MANIFEST_URL=http://192.168.1.5:8787/manifest.json`)
+  installed by the owner from `http://192.168.1.5:8787/breath-and-word.apk` (copy of the APK in git-ignored `out/`).
+  Wireless adb kept dropping mid-install (`failed to read copy response: EOF`); the browser download is the reliable
+  route. **The PC's LAN IP changes** (was .8, now .5): check `ipconfig` before a build, re-point `out/manifest.json`, and
+  delete `apps/mobile/android/app/build/generated/assets/react/release` so Gradle re-bundles with the new URL
+  (it reuses the old bundle otherwise). Build script recipe: paperRock `breath-word-android-release-build-flaky-dns`.
+- **Owner to review next:** `docs/integrations/review/circumstances-draft.md` — 25 circumstances for `FR-503`
+  ("Promises for when I'm afraid, grieving, unsure of the way…") from Clarke's headings, each with its prayer pool
+  (`tools/pack-builder/data/circumstances.json`, status draft; check with `scripts/circumstances-review.ts`). Four
+  questions at the end (wording, small rows, missing circumstances, Custom vs new pool categories). Once approved: write
+  `circumstance` onto `signal_headings` in the pack build and build the "Promises for when I'm…" screen.
+- Also open: `docs/integrations/review/signals-parts-review-0.5.1.csv` (113 split verses — parties, roles, context) for
+  owner review. Readings workflow: `data/signal-readings.csv` (`drafted_by` rule · claude · owner, `based_on`); new
+  readings via `scripts/apply-readings.ts <json> data/signal-readings.csv`. Contexts `data/passage-contexts.json`, split
+  corrections `data/signal-parts-overrides.json`.
 - Rebuild: the parse command below plus `--contexts data/passage-contexts.json --overrides data/signal-parts-overrides.json
   --readings data/signal-readings.csv --content-version <v>`; then re-point the manifest's study_signals `downloadUrl` at
   the LAN server (the builder writes the packs.breathandword.app URL).
-- Offered next: `FR-503` "Promises for when I'm…" (draft the Clarke heading → circumstance table for review), `FR-505`
-  today's promise + recall, the tap-to-fill blank in "A prayer to begin", the `EXTRAS-SEL` packs.
+- Next after `FR-503`: `FR-505` today's promise + recall of kept promises, the tap-to-fill blank in "A prayer to begin",
+  the `EXTRAS-SEL` packs (signed off).
 
 ### Running on real devices (2026-11-28)
 - **Android phone (S25 Ultra):** the release APK runs there, installed over **wireless debugging** (`adb pair` then
@@ -127,7 +137,7 @@ pushed to `origin/main`; the parties / "For me" work (`G3` v1.0.58) is committed
 - **Done 2026-11-29:** signals in the mobile and desktop readers (signs, pills, card, Pray this promise with
   signal-shaped prompts, your-part / his-promise splits). Desktop verified on KJV Proverbs 3. Owner to review
   `docs/integrations/review/signals-conditions-review-0.4.0.csv`. Phone builds point at this PC's pack server
-  (`EXPO_PUBLIC_PACK_MANIFEST_URL=http://192.168.1.8:8787/manifest.json`, `serve:packs`); the local `out/manifest.json`
+  (`EXPO_PUBLIC_PACK_MANIFEST_URL=http://<PC LAN IP>:8787/manifest.json`, currently 192.168.1.5, `serve:packs`); the local `out/manifest.json`
   was hand-edited to drop the synthetic `core_bsb` fixture and point downloads at that address.
 - **Pack 0.4.0** adds the splits: add `--condition-pack out/trans_kjv-1.1.0.sqlite --condition-pack
   out/trans_web-1.1.0.sqlite` to the parse command (writes `<out>.conditions-review.csv`).
