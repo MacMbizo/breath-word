@@ -73,6 +73,7 @@
     { "ref": "Deuteronomy 4:25-31", "startVerseId": 5004025, "endVerseId": 5004031, "contextLine": "Moses, to Israel, about their exile and return", "humanLabel": "His people", "reach": "SHARED" },
     { "ref": "Joshua 1:1-9", "startVerseId": 6001001, "endVerseId": 6001009, "contextLine": "God, to Joshua, before Israel crossed the Jordan", "humanLabel": "Joshua", "reach": "SHARED" },
     { "ref": "2 Chronicles 7:12-22", "startVerseId": 14007012, "endVerseId": 14007022, "contextLine": "God, to Solomon, by night, after the temple was dedicated", "humanLabel": "His people", "reach": "SHARED" },
+    { "ref": "Job 22", "startVerseId": 18022001, "endVerseId": 18022030, "contextLine": "Eliphaz, speaking to Job", "humanLabel": "Job", "reach": "TRUTH" },
     { "ref": "Job 32-37", "startVerseId": 18032001, "endVerseId": 18037024, "contextLine": "Elihu, speaking to Job", "humanLabel": "Job", "reach": "TRUTH" },
     { "ref": "Job 38-41", "startVerseId": 18038001, "endVerseId": 18041034, "contextLine": "God, answering Job out of the whirlwind", "humanLabel": "Job", "reach": "TRUTH" },
     { "ref": "Psalm 27", "startVerseId": 19027001, "endVerseId": 19027014, "contextLine": "David, praying", "humanLabel": "You", "reach": "DIRECT" },

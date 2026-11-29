@@ -362,6 +362,8 @@ export function withParts(
       status: draft === '' ? 'write' : 'draft',
       reading: draft,
       draft,
+      draftedBy: 'rule',
+      basedOn: '',
     });
   }
   return { source: { ...source, signals }, rows, drafts };

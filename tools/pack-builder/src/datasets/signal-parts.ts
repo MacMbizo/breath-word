@@ -260,6 +260,9 @@ export function draftReading(
 // The owner's readings file (`data/signal-readings.csv`)
 
 export type ReadingStatus = 'approved' | 'draft' | 'write';
+/** Who wrote the current `reading`: the rules, Claude (in a working session), or the owner. */
+export type ReadingAuthor = 'rule' | 'claude' | 'owner';
+const AUTHORS: readonly ReadingAuthor[] = ['rule', 'claude', 'owner'];
 
 export interface ReadingRow {
   startVerseId: number;
@@ -268,32 +271,39 @@ export interface ReadingRow {
   reach: SignalReach;
   status: ReadingStatus;
   reading: string;
-  /** The rule draft when the row was last generated, kept beside any wording the owner chose. */
+  /** The rule draft when the row was last generated, kept beside any wording chosen instead. */
   draft: string;
+  draftedBy: ReadingAuthor;
+  /** The verses the reading rests on when wider than the verse itself, e.g. "Deuteronomy 4:29-31". */
+  basedOn: string;
 }
 
-const READING_HEADER = 'start_verse_id,end_verse_id,reference,reach,status,reading,draft';
+const READING_HEADER = 'start_verse_id,end_verse_id,reference,reach,status,reading,draft,drafted_by,based_on';
 
 export function parseReadingsCsv(csv: string): ReadingRow[] {
   const firstLine = (csv.charCodeAt(0) === 0xfeff ? csv.slice(1) : csv).split(/\r?\n/, 1)[0] ?? '';
   if (firstLine.trim() !== READING_HEADER) throw new Error(`signal-readings: the header must be "${READING_HEADER}".`);
   return parseCsv(csv).map((r, i) => {
-      const { start_verse_id: start, end_verse_id: end, reference, reach, status, reading, draft } = r;
-      const where = `signal-readings row ${i + 2}`;
-      if (!REACHES.includes(reach as SignalReach)) throw new Error(`${where}: reach "${reach}" must be DIRECT, SHARED or TRUTH.`);
-      if (status !== 'approved' && status !== 'draft' && status !== 'write') {
-        throw new Error(`${where}: status "${status}" must be approved, draft or write.`);
-      }
-      if (status === 'approved' && (reading ?? '').trim() === '') throw new Error(`${where}: an approved row needs a reading.`);
-      return {
-        startVerseId: Number(start),
-        endVerseId: Number(end),
-        reference: reference ?? '',
-        reach: reach as SignalReach,
-        status,
-        reading: (reading ?? '').trim(),
-        draft: (draft ?? '').trim(),
-      };
+    const { start_verse_id: start, end_verse_id: end, reference, reach, status, reading, draft, drafted_by: by, based_on: basedOn } = r;
+    const where = `signal-readings row ${i + 2}`;
+    if (!REACHES.includes(reach as SignalReach)) throw new Error(`${where}: reach "${reach}" must be DIRECT, SHARED or TRUTH.`);
+    if (status !== 'approved' && status !== 'draft' && status !== 'write') {
+      throw new Error(`${where}: status "${status}" must be approved, draft or write.`);
+    }
+    if (status === 'approved' && (reading ?? '').trim() === '') throw new Error(`${where}: an approved row needs a reading.`);
+    const draftedBy = ((by ?? '').trim() || 'rule') as ReadingAuthor;
+    if (!AUTHORS.includes(draftedBy)) throw new Error(`${where}: drafted_by "${by}" must be rule, claude or owner.`);
+    return {
+      startVerseId: Number(start),
+      endVerseId: Number(end),
+      reference: reference ?? '',
+      reach: reach as SignalReach,
+      status,
+      reading: (reading ?? '').trim(),
+      draft: (draft ?? '').trim(),
+      draftedBy,
+      basedOn: (basedOn ?? '').trim(),
+    };
   });
 }
 
@@ -301,13 +311,18 @@ export function readingsCsv(rows: readonly ReadingRow[]): string {
   const cell = (value: string): string => `"${value.replace(/"/g, '""')}"`;
   const lines = [...rows]
     .sort((a, b) => a.startVerseId - b.startVerseId || a.endVerseId - b.endVerseId)
-    .map((r) => [String(r.startVerseId), String(r.endVerseId), r.reference, r.reach, r.status, r.reading, r.draft].map(cell).join(','));
+    .map((r) =>
+      [String(r.startVerseId), String(r.endVerseId), r.reference, r.reach, r.status, r.reading, r.draft, r.draftedBy, r.basedOn]
+        .map(cell)
+        .join(','),
+    );
   return [READING_HEADER, ...lines].join('\n') + '\n';
 }
 
 /**
- * Merge fresh drafts into the owner's file. An owner's row is never changed except to refresh its
- * `draft` column; new verses arrive as `draft` (rules wrote one) or `write` (a person must).
+ * Merge fresh rule drafts into the owner's file. Approved rows and rows written by Claude or the
+ * owner keep their wording; only the `draft` column is refreshed. New verses arrive as `draft`
+ * (rules wrote one) or `write` (a person must).
  */
 export function mergeReadings(existing: readonly ReadingRow[], drafts: readonly ReadingRow[]): ReadingRow[] {
   const key = (r: { startVerseId: number; endVerseId: number }): string => `${r.startVerseId}-${r.endVerseId}`;
@@ -316,12 +331,18 @@ export function mergeReadings(existing: readonly ReadingRow[], drafts: readonly 
     const current = byKey.get(key(d));
     if (current === undefined) {
       byKey.set(key(d), d);
-    } else if (current.status === 'approved') {
+    } else if (current.status === 'approved' || current.draftedBy !== 'rule') {
       byKey.set(key(d), { ...current, draft: d.draft });
     } else {
-      // Not yet approved: keep the owner's wording and reach if they started one, refresh the draft.
+      // A rule row the owner has started editing keeps their wording; otherwise take the fresh draft.
       const edited = current.reading !== '' && current.reading !== current.draft;
-      byKey.set(key(d), { ...current, draft: d.draft, reading: edited ? current.reading : d.draft, status: edited ? current.status : d.status });
+      byKey.set(key(d), {
+        ...current,
+        draft: d.draft,
+        reading: edited ? current.reading : d.draft,
+        status: edited ? current.status : d.status,
+        draftedBy: edited ? 'owner' : 'rule',
+      });
     }
   }
   return [...byKey.values()];

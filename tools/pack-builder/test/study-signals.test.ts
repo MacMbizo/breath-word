@@ -519,13 +519,17 @@ describe('signal parts, contexts and "For me" readings', () => {
       status: 'draft',
       reading: 'old draft',
       draft: 'old draft',
+      draftedBy: 'rule',
+      basedOn: '',
       ...over,
     });
     const approved = row({ status: 'approved', reading: 'My wording.' });
     expect(mergeReadings([approved], [row({ reading: 'new draft', draft: 'new draft' })])).toEqual([{ ...approved, draft: 'new draft' }]);
     expect(mergeReadings([row({})], [row({ reading: 'new draft', draft: 'new draft' })])[0]?.reading).toBe('new draft');
-    const csv = readingsCsv([approved]);
-    expect(parseReadingsCsv(csv)).toEqual([approved]);
+    const claude = row({ reading: 'Claude wording.', draftedBy: 'claude', basedOn: 'Proverbs 3:5-6' });
+    expect(mergeReadings([claude], [row({ reading: 'new draft', draft: 'new draft' })])).toEqual([{ ...claude, draft: 'new draft' }]);
+    const csv = readingsCsv([approved, { ...claude, startVerseId: 20_003_007, endVerseId: 20_003_007 }]);
+    expect(parseReadingsCsv(csv)).toEqual([approved, { ...claude, startVerseId: 20_003_007, endVerseId: 20_003_007 }]);
     expect(() => parseReadingsCsv(csv.replace('"approved","My wording."', '"approved",""'))).toThrow(/needs a reading/);
   });
 

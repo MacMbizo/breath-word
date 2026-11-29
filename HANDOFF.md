@@ -2,7 +2,7 @@
 
 > **Read this first** when resuming work in a fresh session or on a new machine. It is a concise
 > orientation, **not** a replacement for the specs. Authoritative specs live in `docs/` — start at
-> `docs/G1-index.md`. The living changelog is `docs/G3-changelog.md` (currently `v1.0.58`); the
+> `docs/G1-index.md`. The living changelog is `docs/G3-changelog.md` (currently `v1.0.59`); the
 > requirements register is `docs/G5-requirements-register.md` (currently `1.5.0`).
 
 ---
@@ -80,17 +80,17 @@ pushed to `origin/main`; the parties / "For me" work (`G3` v1.0.58) is committed
   rejected as irreverent). Roles: *to do · to say · to trust · to believe* / *When*; God *will do · has done · has said*.
   The card: **It says** (ledger + chips) · **Then** (who spoke, through whom, to whom) · **For me** (first-person reading,
   God first, condition after, "not Scripture text"). Reach: Direct · Shared · A truth about God.
-- **"For me" lines: rules draft, the owner approves; only approved lines ship. No AI.**
+- **"For me" lines: Claude writes them in session (revised the same day), the owner approves; only approved lines ship. The app runs no AI.**
 
 **Where this session stopped (2026-11-29):**
-- `study_signals` **0.5.0** built (`out/`, manifest points at `http://192.168.1.8:8787/`) and installed + verified on the
+- `study_signals` **0.5.0** (now 0.5.1) built (`out/`, manifest points at `http://192.168.1.8:8787/`) and installed + verified on the
   desktop: legacy 0.4.0 card, Prov 3:6 and 2 Chr 7:14 (chips, context, and — with a throwaway preview pack — the For me box
   and the reading-led opening prayer). Not yet on the phone (needs a new release APK for the new card code).
-- **Owner to review:** `docs/integrations/review/signals-parts-review-0.5.0.csv` (113 split verses: parties, roles,
-  context, reach, draft) and `tools/pack-builder/data/signal-readings.csv` (14 rule drafts, 48 marked `write`): edit the
-  `reading`, set `status` to `approved`, rebuild. Contexts live in `data/passage-contexts.json`; split corrections in
-  `data/signal-parts-overrides.json`. The old `signals-conditions-review-0.4.0.csv` is superseded (could not be deleted:
-  the file was locked — delete it when it is closed).
+- **Owner to review:** `docs/integrations/review/signals-parts-review-0.5.1.csv` (113 split verses: parties, roles,
+  context, reach, draft) and `tools/pack-builder/data/signal-readings.csv` (all 62 "For me" lines written by Claude at the owner's
+  request, `drafted_by` claude, `based_on` the passage): reword if needed (then set `drafted_by` to `owner`), set
+  `status` to `approved`, rebuild. New readings: `pnpm exec tsx scripts/apply-readings.ts <json> data/signal-readings.csv`. Contexts live in `data/passage-contexts.json`; split corrections in
+  `data/signal-parts-overrides.json`. Pack is now **0.5.1** (Job 22 context: Eliphaz).
 - Rebuild: the parse command below plus `--contexts data/passage-contexts.json --overrides data/signal-parts-overrides.json
   --readings data/signal-readings.csv --content-version <v>`; then re-point the manifest's study_signals `downloadUrl` at
   the LAN server (the builder writes the packs.breathandword.app URL).

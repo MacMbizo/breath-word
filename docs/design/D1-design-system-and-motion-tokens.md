@@ -147,8 +147,11 @@ be read as God's.
 - **Reach**, shown not assumed, set per passage: **Direct** (spoken to every reader), **Shared** (to His people then,
   prayed by His people now; "we/our"), **A truth about God** (spoken about others; what it shows of Him reaches the
   reader).
-- **Who writes "For me":** rules draft a line where the sentence allows it; **only lines the owner approves ship**
-  (`tools/pack-builder/data/signal-readings.csv`). No AI. Mis-splits are dropped by a reviewed override list.
+- **Who writes "For me":** Claude writes each line in a working session (owner decision 2026-11-29, revising "rules
+  draft"), reading the verse inside its passage (`based_on`), God's part first, no added doctrine, and saying who spoke
+  when it is not God (Job 22 is Eliphaz). **Only lines the owner approves ship** (`tools/pack-builder/data/
+  signal-readings.csv`; `drafted_by` = rule · claude · owner). The app itself runs no AI. Mis-splits are dropped by a
+  reviewed override list.
 
 ### 4.8 Reference mockup v2 (adopted 2026-11-28)
 
