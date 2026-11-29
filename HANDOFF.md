@@ -65,10 +65,20 @@ breath-word/
   CRLF files: prefer the Edit tool.
 - `tools/pack-builder` CLIs run through **`tsx`**.
 
-## 5. Status snapshot (as of 2026-11-28)
+## 5. Status snapshot (as of 2026-11-29)
 
-**Phases 1–3 built; FR-301 tap-any-English-word done; design round 1 (Parchment · Selah · Lamplight) built on both
-apps; English Bible versions catalogued.** Everything up to `b3590c0` is pushed to `origin/main`.
+**Phases 1–3 built; Phase 4 (Scripture Signals & Promise Prayer) is the active build and its core is working on
+mobile and desktop.** Everything up to `19d1d9e` is pushed to `origin/main`; **`111df14` and `8c2eff8` are committed
+locally and NOT pushed** — ask the owner before pushing (each push needs its own approval).
+
+**Where the last session stopped (2026-11-29):**
+- Phone (S25 Ultra) has the latest release APK (signals, card, Pray this promise). The owner should check the Library
+  shows **Scripture Signals v0.4.0** (re-install if older) and try KJV Proverbs 3. Not yet verified on the phone.
+- A dev pack server (`node tools/pack-builder/scripts/serve-packs.mjs`, :8787) was left running on this PC for the
+  phone; restart it if the phone needs packs (`out/manifest.json` points downloads at `http://192.168.1.8:8787/`).
+- Owner to review `docs/integrations/review/signals-conditions-review-0.4.0.csv` (110 your-part / his-promise splits).
+- Offered next: the tap-to-fill blank in "A prayer to begin" (D1 §4.8), and hiding the Focus chips in guided prayer
+  when praying a signal.
 
 ### Running on real devices (2026-11-28)
 - **Android phone (S25 Ultra):** the release APK runs there, installed over **wireless debugging** (`adb pair` then
@@ -83,7 +93,10 @@ apps; English Bible versions catalogued.** Everything up to `b3590c0` is pushed 
 - `A2` §4.5 `FR-501`–`FR-507`; `A3` 1.1.0 (old Phase 4 Grounded AI & Studio is now Phase 5).
 - **No AI classification.** Curated, attributed compilations only (Clarke's *Precious Bible Promises*, Spurgeon's
   *Faith's Checkbook*, Maimonides' 613, Nave's/Torrey's, Beatitudes, Ten Commandments …) → read-only `study_signals`
-  pack. `B4` schema for that pack is still to write.
+  pack (`B4` pack type 5; sources and licences in `SIG-SRC`; owner licence posture in `B5` §4.4: non-commercial /
+  individual-use licences are fine, always credited). Nave's and the 613 come via BibleData (CC BY 4.0), so the pack
+  is CC-BY-4.0. The 613 are a collection only; a "before and after the cross" study module is a later idea
+  (`EXTRAS-FEAT` §8a).
 - **Gate waived:** Phase 4 is the active build; finish the Phase 3 device clauses alongside it (`A3` 1.1.1).
 - **Visual reference:** `docs/design/mockups/breath-and-word-editorial-mockups-v2.html` (`D1` §4.8) — read its
   "not adopted" list first. `FR-508` Unfolding Story is also in Phase 4.
@@ -99,8 +112,18 @@ apps; English Bible versions catalogued.** Everything up to `b3590c0` is pushed 
   `docs/integrations/review/signals-conditions-review-0.4.0.csv`. Phone builds point at this PC's pack server
   (`EXPO_PUBLIC_PACK_MANIFEST_URL=http://192.168.1.8:8787/manifest.json`, `serve:packs`); the local `out/manifest.json`
   was hand-edited to drop the synthetic `core_bsb` fixture and point downloads at that address.
-- **Build order:** source research + `B4` `study_signals` schema → pack-builder ETL (one compilation first) → core
-  repository → `signal.*` tokens + contrast test → reader marks + card (mobile, desktop) → pills → prayer flows.
+- **Pack 0.4.0** adds the splits: add `--condition-pack out/trans_kjv-1.1.0.sqlite --condition-pack
+  out/trans_web-1.1.0.sqlite` to the parse command (writes `<out>.conditions-review.csv`).
+- **Code map:** core `repositories/signals-repository.ts`, `signals/marks.ts` (quiet / labelled / focus rules),
+  `stores/signals-store.ts`, `prayer/prompt-templates.ts` (`signal`, `signalOpeningPrayer`); pack-builder
+  `datasets/{references,clarke,spurgeon,nave,commandments,conditions,csv}.ts`, `study-signals-pack.ts`,
+  `signals-source.ts`; mobile `ReaderScreen.tsx`, `reader/Signal{Sign,Card}.tsx`, `app/prayer-engines.tsx` params;
+  desktop `ReaderView.tsx`, `study/Signal{Sign,Card}.tsx`, `App.tsx` `PrayRequest`, `shell/SidePanel.tsx`.
+- **Phase 4 still to build:** `FR-503` "Promises for when I'm…" screen (owner to approve a Clarke heading →
+  circumstance mapping); `FR-505` today's promise on the home surface + recall of kept promises; `FR-502` collections
+  browse + book-wide lists; `FR-506` personal signals (synced, E2EE notes); `FR-507` Truth Chain (untyped links);
+  `FR-508` Unfolding Story (needs Theographic events parsed). Data: full reconciliation of Clarke against the 1803
+  scan (Prov 14:19 missing in the 2009 reformat).
 
 ### English versions (`EXTRAS-ENG`, `EXTRAS-SEL`, 2026-11-28)
 - 105 English versions catalogued with per-source licences in `tools/pack-builder/data/english-bible-versions.json`;
