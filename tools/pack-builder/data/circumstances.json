@@ -1,0 +1,31 @@
+{
+  "about": "FR-503 'Promises for when I'm…' — DRAFT for owner review (2026-11-29). Each circumstance gathers Samuel Clarke's own headings (verbatim, by heading id) and names the FR-202 prayer-pool category a captured promise goes into. A heading belongs to at most one circumstance. Headings about duties, the Church and the world to come stay in the browse view, not here. Not applied to the pack until the owner approves.",
+  "status": "draft",
+  "circumstances": [
+    { "code": "AFRAID", "label": "afraid", "pool": "ANXIETY", "headings": ["clarke:p1.c1.s5", "clarke:p1.c2.s1.u1", "clarke:p1.c3.s20", "clarke:p1.c2.s4.u1"] },
+    { "code": "ANXIOUS", "label": "anxious or troubled", "pool": "ANXIETY", "headings": ["clarke:p1.c2.s1.u3", "clarke:p1.c2.s1.u2", "clarke:p1.c1.s6", "clarke:p1.c3.s17.u8"] },
+    { "code": "GRIEVING", "label": "grieving", "pool": "CUSTOM", "headings": ["clarke:p1.c3.s22.u2", "clarke:p1.c3.s19.u5", "clarke:p2.c3.s1.u3"] },
+    { "code": "LONELY", "label": "lonely or feeling forsaken", "pool": "CUSTOM", "headings": ["clarke:p1.c3.s17.u10", "clarke:p1.c3.s17.u4", "clarke:p1.c3.s18.u7"] },
+    { "code": "DOUBTING", "label": "doubting God's love", "pool": "CUSTOM", "headings": ["clarke:p1.c3.s17.u5", "clarke:p1.c3.s17.u6", "clarke:p1.c3.s18.u5", "clarke:p4.u2"] },
+    { "code": "GUILTY", "label": "carrying guilt", "pool": "CUSTOM", "headings": ["clarke:p1.c3.s2.u2", "clarke:p1.c3.s2.u3", "clarke:p1.c3.s2.u4", "clarke:p1.c3.s2.u6", "clarke:p1.c3.s2.u7", "clarke:p2.c1.s2.u3"] },
+    { "code": "BACKSLIDING", "label": "drifting from God", "pool": "CUSTOM", "headings": ["clarke:p1.c3.s2.u5", "clarke:p2.c1.s2", "clarke:p2.c1.s8.u1"] },
+    { "code": "TEMPTED", "label": "tempted", "pool": "CUSTOM", "headings": ["clarke:p1.c3.s11.u2", "clarke:p1.c3.s11.u1", "clarke:p1.c3.s11.u3", "clarke:p1.c3.s11.u4", "clarke:p1.c3.s11.u5"] },
+    { "code": "GUIDANCE", "label": "unsure of the way", "pool": "GUIDANCE", "headings": ["clarke:p1.c1.s7", "clarke:p1.c3.s9.u4", "clarke:p1.c3.s9.u3", "clarke:p1.c3.s9.u2"] },
+    { "code": "WAITING", "label": "waiting", "pool": "CUSTOM", "headings": ["clarke:p2.c1.s6", "clarke:p2.c3.s3", "clarke:p1.c3.s22.u3"] },
+    { "code": "WEARY", "label": "weak or weary", "pool": "CUSTOM", "headings": ["clarke:p1.c3.s12", "clarke:p1.c3.s17.u7", "clarke:p1.c3.s14"] },
+    { "code": "SUFFERING", "label": "suffering", "pool": "CUSTOM", "headings": ["clarke:p1.c3.s15", "clarke:p2.c1.s2.u2"] },
+    { "code": "SICK", "label": "ill", "pool": "HEALING", "headings": ["clarke:p1.c2.s2.u1", "clarke:p1.c2.s2.u2", "clarke:p1.c1.s4.u2"] },
+    { "code": "GROWING_OLD", "label": "growing old", "pool": "HEALING", "headings": ["clarke:p1.c2.s2.u3", "clarke:p1.c3.s13.u2", "clarke:p1.c1.s4.u1"] },
+    { "code": "IN_NEED", "label": "in need", "pool": "FINANCE", "headings": ["clarke:p1.c1.s3.u1", "clarke:p1.c1.s3.u2", "clarke:p1.c2.s3", "clarke:p1.c2.s9"] },
+    { "code": "OPPOSED", "label": "opposed or treated unjustly", "pool": "CUSTOM", "headings": ["clarke:p1.c2.s4.u2", "clarke:p1.c2.s5", "clarke:p1.c2.s6.u1", "clarke:p1.c2.s6.u2"] },
+    { "code": "PERSECUTED", "label": "suffering for my faith", "pool": "CUSTOM", "headings": ["clarke:p2.c3.s2", "clarke:p2.c3.s2.u1"] },
+    { "code": "FAR_FROM_HOME", "label": "far from home", "pool": "CUSTOM", "headings": ["clarke:p1.c2.s8"] },
+    { "code": "CAPTIVE", "label": "in prison or held captive", "pool": "CUSTOM", "headings": ["clarke:p1.c2.s12"] },
+    { "code": "BEREFT", "label": "widowed or fatherless", "pool": "FAMILY", "headings": ["clarke:p1.c2.s10"] },
+    { "code": "CHILDLESS", "label": "longing for a child", "pool": "FAMILY", "headings": ["clarke:p1.c2.s11", "clarke:p1.c1.s11"] },
+    { "code": "FOR_MY_FAMILY", "label": "praying for my family", "pool": "FAMILY", "headings": ["clarke:p1.c1.s13", "clarke:p1.c1.s14", "clarke:p2.c2.s2.u1"] },
+    { "code": "PRAYING", "label": "wondering if God hears me", "pool": "CUSTOM", "headings": ["clarke:p1.c3.s6", "clarke:p1.c3.s19.u2", "clarke:p1.c3.s5"] },
+    { "code": "FACING_DEATH", "label": "facing death", "pool": "CUSTOM", "headings": ["clarke:p1.c3.s24", "clarke:p1.c2.s13", "clarke:p1.c4.s2", "clarke:p1.c4.s3"] },
+    { "code": "THANKFUL", "label": "thankful and full of joy", "pool": "THANKSGIVING", "headings": ["clarke:p1.c3.s23", "clarke:p2.c1.s8.u3"] }
+  ]
+}
