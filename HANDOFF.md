@@ -2,7 +2,7 @@
 
 > **Read this first** when resuming work in a fresh session or on a new machine. It is a concise
 > orientation, **not** a replacement for the specs. Authoritative specs live in `docs/` — start at
-> `docs/G1-index.md`. The living changelog is `docs/G3-changelog.md` (currently `v1.0.59`); the
+> `docs/G1-index.md`. The living changelog is `docs/G3-changelog.md` (currently `v1.0.60`); the
 > requirements register is `docs/G5-requirements-register.md` (currently `1.5.0`).
 
 ---
@@ -90,7 +90,7 @@ pushed to `origin/main`; the parties / "For me" work (`G3` v1.0.58) is committed
   context, reach, draft) and `tools/pack-builder/data/signal-readings.csv` (all 62 "For me" lines written by Claude at the owner's
   request, `drafted_by` claude, `based_on` the passage): reword if needed (then set `drafted_by` to `owner`), set
   `status` to `approved`, rebuild. New readings: `pnpm exec tsx scripts/apply-readings.ts <json> data/signal-readings.csv`. Contexts live in `data/passage-contexts.json`; split corrections in
-  `data/signal-parts-overrides.json`. Pack is now **0.5.1** (Job 22 context: Eliphaz).
+  `data/signal-parts-overrides.json`. Pack is now **0.5.2**: all 62 For me readings **approved by the owner** and shipped in it; install it from Library to see them.
 - Rebuild: the parse command below plus `--contexts data/passage-contexts.json --overrides data/signal-parts-overrides.json
   --readings data/signal-readings.csv --content-version <v>`; then re-point the manifest's study_signals `downloadUrl` at
   the LAN server (the builder writes the packs.breathandword.app URL).
