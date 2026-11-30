@@ -122,6 +122,7 @@ const USAGE = `Usage:
                             [--commandments <BibleData-Commandments.csv>] [--condition-pack <trans.sqlite>…]
                             [--contexts <passage-contexts.json>] [--overrides <signal-parts-overrides.json>]
                             [--readings <signal-readings.csv>  (read, then updated in place with new drafts)]
+                            [--circumstances <circumstances.json>  (FR-503 "Promises for when I'm…")]
                             --out <source.json> [--content-version <v>]
 `;
 
@@ -174,7 +175,7 @@ export function main(argv: readonly string[]): void {
     }
     const spurgeon = one('--spurgeon');
     const readingsPath = one('--readings');
-    const { source, unresolved, partRows, readings } = studySignalsSourceFromFiles(
+    const { source, unresolved, partRows, readings, circumstanceStatus } = studySignalsSourceFromFiles(
       {
         clarkeHtml: clarke,
         ...(spurgeon !== undefined ? { spurgeonText: spurgeon } : {}),
@@ -185,6 +186,7 @@ export function main(argv: readonly string[]): void {
         ...(one('--contexts') !== undefined ? { contextsJson: one('--contexts')! } : {}),
         ...(one('--overrides') !== undefined ? { overridesJson: one('--overrides')! } : {}),
         ...(readingsPath !== undefined && existsSync(readingsPath) ? { readingsCsv: readingsPath } : {}),
+        ...(one('--circumstances') !== undefined ? { circumstancesJson: one('--circumstances')! } : {}),
       },
       contentVersion,
       builtAt,
@@ -195,6 +197,12 @@ export function main(argv: readonly string[]): void {
         `${source.collections?.length ?? 0} collections, ${source.dailyPromises?.length ?? 0} daily promises -> ${out}\n`,
     );
     for (const miss of unresolved) process.stdout.write(`  check: ${miss}\n`);
+    if (circumstanceStatus !== null) {
+      process.stdout.write(
+        `parse-datasets: ${source.circumstances?.length ?? 0} circumstances (FR-503)` +
+          (circumstanceStatus === 'approved' ? '\n' : ` — table status "${circumstanceStatus}", not yet approved by the owner\n`),
+      );
+    }
     if (partRows.length > 0) {
       const review = `${out}.parts-review.csv`;
       writeFileSync(review, partsReviewCsv(partRows));

@@ -6,8 +6,9 @@
 
 import { createStore, type StoreApi } from 'zustand/vanilla';
 
-import type { DailyPromise, SignalCard, VerseSignal } from '../domain/types';
+import type { CircumstancePromise, DailyPromise, SignalCard, SignalCircumstance, VerseSignal } from '../domain/types';
 import { asAppError, isAppError, type AppError, type AppErrorFallback } from '../errors/AppError';
+import type { ReaderRepository } from '../repositories/reader-repository';
 import type { SignalsRepository } from '../repositories/signals-repository';
 
 const SIGNALS_FAILURE: AppErrorFallback = {
@@ -19,6 +20,22 @@ const SIGNALS_FAILURE: AppErrorFallback = {
 
 const notAttached = (err: unknown): boolean => isAppError(err) && err.code === 'DB_CONTENT_PACK_NOT_ATTACHED';
 
+/** FR-503 — a promise with its words in the reader's translation (`null` when that pack lacks them). */
+export type CircumstancePromiseView = CircumstancePromise & { readonly text: string | null };
+
+/** The open "Promises for when I'm…" list. */
+export interface OpenCircumstance {
+  readonly circumstance: SignalCircumstance;
+  readonly translationCode: string | null;
+  readonly promises: readonly CircumstancePromiseView[];
+}
+
+/** The translation the promise words are read from (the reader's current one). */
+export interface PromiseTextSource {
+  readonly packId: string;
+  readonly translationCode: string;
+}
+
 export interface SignalsState {
   /** False until a load finds the pack attached; the reader then shows no signs. */
   readonly available: boolean;
@@ -29,25 +46,48 @@ export interface SignalsState {
   readonly cards: readonly SignalCard[] | null;
   readonly cardVerseId: number | null;
   readonly dailyPromise: DailyPromise | null;
+  /** FR-503 — the circumstance choices; empty when the pack has none (before 0.6.0) or is absent. */
+  readonly circumstances: readonly SignalCircumstance[];
+  readonly circumstancesStatus: 'idle' | 'loading' | 'ready';
+  readonly openCircumstance: OpenCircumstance | null;
   readonly error: AppError | null;
   loadChapter(book: number, chapter: number): Promise<void>;
   openCards(verseId: number, translationCode?: string): Promise<void>;
   closeCards(): void;
   loadDailyPromise(date?: Date): Promise<void>;
+  loadCircumstances(): Promise<void>;
+  /** Load a circumstance's promises, with their words from `text` when given. */
+  showCircumstance(code: string, text?: PromiseTextSource): Promise<void>;
+  closeCircumstance(): void;
 }
 
 export type SignalsStore = StoreApi<SignalsState>;
 
-export function createSignalsStore(repository: SignalsRepository): SignalsStore {
+export function createSignalsStore(repository: SignalsRepository, reader?: ReaderRepository): SignalsStore {
   let chapterRequest = 0;
   let cardRequest = 0;
-  return createStore<SignalsState>((set) => ({
+  let circumstanceRequest = 0;
+
+  const promiseText = async (promise: CircumstancePromise, text: PromiseTextSource | undefined): Promise<string | null> => {
+    if (reader === undefined || text === undefined) return null;
+    try {
+      const verses = await reader.getVerseRange(text.packId, text.translationCode, promise.startVerseId, promise.endVerseId);
+      return verses.length === 0 ? null : verses.map((verse) => verse.plainText).join(' ');
+    } catch {
+      return null; // The list still shows the reference; the words are a convenience.
+    }
+  };
+
+  return createStore<SignalsState>((set, get) => ({
     available: false,
     chapterKey: null,
     signals: [],
     cards: null,
     cardVerseId: null,
     dailyPromise: null,
+    circumstances: [],
+    circumstancesStatus: 'idle',
+    openCircumstance: null,
     error: null,
 
     async loadChapter(book, chapter) {
@@ -86,6 +126,41 @@ export function createSignalsStore(repository: SignalsRepository): SignalsStore 
         if (notAttached(err)) set({ dailyPromise: null });
         else set({ error: asAppError(err, SIGNALS_FAILURE) });
       }
+    },
+
+    async loadCircumstances() {
+      set({ circumstancesStatus: 'loading' });
+      try {
+        const circumstances = await repository.getCircumstances();
+        set({ available: true, circumstances, circumstancesStatus: 'ready', error: null });
+      } catch (err) {
+        if (notAttached(err)) set({ available: false, circumstances: [], circumstancesStatus: 'ready', error: null });
+        else set({ circumstances: [], circumstancesStatus: 'ready', error: asAppError(err, SIGNALS_FAILURE) });
+      }
+    },
+
+    async showCircumstance(code, text) {
+      const request = (circumstanceRequest += 1);
+      try {
+        const known = get().circumstances.find((c) => c.code === code);
+        const circumstance = known ?? (await repository.getCircumstances()).find((c) => c.code === code);
+        if (circumstance === undefined) {
+          if (request === circumstanceRequest) set({ openCircumstance: null });
+          return;
+        }
+        const promises = await repository.getCircumstancePromises(code);
+        const views = await Promise.all(promises.map(async (p) => ({ ...p, text: await promiseText(p, text) })));
+        if (request === circumstanceRequest) {
+          set({ openCircumstance: { circumstance, translationCode: text?.translationCode ?? null, promises: views }, error: null });
+        }
+      } catch (err) {
+        if (request === circumstanceRequest) set({ openCircumstance: null, error: asAppError(err, SIGNALS_FAILURE) });
+      }
+    },
+
+    closeCircumstance() {
+      circumstanceRequest += 1;
+      set({ openCircumstance: null });
     },
   }));
 }

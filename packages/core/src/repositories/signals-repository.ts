@@ -7,7 +7,10 @@
 import type { ContentDbAdapter } from '../adapters';
 import { chapterVerseRange, formatCanonicalRange } from '../domain/bbcccvvv';
 import type {
+  CircumstancePromise,
   DailyPromise,
+  PrayerCategory,
+  SignalCircumstance,
   SignalCard,
   SignalCategory,
   SignalCollection,
@@ -159,6 +162,56 @@ export class SignalsRepository {
       circumstance === undefined ? [] : [circumstance],
     );
     return rows.map(mapHeadingRow);
+  }
+
+  /**
+   * FR-503 — the "Promises for when I'm…" choices with how many promises each holds. Packs before
+   * 0.6.0 have no circumstance table and return none.
+   */
+  async getCircumstances(): Promise<SignalCircumstance[]> {
+    const pack = await this.requirePack();
+    if (!(await this.packTables(pack)).has('signal_circumstances')) return [];
+    const { rows } = await this.contentDb.query<{ code: string; label: string; pool_category: string; sort_order: number; n: number }>(
+      `SELECT c.code, c.label, c.pool_category, c.sort_order,
+              COUNT(DISTINCT v.start_verse_id || '-' || v.end_verse_id) AS n
+         FROM ${pack}.signal_circumstances c
+         LEFT JOIN ${pack}.signal_headings h ON h.circumstance = c.code
+         LEFT JOIN ${pack}.verse_signals v ON v.heading_id = h.heading_id AND v.category = 'PROMISE'
+        GROUP BY c.code
+        ORDER BY c.sort_order ASC`,
+    );
+    return rows.map((row) => ({
+      code: row.code,
+      label: row.label,
+      poolCategory: row.pool_category as PrayerCategory,
+      sortOrder: row.sort_order,
+      promiseCount: row.n,
+    }));
+  }
+
+  /**
+   * FR-503 — the promises under a circumstance's own headings (not their sub-headings, which may
+   * belong to another circumstance), in the source's order; a passage listed twice shows once.
+   */
+  async getCircumstancePromises(code: string): Promise<CircumstancePromise[]> {
+    const pack = await this.requirePack();
+    const { rows } = await this.contentDb.query<SignalRow>(
+      `SELECT ${SIGNAL_COLUMNS}
+         FROM ${pack}.verse_signals v
+         JOIN ${pack}.signal_headings h ON h.heading_id = v.heading_id
+        WHERE h.circumstance = ? AND v.category = 'PROMISE'
+        ORDER BY v.signal_id ASC`,
+      [code],
+    );
+    const seen = new Set<string>();
+    const promises: CircumstancePromise[] = [];
+    for (const row of rows) {
+      const key = `${row.start_verse_id}-${row.end_verse_id}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      promises.push({ ...mapSignalRow(row), headingTitle: row.heading_title ?? '' });
+    }
+    return promises;
   }
 
   /** The signals listed under a heading and all its sub-headings, in the source's order. */

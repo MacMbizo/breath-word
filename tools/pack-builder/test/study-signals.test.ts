@@ -6,6 +6,7 @@ import { join } from 'node:path';
 
 import { afterAll, describe, expect, it } from 'vitest';
 
+import { withCircumstances } from '../src/datasets/circumstances';
 import { parseClarkePromises } from '../src/datasets/clarke';
 import { parseCommandments613 } from '../src/datasets/commandments';
 import { splitCondition } from '../src/datasets/conditions';
@@ -135,7 +136,7 @@ describe('buildStudySignalsPackDatabase', () => {
   it('builds a verified pack where every signal names its source', () => {
     const path = freshPath();
     const stats = buildStudySignalsPackDatabase(source(), path);
-    expect(stats).toEqual({ sourceCount: 2, headingCount: 7, signalCount: 4, collectionCount: 4, dailyPromiseCount: 0, splitCount: 0, contextCount: 0, readingCount: 0 });
+    expect(stats).toEqual({ sourceCount: 2, headingCount: 7, signalCount: 4, collectionCount: 4, dailyPromiseCount: 0, splitCount: 0, contextCount: 0, readingCount: 0, circumstanceCount: 0 });
 
     const db = new DatabaseSync(path);
     try {
@@ -154,6 +155,35 @@ describe('buildStudySignalsPackDatabase', () => {
     } finally {
       db.close();
     }
+  });
+
+  it('writes the FR-503 circumstances onto their headings and into the pack', () => {
+    const base = source();
+    const direction = base.headings.find((h) => h.title === 'Direction')!.headingId;
+    const table = { status: 'draft', circumstances: [{ code: 'GUIDANCE', label: 'unsure of the way', pool: 'GUIDANCE', headings: [direction] }] };
+    const path = freshPath();
+    expect(buildStudySignalsPackDatabase(withCircumstances(base, table), path).circumstanceCount).toBe(1);
+    const db = new DatabaseSync(path);
+    try {
+      expect(db.prepare('SELECT code, label, pool_category, sort_order FROM signal_circumstances').all()).toEqual([
+        { code: 'GUIDANCE', label: 'unsure of the way', pool_category: 'GUIDANCE', sort_order: 1 },
+      ]);
+      expect(db.prepare("SELECT title FROM signal_headings WHERE circumstance = 'GUIDANCE'").all()).toEqual([{ title: 'Direction' }]);
+    } finally {
+      db.close();
+    }
+  });
+
+  it('rejects a circumstance table that repeats or invents a heading, or names an unknown pool', () => {
+    const base = source();
+    const direction = base.headings.find((h) => h.title === 'Direction')!.headingId;
+    const row = (code: string, headings: string[], pool = 'CUSTOM') => ({ code, label: code.toLowerCase(), pool, headings });
+    expectRejected(() => withCircumstances(base, { status: 'draft', circumstances: [row('A', [direction]), row('B', [direction])] }), /in both A and B/);
+    expectRejected(() => withCircumstances(base, { status: 'draft', circumstances: [row('A', ['clarke:nope'])] }), /no such heading clarke:nope/);
+    expectRejected(
+      () => buildStudySignalsPackDatabase(withCircumstances(base, { status: 'draft', circumstances: [row('A', [direction], 'GRIEF')] }), freshPath()),
+      /poolCategory "GRIEF"/,
+    );
   });
 
   it('rejects a signal whose source is not declared', () => {

@@ -311,6 +311,13 @@ CREATE TABLE passage_contexts (
     PRIMARY KEY (start_verse_id, end_verse_id)
 );
 
+CREATE TABLE signal_circumstances (
+    code TEXT PRIMARY KEY,
+    label TEXT NOT NULL,
+    pool_category TEXT NOT NULL CHECK (pool_category IN ('ANXIETY','GUIDANCE','THANKSGIVING','FAMILY','FINANCE','HEALING','CUSTOM')),
+    sort_order INTEGER NOT NULL
+);
+
 CREATE TABLE signal_readings (
     start_verse_id INTEGER NOT NULL,
     end_verse_id INTEGER NOT NULL,

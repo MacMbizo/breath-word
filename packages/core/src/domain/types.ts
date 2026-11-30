@@ -522,6 +522,21 @@ export interface SignalHeading {
   circumstance: string | null;
 }
 
+/** FR-503 — one "Promises for when I'm…" choice, from the pack's owner-reviewed table. */
+export interface SignalCircumstance {
+  code: string;
+  /** Completes "Promises for when I'm…", e.g. "afraid". */
+  label: string;
+  /** The FR-202 pool category a promise kept from here goes into. */
+  poolCategory: PrayerCategory;
+  sortOrder: number;
+  /** Distinct promise passages under its headings. */
+  promiseCount: number;
+}
+
+/** FR-503 — a promise listed under one of a circumstance's headings (the heading title is verbatim). */
+export type CircumstancePromise = VerseSignal & { headingTitle: string };
+
 export interface SignalCollection {
   collectionId: string;
   title: string;

@@ -97,6 +97,18 @@ export interface SignalReadingInput {
   reading: string;
 }
 
+/** FR-503 — one "Promises for when I'm…" choice and the FR-202 pool category a kept promise goes into. */
+export interface SignalCircumstanceInput {
+  /** e.g. `AFRAID`; headings name it in their `circumstance`. */
+  code: string;
+  /** Completes "Promises for when I'm…", e.g. "afraid". */
+  label: string;
+  poolCategory: string;
+  sortOrder: number;
+}
+
+const POOL_CATEGORIES = ['ANXIETY', 'GUIDANCE', 'THANKSGIVING', 'FAMILY', 'FINANCE', 'HEALING', 'CUSTOM'];
+
 export interface SignalCollectionInput {
   collectionId: string;
   title: string;
@@ -122,6 +134,7 @@ export interface StudySignalsPackSource {
   sources: SignalSourceInput[];
   headings: SignalHeadingInput[];
   signals: VerseSignalInput[];
+  circumstances?: SignalCircumstanceInput[];
   collections?: SignalCollectionInput[];
   dailyPromises?: DailyPromiseInput[];
   passageContexts?: PassageContextRow[];
@@ -138,6 +151,7 @@ export interface StudySignalsPackBuildStats {
   splitCount: number;
   contextCount: number;
   readingCount: number;
+  circumstanceCount: number;
 }
 
 function text(value: unknown, where: string): string {
@@ -206,6 +220,20 @@ export function buildStudySignalsPackDatabase(
     return value;
   };
 
+  const circumstanceCodes = new Set<string>();
+  const circumstances = array<SignalCircumstanceInput>(source.circumstances ?? [], 'circumstances').map((c, index) => {
+    const at = `circumstances[${index}]`;
+    const code = text(c.code, `${at}.code`);
+    if (!CIRCUMSTANCE.test(code)) throw packSourceInvalid(`${at}.code "${code}" must match ${CIRCUMSTANCE.source}.`);
+    if (circumstanceCodes.has(code)) throw packSourceInvalid(`${at}.code "${code}" is duplicated.`);
+    circumstanceCodes.add(code);
+    const poolCategory = text(c.poolCategory, `${at}.poolCategory`);
+    if (!POOL_CATEGORIES.includes(poolCategory)) {
+      throw packSourceInvalid(`${at}.poolCategory "${poolCategory}" must be one of ${POOL_CATEGORIES.join(', ')}.`);
+    }
+    return { code, label: text(c.label, `${at}.label`), poolCategory, sortOrder: positiveInt(c.sortOrder, `${at}.sortOrder`) };
+  });
+
   const headingSource = new Map<string, string>();
   const headings = array<SignalHeadingInput>(source.headings, 'headings').map((h, index) => {
     const at = `headings[${index}]`;
@@ -216,6 +244,9 @@ export function buildStudySignalsPackDatabase(
     const circumstance = optionalText(h.circumstance);
     if (circumstance !== null && !CIRCUMSTANCE.test(circumstance)) {
       throw packSourceInvalid(`${at}.circumstance "${circumstance}" must match ${CIRCUMSTANCE.source}.`);
+    }
+    if (circumstance !== null && circumstances.length > 0 && !circumstanceCodes.has(circumstance)) {
+      throw packSourceInvalid(`${at}.circumstance "${circumstance}" is not a declared circumstance.`);
     }
     return {
       id,
@@ -399,6 +430,10 @@ export function buildStudySignalsPackDatabase(
     for (const c of contexts) insertContext.run(c.start, c.end, c.line, c.label, c.reach);
     const insertReading = db.prepare(`INSERT INTO signal_readings (start_verse_id, end_verse_id, reach, reading) VALUES (?, ?, ?, ?)`);
     for (const r of readings) insertReading.run(r.start, r.end, r.reach, r.reading);
+    const insertCircumstance = db.prepare(
+      'INSERT INTO signal_circumstances (code, label, pool_category, sort_order) VALUES (?, ?, ?, ?)',
+    );
+    for (const c of circumstances) insertCircumstance.run(c.code, c.label, c.poolCategory, c.sortOrder);
 
     const insertCollection = db.prepare(
       'INSERT INTO signal_collections (collection_id, title, source_id, sort_order) VALUES (?, ?, ?, ?)',
@@ -440,6 +475,7 @@ export function buildStudySignalsPackDatabase(
       splitCount,
       contextCount: contexts.length,
       readingCount: readings.length,
+      circumstanceCount: circumstances.length,
     };
   } catch (error) {
     closeAndDiscard(db, sqlitePath);

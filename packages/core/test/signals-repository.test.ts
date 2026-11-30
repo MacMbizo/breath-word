@@ -9,6 +9,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { STUDY_SIGNALS_PACK_DDL } from '../src/content/pack-schema';
 import type { VerseSignal } from '../src/domain/types';
 import { isAppError } from '../src/errors/AppError';
+import type { ReaderRepository } from '../src/repositories/reader-repository';
 import { SignalsRepository } from '../src/repositories/signals-repository';
 import { createSignalsStore } from '../src/stores/signals-store';
 import { computeVerseMarks, countSignalVerses } from '../src/signals/marks';
@@ -67,6 +68,13 @@ beforeAll(() => {
        VALUES (20003006, 20003006, 'DIRECT', 'God promises to direct my paths, as I acknowledge Him in all my ways.')`,
     ).run();
 
+    db.prepare(
+      `INSERT INTO signal_circumstances (code, label, pool_category, sort_order)
+       VALUES ('GUIDANCE', 'unsure of the way', 'GUIDANCE', 1), ('AFRAID', 'afraid', 'ANXIETY', 2)`,
+    ).run();
+    heading.run('nave:guide', 'nave', null, 'Guidance', 2, 'GUIDANCE');
+    signal.run('PROMISE', 19_037_023, 19_037_023, 'nave', 'nave:guide', 5, 'Psalm 37:23'); // id 5: listed twice for GUIDANCE
+
     db.prepare("INSERT INTO signal_collections (collection_id, title, source_id, sort_order) VALUES ('beatitudes', 'The Beatitudes', 'clarke', 1)").run();
     db.prepare("INSERT INTO signal_collection_items (collection_id, seq, start_verse_id, end_verse_id, label) VALUES ('beatitudes', 1, 40005003, 40005003, NULL)").run();
 
@@ -123,6 +131,20 @@ describe('SignalsRepository', () => {
     expect(guidance?.title).toBe('Direction');
     const promises = await repo.getHeadingSignals('clarke:p1', 'PROMISE');
     expect(promises.map((p) => p.passageReference)).toEqual(['Proverbs 3:6', 'Proverbs 3:7-8', 'Psalms 37:23']);
+  });
+
+  it('lists the circumstances with their promise counts, and each promise of a circumstance once', async () => {
+    expect(await repo.getCircumstances()).toEqual([
+      { code: 'GUIDANCE', label: 'unsure of the way', poolCategory: 'GUIDANCE', sortOrder: 1, promiseCount: 3 },
+      { code: 'AFRAID', label: 'afraid', poolCategory: 'ANXIETY', sortOrder: 2, promiseCount: 0 },
+    ]);
+    const promises = await repo.getCircumstancePromises('GUIDANCE');
+    expect(promises.map((p) => [p.passageReference, p.headingTitle])).toEqual([
+      ['Proverbs 3:6', 'Direction'],
+      ['Proverbs 3:7-8', 'Direction'],
+      ['Psalms 37:23', 'Direction'],
+    ]);
+    expect(await repo.getCircumstancePromises('AFRAID')).toEqual([]);
   });
 
   it('lists a category across a book, collections, and the daily promise with its 29 Feb fallback', async () => {
@@ -234,9 +256,27 @@ describe('createSignalsStore', () => {
     expect(store.getState().cards).toBeNull();
   });
 
+  it('opens a circumstance with the words of each promise in the reader translation', async () => {
+    const reader = {
+      getVerseRange: async (_pack: string, code: string, start: number, end: number) =>
+        start === 19_037_023 ? [] : [{ plainText: `${code} ${start}` }, ...(end > start ? [{ plainText: `${code} ${end}` }] : [])],
+    } as unknown as ReaderRepository;
+    const store = createSignalsStore(repo, reader);
+    await store.getState().loadCircumstances();
+    expect(store.getState().circumstances.map((c) => c.code)).toEqual(['GUIDANCE', 'AFRAID']);
+    await store.getState().showCircumstance('GUIDANCE', { packId: 'trans_kjv', translationCode: 'KJV' });
+    const open = store.getState().openCircumstance;
+    expect(open?.circumstance.label).toBe('unsure of the way');
+    expect(open?.promises.map((p) => p.text)).toEqual(['KJV 20003006', 'KJV 20003007 KJV 20003008', null]);
+    store.getState().closeCircumstance();
+    expect(store.getState().openCircumstance).toBeNull();
+  });
+
   it('treats a missing pack as "no signs", not an error', async () => {
     const store = createSignalsStore(new SignalsRepository({ contentDb: new NodeContentDbAdapter() }));
     await store.getState().loadChapter(20, 3);
     expect(store.getState()).toMatchObject({ available: false, signals: [], error: null });
+    await store.getState().loadCircumstances();
+    expect(store.getState()).toMatchObject({ circumstances: [], circumstancesStatus: 'ready', error: null });
   });
 });

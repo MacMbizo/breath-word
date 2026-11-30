@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 
 import { CLARKE_SOURCE_ID, parseClarkePromises, type ClarkeParseResult } from './datasets/clarke';
+import { parseCircumstanceTable, withCircumstances } from './datasets/circumstances';
 import { COMMANDMENTS_613_SOURCE_ID, parseCommandments613, type Commandment } from './datasets/commandments';
 import { splitCondition } from './datasets/conditions';
 import { NAVE_SOURCE_ID, parseNaveSignals, type NaveParseResult } from './datasets/nave';
@@ -434,6 +435,8 @@ export interface SignalsSourceFiles {
   overridesJson?: string;
   /** The owner's "For me" readings (`data/signal-readings.csv`); only approved rows ship. */
   readingsCsv?: string;
+  /** FR-503 circumstance table (`data/circumstances.json`). */
+  circumstancesJson?: string;
   clarkeHtml: string;
   spurgeonText?: string;
   naveCsv?: string;
@@ -446,7 +449,14 @@ export function studySignalsSourceFromFiles(
   files: SignalsSourceFiles,
   contentVersion: string,
   builtAt: string,
-): { source: StudySignalsPackSource; unresolved: string[]; partRows: PartsReviewRow[]; readings: ReadingRow[] } {
+): {
+  source: StudySignalsPackSource;
+  unresolved: string[];
+  partRows: PartsReviewRow[];
+  readings: ReadingRow[];
+  /** `draft` / `approved` when a circumstance table was applied, else null. */
+  circumstanceStatus: string | null;
+} {
   const clarke = parseClarkePromises(readFileSync(files.clarkeHtml, 'utf8'));
   let source = studySignalsSourceFromClarke(clarke, contentVersion, builtAt);
   const unresolved = clarke.unresolved.map((miss) => `Clarke ${miss.heading}: ${miss.citation} (${miss.reason})`);
@@ -488,5 +498,11 @@ export function studySignalsSourceFromFiles(
       readings: approved.map((r) => ({ startVerseId: r.startVerseId, endVerseId: r.endVerseId, reach: r.reach, reading: r.reading })),
     };
   }
-  return { source, unresolved, partRows, readings };
+  let circumstanceStatus: string | null = null;
+  if (files.circumstancesJson !== undefined) {
+    const table = parseCircumstanceTable(readFileSync(files.circumstancesJson, 'utf8'));
+    source = withCircumstances(source, table);
+    circumstanceStatus = table.status;
+  }
+  return { source, unresolved, partRows, readings, circumstanceStatus };
 }

@@ -237,6 +237,24 @@ export class ReaderRepository {
     return row === undefined ? null : toVerse(row);
   }
 
+  /** FR-503 — the verses of a passage (`BBCCCVVV` start..end, chapters crossed), in canonical order. */
+  async getVerseRange(
+    packId: string,
+    translationCode: string,
+    startVerseId: number,
+    endVerseId: number,
+  ): Promise<Verse[]> {
+    await this.assertPackAvailable(packId);
+    const { rows } = await this.contentDb.query<VerseRow>(
+      `SELECT translation_code, canonical_verse_id, book_number, chapter, verse, plain_text, content_json
+         FROM "${packId}".verses
+        WHERE translation_code = ? AND canonical_verse_id BETWEEN ? AND ?
+        ORDER BY canonical_verse_id ASC`,
+      [translationCode, startVerseId, endVerseId],
+    );
+    return rows.map(toVerse);
+  }
+
   /**
    * FR-102 — the same chapter across several translations, in the order requested, for
    * verse-synchronized parallel columns. Alignment into a row-per-verse grid is a pure projection

@@ -238,7 +238,7 @@ export function initCoreRuntime(options: InitCoreRuntimeOptions): CoreRuntime {
       repository: repositories.audio,
       emitter: events,
     }),
-    signals: createSignalsStore(repositories.signals),
+    signals: createSignalsStore(repositories.signals, repositories.reader),
   };
 
   return { adapters, repositories, stores, noteSearch, events };
