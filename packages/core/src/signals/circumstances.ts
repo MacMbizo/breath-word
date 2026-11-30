@@ -48,3 +48,53 @@ export function poolForCircumstance(
   return matches.find((pool) => pool.visibility === 'PRIVATE') ?? matches[0] ?? null;
 }
 
+
+/** What Keep needs: a few of the prayer store's actions (so the helper stays easy to test). */
+export interface KeepPromiseStore {
+  createPool(params: { ownerUserId: string; title: string; category: PrayerCategory }): Promise<PrayerPoolView | null>;
+  capture(
+    userId: string,
+    params: {
+      poolId: string;
+      createdByUserId: string;
+      startVerseId: number;
+      endVerseId: number;
+      translationCode: string;
+      capturedText: string;
+    },
+  ): Promise<unknown>;
+}
+
+export interface KeepPromiseParams {
+  readonly userId: string;
+  readonly circumstance: Pick<SignalCircumstance, 'label' | 'poolCategory'>;
+  /** The pool the user chose, or `null` to start the circumstance's own private pool. */
+  readonly pool: PrayerPoolView | null;
+  readonly promise: { readonly startVerseId: number; readonly endVerseId: number };
+  readonly translationCode: string;
+  readonly text: string;
+}
+
+/**
+ * FR-503 — keep a promise in a prayer pool (FR-201), creating the circumstance's pool first when
+ * the user has none. Returns the pool it went into, or `null` if the store reported a failure.
+ */
+export async function keepCircumstancePromise(store: KeepPromiseStore, params: KeepPromiseParams): Promise<PrayerPoolView | null> {
+  const pool =
+    params.pool ??
+    (await store.createPool({
+      ownerUserId: params.userId,
+      title: circumstancePoolTitle(params.circumstance),
+      category: params.circumstance.poolCategory,
+    }));
+  if (pool === null) return null;
+  const item = await store.capture(params.userId, {
+    poolId: pool.id,
+    createdByUserId: params.userId,
+    startVerseId: params.promise.startVerseId,
+    endVerseId: params.promise.endVerseId,
+    translationCode: params.translationCode,
+    capturedText: params.text,
+  });
+  return item === null ? null : pool;
+}

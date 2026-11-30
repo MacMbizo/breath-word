@@ -13,6 +13,7 @@ import { HabitsView } from './HabitsView';
 import { LibraryView } from './LibraryView';
 import { PoolsView } from './PoolsView';
 import { PrayerSessionView } from './PrayerSessionView';
+import { PromisesView } from './PromisesView';
 import { ReaderView, type PrayRequest } from './ReaderView';
 import { SearchView } from './SearchView';
 import { SidePanel, type Tab } from './shell/SidePanel';
@@ -88,6 +89,14 @@ export function App() {
           {tab === 'library' && <LibraryView />}
           {tab === 'breathe' && <BreathRing />}
           {tab === 'pools' && <PoolsView />}
+          {tab === 'promises' && (
+            <PromisesView
+              onPray={(request) => {
+                setPrayRequest(request);
+                setTab('pray');
+              }}
+            />
+          )}
           {tab === 'deck' && <PrayerSessionView />}
           {tab === 'pray' && (
             <EngineView

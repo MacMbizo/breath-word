@@ -2,8 +2,8 @@
 
 > **Read this first** when resuming work in a fresh session or on a new machine. It is a concise
 > orientation, **not** a replacement for the specs. Authoritative specs live in `docs/` — start at
-> `docs/G1-index.md`. The living changelog is `docs/G3-changelog.md` (currently `v1.0.60`); the
-> requirements register is `docs/G5-requirements-register.md` (currently `1.5.0`).
+> `docs/G1-index.md`. The living changelog is `docs/G3-changelog.md` (currently `v1.0.61`); the
+> requirements register is `docs/G5-requirements-register.md` (currently `1.5.1`).
 
 ---
 
@@ -65,7 +65,25 @@ breath-word/
   CRLF files: prefer the Edit tool.
 - `tools/pack-builder` CLIs run through **`tsx`**.
 
-## 5. Status snapshot (as of 2026-11-29)
+## 5. Status snapshot (as of 2026-11-30)
+
+**Where the 2026-11-30 session stopped — FR-503 "Promises for when I'm…" built:**
+- `study_signals` **0.6.0** (in `out/`) carries `signal_circumstances` (25) from `data/circumstances.json`
+  (add `--circumstances data/circumstances.json` to the parse command). The table is still **draft**: the owner has not
+  answered the four questions in `docs/integrations/review/circumstances-draft.md`. Wording, pools or headings change by
+  editing the JSON and rebuilding (bump the content version); when approved set `"status": "approved"`.
+- Screens: mobile `/promises` (top of the Pray hub, `PromisesScreen.tsx`), desktop Pray › "Promises for when I'm…"
+  (`PromisesView.tsx`). Chips → promises grouped under Clarke's headings in source order → **Pray this** (guided prayer
+  with the signal shape) / **Keep** → **Keep in <pool>** (the circumstance's pool preselected: same category, or for
+  Custom the pool named after the circumstance; else "New: <name>" is created private).
+- **Desktop verified** in Parchment and Lamplight (afraid, grieving, keep into a new Anxiety pool, pray). This wrote an
+  "Anxiety" pool with Deuteronomy 33:12 into the desktop dev data. **Mobile not yet run on a device** (typechecks only).
+- `apps/mobile/.expo/types/router.d.ts` (git-ignored, generated) was hand-patched for `/promises`; `expo start`
+  regenerates it.
+- **The PC is on another network now (10.8.2.102, not 192.168.1.5).** `out/manifest.json` still points phone downloads
+  at 192.168.1.5; a phone build needs the IP check from §5 below.
+
+**Earlier (2026-11-29):**
 
 **Phases 1–3 built; Phase 4 (Scripture Signals & Promise Prayer) is the active build.** Everything up to `329c378` is
 pushed to `origin/main`; the parties / "For me" work (`G3` v1.0.58) is committed locally — ask the owner before pushing

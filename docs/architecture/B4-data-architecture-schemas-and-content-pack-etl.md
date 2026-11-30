@@ -1,7 +1,7 @@
 # B4: Data Architecture, Schemas & Content Pack ETL
 
 **Document ID:** `B4`  
-**Version:** `1.1.0`  
+**Version:** `1.1.1`  
 **Status:** `Approved (Gate 1 Baseline)`  
 **Owner:** Founder / Architect  
 **Last Updated:** `2026-11-25`  
@@ -342,6 +342,15 @@ CREATE TABLE passage_contexts (           -- curated: who spoke, through whom, t
 );
 -- DIRECT = spoken to every reader; SHARED = to His people then, prayed by His people now; TRUTH = spoken
 -- about others, read for what it shows of God.
+
+CREATE TABLE signal_circumstances (       -- FR-503 "Promises for when I'm…" (tools/pack-builder/data/circumstances.json)
+    code TEXT PRIMARY KEY,               -- 'AFRAID'; signal_headings.circumstance points here
+    label TEXT NOT NULL,                 -- completes "Promises for when I'm…", e.g. 'afraid'
+    pool_category TEXT NOT NULL CHECK (pool_category IN ('ANXIETY','GUIDANCE','THANKSGIVING','FAMILY','FINANCE','HEALING','CUSTOM')),
+    sort_order INTEGER NOT NULL
+);
+-- A heading belongs to at most one circumstance. A circumstance lists the PROMISE signals of its own headings
+-- (not their sub-headings), each passage once. Packs before 0.6.0 have no circumstance table.
 
 CREATE TABLE signal_readings (            -- "For me" lines: rules draft them, ONLY owner-approved rows ship
     start_verse_id INTEGER NOT NULL,     -- (tools/pack-builder/data/signal-readings.csv, status = approved)
@@ -816,6 +825,7 @@ flowchart LR
 
 ## Change Log
 
+- `1.1.1` | `2026-11-30` | Claude | `study_signals` 0.6.0 adds `signal_circumstances` (FR-503): code, label, FR-202 pool category, order; `signal_headings.circumstance` is filled from the owner-reviewed table.
 - `1.1.0` | `2026-11-28` | Claude | DRAFT Pack Type 5 `study_signals` (`FR-501`–`FR-507`): sources, headings, verse signals (references only), per-translation condition splits, collections, daily promises. FR-508 story tables to live in `study_refs` (ShareAlike).
 - `1.0.0` | `2026-11-24` | Athena | Complete Gate-1 production schema resolving all 6 audit blockers (PowerSync `id` PKs, shared pool privacy split, versification maps, footnotes, audio timestamps, word alignments, reading plans, local device cache, ETL manifest).
 

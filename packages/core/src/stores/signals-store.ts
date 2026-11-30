@@ -8,6 +8,8 @@ import { createStore, type StoreApi } from 'zustand/vanilla';
 
 import type { CircumstancePromise, DailyPromise, SignalCard, SignalCircumstance, VerseSignal } from '../domain/types';
 import { asAppError, isAppError, type AppError, type AppErrorFallback } from '../errors/AppError';
+import type { PrayerSignal } from '../prayer/prompt-templates';
+import { prayerSignalFromCard } from '../signals/parts-view';
 import type { ReaderRepository } from '../repositories/reader-repository';
 import type { SignalsRepository } from '../repositories/signals-repository';
 
@@ -28,6 +30,8 @@ export interface OpenCircumstance {
   readonly circumstance: SignalCircumstance;
   readonly translationCode: string | null;
   readonly promises: readonly CircumstancePromiseView[];
+  /** The credit of each source the promises come from (shown under the list, FR-501). */
+  readonly credits: readonly string[];
 }
 
 /** The translation the promise words are read from (the reader's current one). */
@@ -59,6 +63,8 @@ export interface SignalsState {
   /** Load a circumstance's promises, with their words from `text` when given. */
   showCircumstance(code: string, text?: PromiseTextSource): Promise<void>;
   closeCircumstance(): void;
+  /** FR-504 — the prayer shape for a listed promise (its parts and "For me" reading when the pack has them). */
+  prayerSignalFor(promise: VerseSignal, text: string, translationCode: string): Promise<PrayerSignal>;
 }
 
 export type SignalsStore = StoreApi<SignalsState>;
@@ -72,7 +78,8 @@ export function createSignalsStore(repository: SignalsRepository, reader?: Reade
     if (reader === undefined || text === undefined) return null;
     try {
       const verses = await reader.getVerseRange(text.packId, text.translationCode, promise.startVerseId, promise.endVerseId);
-      return verses.length === 0 ? null : verses.map((verse) => verse.plainText).join(' ');
+      // The KJV's paragraph marks (¶) are typesetting, not words to read or pray.
+      return verses.length === 0 ? null : verses.map((verse) => verse.plainText.replace(/¶\s*/g, '')).join(' ').trim();
     } catch {
       return null; // The list still shows the reference; the words are a convenience.
     }
@@ -150,8 +157,13 @@ export function createSignalsStore(repository: SignalsRepository, reader?: Reade
         }
         const promises = await repository.getCircumstancePromises(code);
         const views = await Promise.all(promises.map(async (p) => ({ ...p, text: await promiseText(p, text) })));
+        const sources = await repository.getSources();
+        const credits = [...new Set(promises.map((p) => p.sourceId))].flatMap((id) => {
+          const credit = sources.get(id)?.attributionText;
+          return credit === undefined ? [] : [credit];
+        });
         if (request === circumstanceRequest) {
-          set({ openCircumstance: { circumstance, translationCode: text?.translationCode ?? null, promises: views }, error: null });
+          set({ openCircumstance: { circumstance, translationCode: text?.translationCode ?? null, promises: views, credits }, error: null });
         }
       } catch (err) {
         if (request === circumstanceRequest) set({ openCircumstance: null, error: asAppError(err, SIGNALS_FAILURE) });
@@ -161,6 +173,17 @@ export function createSignalsStore(repository: SignalsRepository, reader?: Reade
     closeCircumstance() {
       circumstanceRequest += 1;
       set({ openCircumstance: null });
+    },
+
+    async prayerSignalFor(promise, text, translationCode) {
+      try {
+        const cards = await repository.getSignalCards(promise.startVerseId, translationCode);
+        const card = cards.find((c) => c.signalId === promise.signalId);
+        if (card !== undefined) return prayerSignalFromCard(card, text, translationCode);
+      } catch {
+        // Fall through: the category alone still shapes the prayer.
+      }
+      return { category: promise.category };
     },
   }));
 }

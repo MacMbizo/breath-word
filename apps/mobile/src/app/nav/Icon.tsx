@@ -14,7 +14,8 @@ export type IconName =
   | 'compare'
   | 'back'
   | 'chevronRight'
-  | 'close';
+  | 'close'
+  | 'check';
 
 /** Open book · breath rings · quill · shelf with a leaning volume · lens · twin columns · arrows. */
 const GLYPHS: Record<IconName, readonly string[]> = {
@@ -31,6 +32,7 @@ const GLYPHS: Record<IconName, readonly string[]> = {
   back: ['M15 5l-7 7 7 7'],
   chevronRight: ['M9 5l7 7-7 7'],
   close: ['M6 6l12 12M18 6 6 18'],
+  check: ['M5 12.5l4.5 4.5L19 7.5'],
 };
 
 /** Outer rings of the breath glyph are drawn lighter, like breath fading outward. */

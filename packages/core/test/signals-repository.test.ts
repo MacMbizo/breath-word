@@ -259,7 +259,7 @@ describe('createSignalsStore', () => {
   it('opens a circumstance with the words of each promise in the reader translation', async () => {
     const reader = {
       getVerseRange: async (_pack: string, code: string, start: number, end: number) =>
-        start === 19_037_023 ? [] : [{ plainText: `${code} ${start}` }, ...(end > start ? [{ plainText: `${code} ${end}` }] : [])],
+        start === 19_037_023 ? [] : [{ plainText: `¶ ${code} ${start}` }, ...(end > start ? [{ plainText: `${code} ${end}` }] : [])],
     } as unknown as ReaderRepository;
     const store = createSignalsStore(repo, reader);
     await store.getState().loadCircumstances();
@@ -267,6 +267,7 @@ describe('createSignalsStore', () => {
     await store.getState().showCircumstance('GUIDANCE', { packId: 'trans_kjv', translationCode: 'KJV' });
     const open = store.getState().openCircumstance;
     expect(open?.circumstance.label).toBe('unsure of the way');
+    expect(open?.credits).toEqual(["From Samuel Clarke's Collection (1803)."]); // the Nave copy of Ps 37:23 is a duplicate
     expect(open?.promises.map((p) => p.text)).toEqual(['KJV 20003006', 'KJV 20003007 KJV 20003008', null]);
     store.getState().closeCircumstance();
     expect(store.getState().openCircumstance).toBeNull();

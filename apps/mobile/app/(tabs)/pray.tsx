@@ -7,6 +7,7 @@ export default function PrayRoute() {
       title="Pray"
       lede="Be still, and pray the Word back to God."
       links={[
+        { href: '/promises', title: 'Promises for when I’m…', detail: 'Afraid, grieving, waiting, unsure of the way' },
         { href: '/breath', title: 'Breath prayer', detail: 'A slow, paced breath with a line of Scripture' },
         { href: '/prayer-session', title: 'Prayer session', detail: 'Move through your prayer list one card at a time' },
         { href: '/prayer-engines', title: 'Guided prayer', detail: 'ACTS, the Lord’s Prayer and other patterns' },

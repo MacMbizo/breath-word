@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { PrayerPoolView } from '../src/domain/types';
-import { circumstanceHeading, circumstancePoolTitle, poolForCircumstance } from '../src/signals/circumstances';
+import { circumstanceHeading, circumstancePoolTitle, keepCircumstancePromise, poolForCircumstance } from '../src/signals/circumstances';
 
 function pool(id: string, title: string, category: PrayerPoolView['category'], extra: Partial<PrayerPoolView> = {}): PrayerPoolView {
   return {
@@ -49,5 +49,39 @@ describe('FR-503 circumstance helpers', () => {
     const pools = [pool('missions', 'Missions', 'CUSTOM'), pool('grief', 'grieving ', 'CUSTOM')];
     expect(poolForCircumstance(pools, grieving)?.id).toBe('grief');
     expect(poolForCircumstance(pools.slice(0, 1), grieving)).toBeNull();
+  });
+});
+
+describe('keepCircumstancePromise', () => {
+  const promise = { startVerseId: 23_041_010, endVerseId: 23_041_010 };
+  const fakeStore = () => {
+    const calls: string[] = [];
+    return {
+      calls,
+      store: {
+        createPool: async (p: { title: string; category: PrayerPoolView['category'] }) => {
+          calls.push(`create ${p.title} ${p.category}`);
+          return pool('new', p.title, p.category);
+        },
+        capture: async (_user: string, p: { poolId: string; capturedText: string }) => {
+          calls.push(`capture ${p.poolId} ${p.capturedText}`);
+          return {};
+        },
+      },
+    };
+  };
+
+  it('captures into the chosen pool', async () => {
+    const { calls, store } = fakeStore();
+    const kept = await keepCircumstancePromise(store, { userId: 'u1', circumstance: afraid, pool: pool('mine', 'My worries', 'ANXIETY'), promise, translationCode: 'KJV', text: 'Fear thou not' });
+    expect(kept?.id).toBe('mine');
+    expect(calls).toEqual(['capture mine Fear thou not']);
+  });
+
+  it('starts the circumstance pool when the user has none', async () => {
+    const { calls, store } = fakeStore();
+    const kept = await keepCircumstancePromise(store, { userId: 'u1', circumstance: grieving, pool: null, promise, translationCode: 'KJV', text: 'Blessed are they that mourn' });
+    expect(kept?.title).toBe('Grieving');
+    expect(calls).toEqual(['create Grieving CUSTOM', 'capture new Blessed are they that mourn']);
   });
 });

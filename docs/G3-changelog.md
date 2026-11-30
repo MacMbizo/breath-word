@@ -1,9 +1,9 @@
 # G3: Living Changelog
 
 **Document ID:** `G3`  
-**Version:** `1.0.60`  
+**Version:** `1.0.61`  
 **Status:** `Active`  
-**Last Updated:** `2026-11-29`  
+**Last Updated:** `2026-11-30`  
 **Related Docs:** `G1`, `G4`, `F1`
 
 This changelog tracks approved changes to the Breath & Word documentation suite. Entries are append-only; when a schema, contract, ADR, phase boundary, or canonical term changes, add a new entry here and update `G1-index.md` if a document is added/removed.
@@ -14,6 +14,7 @@ This changelog tracks approved changes to the Breath & Word documentation suite.
 
 | Version | Date | Author | Summary |
 | --- | --- | --- | --- |
+| `v1.0.61` | `2026-11-30` | Claude | **FR-503 "Promises for when I'm…" built.** `study_signals` 0.6.0 adds `signal_circumstances` (`B4` 1.1.1) from `data/circumstances.json` (`parse-datasets signals --circumstances`); 25 circumstances, Clarke's headings verbatim, PROMISE signals of each circumstance's own headings, each passage once. Core: repository queries, `ReaderRepository.getVerseRange`, store `showCircumstance` / `prayerSignalFor`, pool choice and Keep helper. Mobile `/promises` (Pray hub) and desktop Pray › Promises for when I'm… (`D1` board E): chips, promises grouped under Clarke's headings, Pray this, Keep → Keep in <pool> (circumstance pool preselected or created). The table is still the owner's **draft** — wording and pools change by editing the JSON and rebuilding the pack. `G5` 1.5.1. |
 | `v1.0.60` | `2026-11-29` | Claude | **"For me" readings approved.** The owner approved all 62 readings (checked identical to the written set after the spreadsheet save). `study_signals` 0.5.2 carries them: every split verse's card now shows its For me line and Pray this promise opens from it. |
 | `v1.0.59` | `2026-11-29` | Claude | **"For me" readings written.** Owner decision: Claude writes the readings (the rules were too limited), the owner still approves each. All 62 written from each verse's passage (`data/claude-readings-2026-11-29.json`, `scripts/apply-readings.ts`); `signal-readings.csv` gains `drafted_by` (rule · claude · owner, a rebuild never overwrites claude or owner wording) and `based_on`. Proverbs about wisdom read "Wisdom…", not "God promises…"; Job 22:23 is named as Eliphaz's counsel (new passage context). `study_signals` 0.5.1; review list `signals-parts-review-0.5.1.csv`. `D1` §4.7 updated. |
 | `v1.0.58` | `2026-11-29` | Claude | **Who is speaking, to whom, and what it means for me (`D1` §4.7, owner decisions).** Signal splits become parties and roles: HUMAN (*do · say · trust · believe*, or *when*) and GOD (*will do · has done · has said*), God always named "God". `study_signals` 0.5.0: `signal_parts`, `passage_contexts` (curated book defaults + 23 passages: who spoke, through whom, to whom; human label; reach Direct · Shared · Truth) and `signal_readings` (owner-approved "For me" lines only); 113 split verses, 4 mis-splits dropped and 5 roles set by a reviewed override list. Pack-builder `datasets/signal-parts.ts` (classification, contexts, first-person drafts with a gate that sends unclear shapes to a person, readings merge), `parse-datasets signals --contexts --overrides --readings`; review list `docs/integrations/review/signals-parts-review-0.5.0.csv`, readings file `tools/pack-builder/data/signal-readings.csv` (14 drafts, 48 to write). Core: `SignalCard.parts/context/reading`, `signalPartsView` (labels, role words, chips), `prayerSignalFromCard`, `parsePrayerSignal`; prayers use God-centred labels ("What God asks", "What God will do") and open from an approved reading; packs before 0.5.0 still read. Mobile and desktop cards: It says · Then · For me. Also recorded: owner approved the Clarke-heading circumstance mapping for `FR-503` and signed off `EXTRAS-SEL`; Prov 3 signals verified on the phone. `G5` 1.5.0. |
