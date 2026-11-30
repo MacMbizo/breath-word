@@ -45,3 +45,6 @@ Thumbs.db
 .tmp/
 Continue Renaming.md
 .devin/
+
+# Playwright MCP browser-session artefacts
+.playwright-mcp/
