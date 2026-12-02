@@ -388,10 +388,11 @@ CREATE TABLE signal_readings (            -- "For me" lines: rules draft them, O
     reading TEXT NOT NULL,               -- modern English, first person; shown as "not Scripture text"
     PRIMARY KEY (start_verse_id, end_verse_id)
 );
-CREATE TABLE signal_openings (            -- since 0.8.0: first lines for "A prayer to begin"; ONLY owner-approved rows ship
+CREATE TABLE signal_openings (            -- since 0.8.0 (`closing` since 0.9.0): first lines for "A prayer to begin"; ONLY owner-approved rows ship
     start_verse_id INTEGER NOT NULL,     -- (tools/pack-builder/data/opening-lines.csv, status = approved)
     end_verse_id INTEGER NOT NULL,
     opening TEXT NOT NULL,
+    closing TEXT,                        -- replaces the shared ending where it does not fit; usually NULL
     PRIMARY KEY (start_verse_id, end_verse_id)
 );
 -- Packs before 0.5.0 carry `signal_conditions (signal_id, translation_code, condition_verse_id,

@@ -210,6 +210,11 @@ describe('FR-504 signal prayers', () => {
     expect(openingPrayer(withPrayerFocus(signal, 'my work'), 'James 1:5')).toMatchObject({ before: 'Father, You give wisdom. I bring You ', focus: 'my work' });
   });
 
+  it('ends with its own sentence where the shared ending does not fit', () => {
+    const signal = { category: 'PROMISE', opening: 'Almighty God, I turn to You.', closing: 'Keep me close to You.' } as const;
+    expect(signalOpeningPrayer(withPrayerFocus(signal, 'my work'), 'Job 22:23')).toBe('Almighty God, I turn to You. I bring You my work. Keep me close to You.');
+  });
+
   it('prays the words of a passage that has no line of its own', () => {
     const before = (category: 'PROMISE' | 'COMMAND' | 'WARNING' | 'WISDOM', verse: string) => openingPrayer({ category, verse }, 'John 1:1').before;
     expect(before('PROMISE', 'Casting all your care upon him; for he careth for you.')).toBe(

@@ -483,12 +483,13 @@ describe('splitCondition (your part / his promise)', () => {
   });
 
   it('reads the first lines of the opening prayers', () => {
-    const header = 'start_verse_id,end_verse_id,reference,status,opening\n';
-    expect(parseOpeningsCsv(`${header}59001005,59001005,James 1:5,draft,"Father, I ask."\n`)).toEqual([
-      { startVerseId: 59_001_005, endVerseId: 59_001_005, reference: 'James 1:5', status: 'draft', opening: 'Father, I ask.' },
+    const header = 'start_verse_id,end_verse_id,reference,status,opening,closing\n';
+    expect(parseOpeningsCsv(`${header}59001005,59001005,James 1:5,draft,"Father, I ask.",\n`)).toEqual([
+      { startVerseId: 59_001_005, endVerseId: 59_001_005, reference: 'James 1:5', status: 'draft', opening: 'Father, I ask.', closing: '' },
     ]);
-    expect(() => parseOpeningsCsv(`${header}1,1,x,maybe,Lord.\n`)).toThrow(/approved or draft/);
-    expect(() => parseOpeningsCsv(`${header}1,1,x,draft,Lord\n`)).toThrow(/end a sentence/);
+    expect(() => parseOpeningsCsv(`${header}1,1,x,maybe,Lord.,\n`)).toThrow(/approved or draft/);
+    expect(() => parseOpeningsCsv(`${header}1,1,x,draft,Lord,\n`)).toThrow(/opening must end a sentence/);
+    expect(() => parseOpeningsCsv(`${header}1,1,x,draft,Lord.,Keep me\n`)).toThrow(/closing must end a sentence/);
   });
 
   it('rejects a role that does not belong to its party', () => {

@@ -33,6 +33,8 @@ export interface PrayerSignal {
   readonly reading?: string;
   /** The owner-approved first line of the opening prayer, written for this passage. It comes before any rule. */
   readonly opening?: string;
+  /** Its own last sentence, where the shared ending does not fit (in Job 22 it is not God who speaks). */
+  readonly closing?: string;
   /** The passage in the reader's translation: quoted in the opening prayer when nothing was written for it. */
   readonly verse?: string;
   /**
@@ -381,7 +383,7 @@ export function openingPrayer(signal: PrayerSignal, reference: string): OpeningP
   return {
     before: `${signalAddress(signal, reference)} I bring You `,
     focus: signal.focus ?? PRAYER_FOCUS_DEFAULT,
-    after: SIGNAL_CLOSING[signal.category],
+    after: signal.closing === undefined ? SIGNAL_CLOSING[signal.category] : `. ${signal.closing}`,
   };
 }
 

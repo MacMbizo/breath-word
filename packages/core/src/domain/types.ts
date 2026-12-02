@@ -528,6 +528,13 @@ export interface SignalReading {
   reach: SignalReach;
 }
 
+/** The owner-approved words around the blank of "A prayer to begin". */
+export interface SignalOpening {
+  opening: string;
+  /** Replaces the shared ending ("Keep me close to You."); `null` for nearly every passage. */
+  closing: string | null;
+}
+
 /** Everything the signal card shows for one mark on a verse. */
 export interface SignalCard extends VerseSignal {
   /** Heading path from the top, e.g. ["Blessings Promised to Believers", …, "Direction"]. */
@@ -538,7 +545,7 @@ export interface SignalCard extends VerseSignal {
   context: SignalContext | null;
   reading: SignalReading | null;
   /** The owner-approved first line of "A prayer to begin" for this passage. */
-  opening: string | null;
+  opening: SignalOpening | null;
 }
 
 /** A heading in a source's own outline (Clarke's topics, Nave's groups). */

@@ -540,7 +540,7 @@ export function studySignalsSourceFromFiles(
   if (files.openingsCsv !== undefined) {
     const openings = parseOpeningsCsv(readFileSync(files.openingsCsv, 'utf8'))
       .filter((o) => o.status === 'approved')
-      .map((o) => ({ startVerseId: o.startVerseId, endVerseId: o.endVerseId, opening: o.opening }));
+      .map((o) => ({ startVerseId: o.startVerseId, endVerseId: o.endVerseId, opening: o.opening, ...(o.closing === '' ? {} : { closing: o.closing }) }));
     source = { ...source, openings };
   }
   let circumstanceStatus: string | null = null;

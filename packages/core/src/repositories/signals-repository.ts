@@ -21,6 +21,7 @@ import type {
   SignalPartRole,
   SignalParty,
   SignalReach,
+  SignalOpening,
   SignalReading,
   SignalSourceInfo,
   VerseSignal,
@@ -441,12 +442,14 @@ export class SignalsRepository {
     return row === undefined ? null : { reading: row.reading, reach: row.reach as SignalReach };
   }
 
-  private async getOpening(pack: string, startVerseId: number, endVerseId: number): Promise<string | null> {
-    const { rows } = await this.contentDb.query<{ opening: string }>(
-      `SELECT opening FROM ${pack}.signal_openings WHERE start_verse_id = ? AND end_verse_id = ?`,
+  private async getOpening(pack: string, startVerseId: number, endVerseId: number): Promise<SignalOpening | null> {
+    // `*`, because pack 0.8.0 has the table without its `closing` column.
+    const { rows } = await this.contentDb.query<{ opening: string; closing?: string | null }>(
+      `SELECT * FROM ${pack}.signal_openings WHERE start_verse_id = ? AND end_verse_id = ?`,
       [startVerseId, endVerseId],
     );
-    return rows[0]?.opening ?? null;
+    const row = rows[0];
+    return row === undefined ? null : { opening: row.opening, closing: row.closing ?? null };
   }
 
   private async headingIndex(pack: string): Promise<Map<string, HeadingRow>> {

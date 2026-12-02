@@ -28,7 +28,7 @@ function card(over: Partial<SignalCard> = {}): SignalCard {
     ],
     context: { contextLine: 'God, to Solomon, by night, after the temple was dedicated', humanLabel: 'His people', reach: 'SHARED' },
     reading: { reading: 'God promises to hear from heaven…', reach: 'SHARED' },
-    opening: 'Lord, You hear us.',
+    opening: { opening: 'Lord, You hear us.', closing: 'Keep me close to You.' },
     ...over,
   };
 }
@@ -64,7 +64,7 @@ describe('signalPartsView', () => {
     const signal = prayerSignalFromCard(card(), CHRON, 'KJV');
     expect(signal.parts?.map((p) => p.label)).toEqual(['His people', 'God']);
     expect(signal.reading).toBe('God promises to hear from heaven…');
-    expect(signal.opening).toBe('Lord, You hear us.');
+    expect(signal).toMatchObject({ opening: 'Lord, You hear us.', closing: 'Keep me close to You.' });
     expect(prayerSignalFromCard(card({ reading: null, opening: null }), `¶ ${CHRON}`, 'BSB')).toEqual({ category: 'PROMISE', verse: CHRON });
   });
 });

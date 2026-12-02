@@ -358,9 +358,11 @@ export interface OpeningRow {
   reference: string;
   status: 'approved' | 'draft';
   opening: string;
+  /** The prayer's own last sentence; empty for the shared ending. */
+  closing: string;
 }
 
-const OPENING_HEADER = 'start_verse_id,end_verse_id,reference,status,opening';
+const OPENING_HEADER = 'start_verse_id,end_verse_id,reference,status,opening,closing';
 
 export function parseOpeningsCsv(csv: string): OpeningRow[] {
   const firstLine = (csv.charCodeAt(0) === 0xfeff ? csv.slice(1) : csv).split(/\r?\n/, 1)[0] ?? '';
@@ -369,9 +371,11 @@ export function parseOpeningsCsv(csv: string): OpeningRow[] {
     const where = `opening-lines row ${i + 2}`;
     const { status } = r;
     const opening = (r.opening ?? '').trim();
+    const closing = (r.closing ?? '').trim();
     if (status !== 'approved' && status !== 'draft') throw new Error(`${where}: status "${status}" must be approved or draft.`);
     // The app goes straight on with "I bring You …", so the line must be whole sentences.
     if (!/[.?!]["'”’]?$/.test(opening)) throw new Error(`${where}: the opening must end a sentence.`);
-    return { startVerseId: Number(r.start_verse_id), endVerseId: Number(r.end_verse_id), reference: r.reference ?? '', status, opening };
+    if (closing !== '' && !/[.?!]$/.test(closing)) throw new Error(`${where}: the closing must end a sentence.`);
+    return { startVerseId: Number(r.start_verse_id), endVerseId: Number(r.end_verse_id), reference: r.reference ?? '', status, opening, closing };
   });
 }

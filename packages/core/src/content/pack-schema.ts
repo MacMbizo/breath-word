@@ -358,6 +358,7 @@ CREATE TABLE signal_openings (
     start_verse_id INTEGER NOT NULL,
     end_verse_id INTEGER NOT NULL,
     opening TEXT NOT NULL,
+    closing TEXT,
     PRIMARY KEY (start_verse_id, end_verse_id)
 );
 

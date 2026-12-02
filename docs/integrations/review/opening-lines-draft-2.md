@@ -1,15 +1,13 @@
 # First lines for "A prayer to begin", second batch: draft for owner review
 
-**Status:** draft, 2026-12-02. Written by Claude in session. The app does not use these until the owner approves them.
+**Status:** all 161 approved by the owner 2026-12-02; they ship in `study_signals` 0.9.0 from `tools/pack-builder/data/opening-lines.csv`.
 
-161 passages: Galatians 2:20, James 1:5, and every promise the sources list more than once. Until a line is approved, the
-app prays the verse's own words instead ("Faithful Father, Your word says in James 1:5: …").
+161 passages: Galatians 2:20, James 1:5, and every promise the sources list more than once. A passage without a line
+prays its own words instead ("Faithful Father, Your word says in James 1:5: …").
 
 Same rules as the first 24: each line stays inside its verse and its setting, and speaks to one Person throughout. "We" is used
 where the promise was made to God's people together, "I" where it is for each reader. After each line the prayer goes on:
 "I bring You **[this day]** and take You at Your word. Let me live in the confidence that You will do what You have said."
-
-To approve, change `status` to `approved` in `tools/pack-builder/data/opening-lines.csv` and rebuild the pack.
 
 | # | Verse | First line | KJV |
 | --- | --- | --- | --- |

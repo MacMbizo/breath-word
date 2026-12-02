@@ -104,6 +104,8 @@ export interface SignalOpeningInput {
   startVerseId: number;
   endVerseId: number;
   opening: string;
+  /** Replaces the shared ending of the prayer. */
+  closing?: string;
 }
 
 /** FR-503 — one "Promises for when I'm…" choice and the FR-202 pool category a kept promise goes into. */
@@ -397,7 +399,7 @@ export function buildStudySignalsPackDatabase(
     if (openingKeys.has(key)) throw packSourceInvalid(`${at}: range ${key} is duplicated.`);
     if (!signalRanges.has(key)) throw packSourceInvalid(`${at}: no signal has the range ${key}.`);
     openingKeys.add(key);
-    return { ...v, opening: text(o.opening, `${at}.opening`) };
+    return { ...v, opening: text(o.opening, `${at}.opening`), closing: o.closing === undefined ? null : text(o.closing, `${at}.closing`) };
   });
 
   rmSync(sqlitePath, { force: true });
@@ -454,8 +456,8 @@ export function buildStudySignalsPackDatabase(
     for (const c of contexts) insertContext.run(c.start, c.end, c.line, c.label, c.reach);
     const insertReading = db.prepare(`INSERT INTO signal_readings (start_verse_id, end_verse_id, reach, reading) VALUES (?, ?, ?, ?)`);
     for (const r of readings) insertReading.run(r.start, r.end, r.reach, r.reading);
-    const insertOpening = db.prepare(`INSERT INTO signal_openings (start_verse_id, end_verse_id, opening) VALUES (?, ?, ?)`);
-    for (const o of openings) insertOpening.run(o.start, o.end, o.opening);
+    const insertOpening = db.prepare(`INSERT INTO signal_openings (start_verse_id, end_verse_id, opening, closing) VALUES (?, ?, ?, ?)`);
+    for (const o of openings) insertOpening.run(o.start, o.end, o.opening, o.closing);
     const insertCircumstanceHeading = db.prepare('INSERT INTO signal_circumstance_headings (heading_id, sort_order) VALUES (?, ?)');
     for (const h of headings) if (h.circumstanceOrder !== null) insertCircumstanceHeading.run(h.id, h.circumstanceOrder);
     const insertCircumstance = db.prepare(
