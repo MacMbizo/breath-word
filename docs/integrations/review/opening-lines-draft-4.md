@@ -1,6 +1,6 @@
 # First lines for "A prayer to begin", fourth batch: draft for owner review
 
-**Status:** draft, 2026-12-03. Written by Claude in session. The app does not use these until the owner approves them.
+**Status:** all 145 approved by the owner 2026-12-03; they ship in `study_signals` 0.10.0 from `tools/pack-builder/data/opening-lines.csv`.
 
 145 passages: the "Promises for when I'm…" lists for afraid, grieving, bereaved, lonely, sick, suffering, weary, tempted and needing guidance.
 

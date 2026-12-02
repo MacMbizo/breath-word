@@ -1,6 +1,6 @@
 # First lines for "A prayer to begin", third batch: draft for owner review
 
-**Status:** draft, 2026-12-03. Written by Claude in session. The app does not use these until the owner approves them.
+**Status:** all 307 approved by the owner 2026-12-03; they ship in `study_signals` 0.10.0 from `tools/pack-builder/data/opening-lines.csv`.
 
 307 passages: every "Today's promise" that had no line of its own.
 

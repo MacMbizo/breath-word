@@ -2,7 +2,7 @@
 
 > **Read this first** when resuming work in a fresh session or on a new machine. It is a concise
 > orientation, **not** a replacement for the specs. Authoritative specs live in `docs/` — start at
-> `docs/G1-index.md`. The living changelog is `docs/G3-changelog.md` (currently `v1.0.71`); the
+> `docs/G1-index.md`. The living changelog is `docs/G3-changelog.md` (currently `v1.0.72`); the
 > requirements register is `docs/G5-requirements-register.md` (currently `1.12.1`).
 
 ---
@@ -72,13 +72,10 @@ breath-word/
   signal card and by guided prayer. Verified on desktop and the phone; the phone has this build.
 - First words of the prayer, in order: the approved line (`tools/pack-builder/data/opening-lines.csv`, pack table `signal_openings`),
   the "For me" reading when it opens with God, the passage's own words (`verseQuote`). Only `approved` rows ship.
-- 185 lines are owner-approved. **Waiting for the owner:** 452 drafts, `docs/integrations/review/opening-lines-draft-3.md` (307, every
-  "Today's promise" left) and `-4.md` (145, nine hard-moment lists of "Promises for when I'm…"). Approve = `approved` in the CSV, then
-  rebuild with a new version. 373 passages in the other circumstance lists come next.
+- All 637 lines are owner-approved (every "Today's promise" has one). To add more: new `draft` rows, owner approval, `approved`, then
+  rebuild with a new version. The 373 passages left in "Promises for when I'm…" come next.
 - `closing` replaces the shared ending where God is not the speaker (five verses in Job so far).
-- **Uncommitted UI work, not from this session (2026-12-03):** passage picker, reading settings, themes, navigation bar, on both apps. It passes
-  the gate and is installed on the phone; the owner has not asked for it to be committed.
-- `study_signals` **0.9.1** is in `out/` and on the phone. The desktop app still needs the update from its Library. The rebuild
+- `study_signals` **0.10.0** is in `out/` and on the phone. The desktop app still needs the update from its Library. The rebuild
   command below also takes `--openings data/opening-lines.csv`. This last change was not looked at on desktop.
 - Release APK: Gradle does not notice changes in `packages/core` and reuses the old JavaScript. Delete
   `apps/mobile/android/app/build/generated/assets/react/release` before `assembleRelease`.
