@@ -596,7 +596,7 @@ export class InductiveStudyRepository {
     plaintext: string,
   ): Promise<{ value: string; isEncrypted: boolean }> {
     const cipher = this.cipher;
-    if (cipher !== undefined && cipher.enabled) {
+    if (cipher !== undefined && (await cipher.isEnabled())) {
       return { value: await cipher.encrypt(NOTES_TABLE, rowId, column, plaintext), isEncrypted: true };
     }
     return { value: plaintext, isEncrypted: false };

@@ -6,8 +6,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { bookName, filterPassages, PASSAGE_FILTER_MIN, SIGNAL_CATEGORY_ORDER, type PassageListKind } from '@breath-and-word/core';
 
 import { useCoreRuntime } from './CoreRuntime';
+import { MyMarksView } from './MyMarksView';
 import { LABEL, SECONDARY } from './promiseStyles';
 import { Icon } from './shell/Icon';
+import { PersonalSign } from './study/PersonalMarks';
 import { SIGNAL_LABELS, SignalSign } from './study/SignalSign';
 import { useCoreStore } from './useCoreStore';
 
@@ -17,26 +19,32 @@ const PREVIEW_CHARS = 320;
 const ROW =
   'flex w-full items-center gap-md rounded-lg border border-hairline bg-surface px-lg py-md text-left transition hover:bg-sunken';
 
+/** A gathered list, or the reader's own marks (FR-506). */
+export type OpenCollection = PassageListKind | { readonly kind: 'mine' };
+
 export interface CollectionsViewProps {
   /** The open list, or `null` for the overview. */
-  readonly list: PassageListKind | null;
-  readonly onOpenList: (list: PassageListKind | null) => void;
+  readonly list: OpenCollection | null;
+  readonly onOpenList: (list: OpenCollection | null) => void;
   /** A passage was chosen; the reader store already has its verse. */
   readonly onRead: () => void;
 }
 
 export function CollectionsView({ list, onOpenList, onRead }: CollectionsViewProps) {
+  if (list?.kind === 'mine') return <MyMarksView onBack={() => onOpenList(null)} onRead={onRead} />;
   return list === null ? <Overview onOpenList={onOpenList} /> : <PassageList key={JSON.stringify(list)} list={list} onBack={() => onOpenList(null)} onRead={onRead} />;
 }
 
-function Overview({ onOpenList }: { onOpenList: (list: PassageListKind) => void }) {
+function Overview({ onOpenList }: { onOpenList: (list: OpenCollection) => void }) {
   const { stores } = useCoreRuntime();
   const { status, available, collections, bookNumber, bookCounts, error } = useCoreStore(stores.passages);
   const { location } = useCoreStore(stores.reader);
+  const { marks } = useCoreStore(stores.personalSignals);
   const openBook = location?.bookNumber;
 
   useEffect(() => {
     void stores.passages.getState().loadOverview(openBook);
+    void stores.personalSignals.getState().load();
   }, [stores, openBook]);
 
   const categories = bookCounts === null ? [] : SIGNAL_CATEGORY_ORDER.filter((category) => bookCounts[category] > 0);
@@ -45,6 +53,11 @@ function Overview({ onOpenList }: { onOpenList: (list: PassageListKind) => void 
     <div className="h-full overflow-y-auto">
       <div className="mx-auto flex max-w-[760px] flex-col gap-lg pb-xxl">
         <h1 className="font-display text-[44px] font-semibold leading-tight text-ink-primary">Collections</h1>
+        <button type="button" onClick={() => onOpenList({ kind: 'mine' })} className={ROW}>
+          <PersonalSign category="CUSTOM" size={22} />
+          <span className="flex-1 font-display text-[22px] font-semibold leading-tight text-ink-primary">Your marks</span>
+          <span className="font-ui text-uiSm text-ink-secondary">{marks.length}</span>
+        </button>
         {error !== null && (
           <p role="alert" className="font-ui text-uiSm text-ink-primary">
             {error.userMessage}

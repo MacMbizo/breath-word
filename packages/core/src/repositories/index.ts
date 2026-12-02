@@ -14,3 +14,4 @@ export * from './inductive-study-repository';
 export * from './ink-canvas-repository';
 export * from './audio-repository';
 export * from './signals-repository';
+export * from './personal-signals-repository';

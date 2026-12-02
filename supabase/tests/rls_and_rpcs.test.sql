@@ -27,7 +27,7 @@ begin;
 create extension if not exists pgtap;
 set search_path = public, extensions;
 
-select plan(34);
+select plan(38);
 
 -- ============================================================================
 -- Fixtures — inserted as the superuser (bypasses RLS). Rolled back at the end.
@@ -77,6 +77,11 @@ insert into public.highlights
     ('44444444-4444-4444-8444-444444444444',
      'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'BSB', 50004006, 50004006, '#FFD400');
 
+insert into public.personal_signals
+    (id, user_id, start_verse_id, end_verse_id, category, note_payload) values
+    ('66666666-6666-4666-8666-666666666666',
+     'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 50004006, 50004006, 'PROMISE', 'e2ee:v1:test:test');
+
 -- ---------------------------------------------------------------------------
 -- Identity harness. `auth.uid()` reads the `request.jwt.claims` GUC, so each
 -- role block is simulated by SET LOCAL role + claims inside this transaction.
@@ -103,7 +108,7 @@ $$;
 grant execute on function public.test_join_code(text) to authenticated;
 
 -- ============================================================================
--- 1. User A — OWNER (6 assertions)
+-- 1. User A — OWNER (8 assertions)
 -- ============================================================================
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","role":"authenticated"}';
@@ -118,6 +123,15 @@ select is((select count(*) from public.prayer_item_user_states)::int, 1,
     'A(owner) sees only their OWN item state');
 select is((select count(*) from public.highlights)::int, 1,
     'A(owner) reads their own highlight');
+select is((select count(*) from public.personal_signals)::int, 1,
+    'A(owner) reads their own mark (FR-506)');
+with upd as (
+    update public.personal_signals set category = 'WISDOM'
+     where id = '66666666-6666-4666-8666-666666666666'
+    returning 1
+)
+select is((select count(*) from upd)::int, 1,
+    'A(owner) may change their own mark (FR-506)');
 with upd as (
     update public.prayer_pools
        set title = 'Renamed by owner'
@@ -128,7 +142,7 @@ select is((select count(*) from upd)::int, 1,
     'A(owner) may update the pool');
 
 -- ============================================================================
--- 2. User B — MEMBER of a leader-curated pool (8 assertions)
+-- 2. User B — MEMBER of a leader-curated pool (10 assertions)
 -- ============================================================================
 reset role;
 set local role authenticated;
@@ -144,6 +158,14 @@ select is((select count(*) from public.prayer_item_user_states)::int, 1,
     'B(member) sees only their OWN item state — A''s note is invisible');
 select is((select count(*) from public.highlights)::int, 0,
     'B(member) cannot read A''s highlight');
+select is((select count(*) from public.personal_signals)::int, 0,
+    'B(member) cannot read A''s mark (FR-506)');
+select throws_ok($$
+    insert into public.personal_signals (id, user_id, start_verse_id, end_verse_id, category)
+    values ('66666666-6666-4666-8666-666666666667',
+            'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 50004006, 50004006, 'PROMISE')
+$$, '42501', null,
+    'B(member) cannot write a mark for A (FR-506)');
 select is((select shared_prompt_text from public.prayer_pool_items limit 1),
     'Pray for one another''s peace this week.',
     'B(member) reads the leader''s shared prompt');

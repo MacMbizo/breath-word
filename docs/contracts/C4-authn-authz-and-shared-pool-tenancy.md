@@ -1,10 +1,10 @@
 # C4: AuthN/AuthZ & Shared Pool Tenancy
 
 **Document ID:** `C4`  
-**Version:** `1.0.1`  
+**Version:** `1.0.2`  
 **Status:** `Approved`  
 **Owner:** Founder / Security  
-**Last Updated:** `2026-11-27`  
+**Last Updated:** `2026-12-02`  
 **Related Docs:** `B2`, `B4`, `B6`, `C2`, `C3`
 
 ## Purpose & Scope
@@ -63,11 +63,12 @@ RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS
     );
 $$;
 
--- Enable RLS on ALL 11 synced tables
+-- Enable RLS on ALL 12 synced tables
 ALTER TABLE public.user_profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.highlights ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.study_notes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.ink_canvases ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.personal_signals ENABLE ROW LEVEL SECURITY; -- migration 0005
 ALTER TABLE public.prayer_pools ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.prayer_pool_members ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.prayer_pool_items ENABLE ROW LEVEL SECURITY;
@@ -87,6 +88,9 @@ CREATE POLICY "own_study_notes" ON public.study_notes
     FOR ALL USING (user_id = auth.uid()) WITH CHECK (user_id = auth.uid());
 
 CREATE POLICY "own_ink_canvases" ON public.ink_canvases
+    FOR ALL USING (user_id = auth.uid()) WITH CHECK (user_id = auth.uid());
+
+CREATE POLICY "own_personal_signals" ON public.personal_signals
     FOR ALL USING (user_id = auth.uid()) WITH CHECK (user_id = auth.uid());
 
 CREATE POLICY "own_item_states" ON public.prayer_item_user_states
@@ -256,6 +260,7 @@ $$;
 
 ## Change Log
 
+- `1.0.2` | `2026-12-02` | Claude | `own_personal_signals` policy (FR-506).
 - `1.0.1` | `2026-11-27` | Athena | Fix inert join rate limit: `join_shared_pool_by_code` now returns `{"error":"POOL_SHARE_CODE_INVALID"}` on a bad code (so the failed-attempt log commits) while `AUTH_REQUIRED` / `POOL_JOIN_RATE_LIMITED` keep raising. Shipped in `supabase/migrations/0004_fix_join_rate_limit_attempt_log.sql`.
 - `1.0.0` | `2026-11-24` | Athena | Complete AuthN/Guest upgrade protocol, Shared Pool RBAC matrix, non-recursive Postgres RLS SQL, and rate-limited `join_shared_pool_by_code` / `rotate_pool_share_code` RPCs.
 

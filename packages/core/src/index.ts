@@ -14,6 +14,7 @@ export * from './signals/parts-view';
 export * from './signals/circumstances';
 export * from './signals/kept-promises';
 export * from './signals/passage-list';
+export * from './signals/personal-marks';
 export * from './events';
 export * from './adapters';
 export * from './sync';

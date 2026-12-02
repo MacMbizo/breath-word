@@ -5,7 +5,7 @@
 // shows the "Relevance" layout (D1 §4.7, owner decisions 2026-11-29): IT SAYS — each part under its
 // party ("You", "His people"… and always "God") with a role word and the specific asks and acts;
 // THEN — who spoke, through whom, to whom; FOR ME — the owner-approved reading.
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import {
@@ -31,6 +31,8 @@ export interface SignalCardProps {
   readonly onPray: (reference: string, text: string, signal: PrayerSignal) => void;
   readonly onKeep: () => void;
   readonly onClose: () => void;
+  /** FR-506 — the reader's own marks on this verse, kept apart below the source credit. */
+  readonly mine?: ReactNode;
 }
 
 /** How far a promise reaches, as the "For me" box names it. */
@@ -39,7 +41,7 @@ const REACH_LABELS = { DIRECT: 'Spoken to you', SHARED: 'His people then and now
 /** Long passages are shown in part; the reference always gives the whole range. */
 const PREVIEW_CHARS = 420;
 
-export function SignalCard({ cards, passageText, translationCode, onPray, onKeep, onClose }: SignalCardProps) {
+export function SignalCard({ cards, passageText, translationCode, onPray, onKeep, onClose, mine }: SignalCardProps) {
   const styles = useStyles();
   const { colors } = useTheme();
   const [index, setIndex] = useState(0);
@@ -150,6 +152,7 @@ export function SignalCard({ cards, passageText, translationCode, onPray, onKeep
         <Text style={styles.secondaryText}>Keep in a prayer pool</Text>
       </Pressable>
       <Text style={styles.credit}>{card.source.attributionText}</Text>
+      {mine !== undefined && <View style={styles.mine}>{mine}</View>}
     </View>
   );
 }
@@ -236,5 +239,6 @@ const useStyles = makeStyles((c, t) => ({
     lineHeight: (FONT_SIZES.uiSm + 1) * 1.55,
     color: c.text.primary,
   },
+  mine: { paddingTop: SPACING.sm, borderTopWidth: 1, borderTopColor: c.border.subtle },
   credit: { fontFamily: t.fonts.ui.regular, fontSize: 12, lineHeight: 17, color: c.text.secondary, textAlign: 'center' },
 }));

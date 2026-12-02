@@ -3,7 +3,7 @@
 // every card. A split verse shows the "Relevance" layout (D1 §4.7, owner decisions 2026-11-29):
 // IT SAYS — each part under its party ("You", "His people"… and always "God") with a role word and
 // the specific asks and acts; THEN — who spoke, through whom, to whom; FOR ME — the approved reading.
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 
 import {
   SIGNAL_READING_NOTE,
@@ -25,6 +25,8 @@ export interface SignalCardProps {
   readonly onPray: (reference: string, text: string, signal: PrayerSignal) => void;
   readonly onKeep: () => void;
   readonly onClose: () => void;
+  /** FR-506 — the reader's own marks on this verse, kept apart below the source credit. */
+  readonly mine?: ReactNode;
 }
 
 const PREVIEW_CHARS = 600;
@@ -32,7 +34,7 @@ const PREVIEW_CHARS = 600;
 const REACH_LABELS = { DIRECT: 'Spoken to you', SHARED: 'His people then and now', TRUTH: 'A truth about God' } as const;
 const LABEL = 'font-ui text-[11px] font-semibold uppercase tracking-[0.08em]';
 
-export function SignalCard({ cards, passageText, translationCode, onPray, onKeep, onClose }: SignalCardProps) {
+export function SignalCard({ cards, passageText, translationCode, onPray, onKeep, onClose, mine }: SignalCardProps) {
   const [index, setIndex] = useState(0);
   useEffect(() => setIndex(0), [cards]);
   const card = cards[Math.min(index, cards.length - 1)];
@@ -152,6 +154,7 @@ export function SignalCard({ cards, passageText, translationCode, onPray, onKeep
         Keep in a prayer pool
       </button>
       <p className="text-center font-ui text-[12px] leading-snug text-ink-secondary">{card.source.attributionText}</p>
+      {mine !== undefined && <div className="border-t border-hairline pt-md">{mine}</div>}
     </aside>
   );
 }

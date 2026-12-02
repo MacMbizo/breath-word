@@ -587,7 +587,7 @@ export class PrayerPoolRepository {
     plaintext: string,
   ): Promise<{ value: string; isEncrypted: boolean }> {
     const cipher = this.cipher;
-    if (cipher !== undefined && cipher.enabled) {
+    if (cipher !== undefined && (await cipher.isEnabled())) {
       return { value: await cipher.encrypt(STATE_TABLE, stateId, column, plaintext), isEncrypted: true };
     }
     return { value: plaintext, isEncrypted: false };

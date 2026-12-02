@@ -1,10 +1,10 @@
 # C2: Sync Buckets & Offline Event Contracts
 
 **Document ID:** `C2`  
-**Version:** `1.0.0`  
+**Version:** `1.0.1`  
 **Status:** `Approved`  
 **Owner:** Founder / Architect  
-**Last Updated:** `2026-11-24`  
+**Last Updated:** `2026-12-02`  
 **Related Docs:** `B2`, `B4`, `B8` (`ADR-002`), `C3`, `C4`
 
 ## Purpose & Scope
@@ -32,6 +32,7 @@ bucket_definitions:
       - SELECT * FROM highlights WHERE user_id = bucket.user_id
       - SELECT * FROM study_notes WHERE user_id = bucket.user_id
       - SELECT * FROM ink_canvases WHERE user_id = bucket.user_id
+      - SELECT * FROM personal_signals WHERE user_id = bucket.user_id
       - SELECT * FROM prayer_item_user_states WHERE user_id = bucket.user_id
       - SELECT * FROM prayer_session_logs WHERE user_id = bucket.user_id
       - SELECT * FROM reading_plan_enrollments WHERE user_id = bucket.user_id
@@ -56,8 +57,9 @@ bucket_definitions:
    - Reads queued `CrudEntry` mutations (`PUT`, `PATCH`, `DELETE`) sequentially per transaction batch and submits via Supabase JS client (`upsert` / `update` / soft-delete `update({ deleted_at })`).
    - **Hard Deletes Prohibited on Client:** Client repositories **never** issue SQL `DELETE` on synced tables; they strictly execute `UPDATE <table> SET deleted_at = ?, updated_at = ? WHERE id = ?`.
 2. **Conflict Resolution Policy (Per Entity):**
-   - **Default (Row-Level LWW):** `user_profiles`, `highlights`, `study_notes`, `ink_canvases`, `prayer_pools`, `prayer_pool_items`, `reading_progress` resolve via **Last-Write-Wins** guarded by PostgreSQL's `trg_*_updated_at` server timestamp (`B2 §4.2`).
+   - **Default (Row-Level LWW):** `user_profiles`, `highlights`, `study_notes`, `ink_canvases`, `personal_signals`, `prayer_pools`, `prayer_pool_items`, `reading_progress` resolve via **Last-Write-Wins** guarded by PostgreSQL's `trg_*_updated_at` server timestamp (`B2 §4.2`).
    - **Monotonic Counters (`prayer_item_user_states.pray_count`):** Client sends `PATCH` with incremented `pray_count`; if two offline devices both pray the same card, a lightweight `BEFORE UPDATE` Postgres trigger can enforce `NEW.pray_count := GREATEST(OLD.pray_count, NEW.pray_count)` (or accept minor ±1 drift on concurrent offline sessions—acceptable for personal devotion).
+   - **A new synced table reaches the server first:** PostgREST answers 404 for a table it does not know, which the connector treats as temporary, so that device's uploads wait. Order: migration, then sync rules, then the app.
    - **Fatal Upload Errors (HTTP 400 / 403 RLS Violation):** Log structured error (`C3`), dead-letter/discard the offending mutation so it does not permanently wedge the PowerSync upload queue, and notify the UI via `SYNC_MUTATION_REJECTED`.
 
 ### 4.3 Internal Typed Event Contracts (`packages/core/src/events/types.ts`)
@@ -91,6 +93,7 @@ export type CoreEvent =
 
 ## Change Log
 
+- `1.0.1` | `2026-12-02` | Claude | `personal_signals` in `user_private` (FR-506); the release order for a new synced table.
 - `1.0.0` | `2026-11-24` | Athena | Production PowerSync `sync-rules.yaml`, upload connector conflict policy, and CoreEvent contracts.
 
 ## Traceability

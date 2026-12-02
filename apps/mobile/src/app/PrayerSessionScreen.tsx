@@ -64,6 +64,7 @@ export function PrayerSessionScreen({ promises, onDone }: { promises?: PromiseSe
   /** The card whose testimony sheet is open, identified by pool-item id. */
   const [answeringId, setAnsweringId] = useState<string | null>(null);
   const [testimony, setTestimony] = useState('');
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   // Resolve the writing identity once so pools/captures are attributable to the account (C4 §4.1).
   useEffect(() => {
@@ -141,9 +142,11 @@ export function PrayerSessionScreen({ promises, onDone }: { promises?: PromiseSe
       return;
     }
     const note = testimony.trim();
-    await runtime.stores.prayer
+    const saved = await runtime.stores.prayer
       .getState()
       .markAnswered(userId, item.itemId, item.poolId, note === '' ? undefined : note);
+    setSaveError(saved ? null : (runtime.stores.prayer.getState().itemsError?.userMessage ?? null));
+    if (!saved) return; // keep the words on screen
     setAnsweringId(null);
     setTestimony('');
     setPrayed((value) => value + 1);
@@ -249,6 +252,11 @@ export function PrayerSessionScreen({ promises, onDone }: { promises?: PromiseSe
               placeholderTextColor={THEME.text.verseNum}
               style={styles.noteInput}
             />
+            {saveError !== null && (
+              <Text accessibilityRole="alert" style={styles.muted}>
+                {saveError}
+              </Text>
+            )}
             <View style={styles.modalActions}>
               <Pressable
                 onPress={() => setAnsweringId(null)}

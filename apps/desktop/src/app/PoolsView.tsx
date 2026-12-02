@@ -190,10 +190,10 @@ export function PoolsView() {
   const saveNote = useCallback(
     async (note: string) => {
       if (userId === null || noteTarget === null) return;
-      await runtime.stores.prayer
+      const saved = await runtime.stores.prayer
         .getState()
         .setNote(userId, noteTarget.itemId, noteTarget.poolId, note);
-      setNoteTarget(null);
+      if (saved) setNoteTarget(null);
     },
     [runtime, userId, noteTarget],
   );
@@ -299,6 +299,7 @@ export function PoolsView() {
       {noteTarget !== null && (
         <NoteDialog
           item={noteTarget}
+          error={itemsError?.userMessage ?? null}
           onClose={() => setNoteTarget(null)}
           onSave={(note) => void saveNote(note)}
         />
@@ -578,10 +579,12 @@ function JoinPoolDialog({
 
 function NoteDialog({
   item,
+  error,
   onClose,
   onSave,
 }: {
   item: PrayerPoolItemView;
+  error: string | null;
   onClose: () => void;
   onSave: (note: string) => void;
 }) {
@@ -610,6 +613,11 @@ function NoteDialog({
           onChange={(e) => setNote(e.target.value)}
           placeholder="What are you holding before God?"
         />
+        {error !== null && (
+          <p role="alert" className="font-ui text-uiSm text-ink-primary">
+            {error}
+          </p>
+        )}
         <button type="button" onClick={() => onSave(note)} className={PRIMARY}>
           Save note
         </button>

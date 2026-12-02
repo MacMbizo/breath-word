@@ -1,10 +1,10 @@
 # B6: Security, Privacy & E2EE Architecture
 
 **Document ID:** `B6`  
-**Version:** `1.0.0`  
+**Version:** `1.0.1`  
 **Status:** `Approved`  
 **Owner:** Founder / Security  
-**Last Updated:** `2026-11-24`  
+**Last Updated:** `2026-12-02`  
 **Related Docs:** `B2`, `B4`, `B8` (`ADR-004`), `C3`, `C4`, `E4`, `F1`
 
 ## Purpose & Scope
@@ -40,7 +40,7 @@ Developer and AI coding partner implementing `packages/core/src/crypto/` and `ap
 
 #### Wire / Storage Envelope Format
 
-Every encrypted column (`title_payload`, `body_payload`, `strokes_payload`, `user_notes_payload`, `testimony_payload`, `journal_payload`) stores a UTF-8 string:
+Every encrypted column (`title_payload`, `body_payload`, `strokes_payload`, `user_notes_payload`, `testimony_payload`, `journal_payload`, `label_payload`, `note_payload`) stores a UTF-8 string:
 
 ```text
 e2ee:v1:<iv_base64url>:<ciphertext_and_tag_base64url>
@@ -82,6 +82,14 @@ e2ee:v1:<iv_base64url>:<ciphertext_and_tag_base64url>
 - Tampering with 1 byte of ciphertext, IV, or `rowId` AAD throws `CRYPTO_DECRYPT_FAILED`.
 - Changing Vault Passphrase succeeds without modifying `study_notes` or `prayer_item_user_states` rows.
 
+## Known Gaps Closed
+
+- **Plain text after a restart (found and fixed 2026-12-02).** The repositories asked a flag that only the Vault screen
+  loaded, so with the vault on, a note written after restarting the app (and before opening that screen) was stored and
+  synced unencrypted. Now the cipher reads `user_profiles.e2ee_enabled` before every private write and refuses with
+  `CRYPTO_VAULT_LOCKED` while the key is not in memory; the typed words stay on screen. Every unlock also encrypts any
+  private text still in plain form. Copies the server kept before that (backups, logs) are not undone by this.
+
 ## Open Questions
 
 - None.
@@ -92,6 +100,7 @@ e2ee:v1:<iv_base64url>:<ciphertext_and_tag_base64url>
 
 ## Change Log
 
+- `1.0.1` | `2026-12-02` | Claude | Vault state is read from the database before each private write; leftovers are sealed on unlock; `personal_signals` columns.
 - `1.0.0` | `2026-11-24` | Athena | Complete STRIDE threat model and `e2ee:v1` cryptographic protocol specification.
 
 ## Traceability

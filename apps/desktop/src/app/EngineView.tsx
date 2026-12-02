@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import {
+  isAppError,
   generatePrayerPrompt,
   type PrayerCategory,
   type PrayerPrompt,
@@ -67,6 +68,8 @@ export function EngineView({ initialReference, initialText, signal }: EngineView
   const [stageIndex, setStageIndex] = useState(0);
   const [journal, setJournal] = useState('');
   const [finished, setFinished] = useState(false);
+  /** Why the session was not recorded (the vault may be locked); the journal stays on screen. */
+  const [saveError, setSaveError] = useState<string | null>(null);
   /** Wall-clock milliseconds at which the current run began (captured on finish). */
   const startedAt = useRef<number | null>(null);
 
@@ -111,13 +114,18 @@ export function EngineView({ initialReference, initialText, signal }: EngineView
     const elapsed =
       startedAt.current === null ? 0 : Math.max(0, Math.round((Date.now() - startedAt.current) / 1000));
     const note = journal.trim();
-    await runtime.repositories.prayerEngine.logSession({
-      userId,
-      framework,
-      durationSeconds: elapsed,
-      ...(note === '' ? {} : { journal: note }),
-    });
-    setFinished(true);
+    setSaveError(null);
+    try {
+      await runtime.repositories.prayerEngine.logSession({
+        userId,
+        framework,
+        durationSeconds: elapsed,
+        ...(note === '' ? {} : { journal: note }),
+      });
+      setFinished(true);
+    } catch (err) {
+      setSaveError(isAppError(err) ? err.userMessage : 'This session could not be saved. Please try again.');
+    }
   }, [userId, framework, journal, runtime]);
 
   return (
@@ -204,6 +212,11 @@ export function EngineView({ initialReference, initialText, signal }: EngineView
                 onChange={(e) => setJournal(e.target.value)}
                 placeholder="What did you notice or pray?"
               />
+              {saveError !== null && (
+                <p role="alert" className="font-ui text-uiSm text-ink-primary">
+                  {saveError}
+                </p>
+              )}
               <button type="button" onClick={() => void finish()} className={PRIMARY}>
                 Finish session
               </button>

@@ -23,7 +23,7 @@ export const GUEST_USER_ID_KEY = 'guest_user_id';
 export const ACCOUNT_USER_ID_KEY = 'account_user_id';
 
 /**
- * Every column that carries an owning user across the 11 synced tables (B4 §4.3), paired with
+ * Every column that carries an owning user across the 12 synced tables (B4 §4.3), paired with
  * the table that owns it. `user_profiles` is keyed by `id` (which equals the account id).
  */
 const USER_ID_COLUMNS: ReadonlyArray<{ readonly table: string; readonly column: string }> = [
@@ -31,6 +31,7 @@ const USER_ID_COLUMNS: ReadonlyArray<{ readonly table: string; readonly column: 
   { table: 'highlights', column: 'user_id' },
   { table: 'study_notes', column: 'user_id' },
   { table: 'ink_canvases', column: 'user_id' },
+  { table: 'personal_signals', column: 'user_id' },
   { table: 'prayer_pools', column: 'owner_user_id' },
   { table: 'prayer_pool_members', column: 'user_id' },
   { table: 'prayer_pool_items', column: 'created_by_user_id' },

@@ -20,10 +20,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   bookName,
   computeVerseMarks,
+  personalMarkName,
+  personalMarksByVerse,
   countSignalVerses,
   SIGNAL_CATEGORY_ORDER,
   strongsOccurrenceRank,
   type Footnote,
+  type PersonalSignal,
   type PrayerSignal,
   type SignalCategory,
   type SymbolTag,
@@ -43,6 +46,7 @@ import { setFocusMode, useFocusMode } from './nav/chrome';
 import { useNavClearance } from './nav/FloatingNav';
 import { Icon } from './nav/Icon';
 import { PassageSheet } from './reader/PassageSheet';
+import { markTarget, PersonalMarkCard, PersonalMarkList, PersonalMarkSheet, PersonalSign, type MarkTarget } from './reader/PersonalMarks';
 import { ReadingSettingsSheet } from './reader/ReadingSettingsSheet';
 import { SignalCard } from './reader/SignalCard';
 import { SIGNAL_LABELS, SignalSign } from './reader/SignalSign';
@@ -96,7 +100,13 @@ export function ReaderScreen({ start }: ReaderScreenProps = {}) {
   // FR-501/502 — Scripture Signals for the open chapter and the tapped verse's cards.
   const chapterSignals = useCoreStoreSelector(runtime.stores.signals, (state) => state.signals);
   const signalCards = useCoreStoreSelector(runtime.stores.signals, (state) => state.cards);
+  const signalVerseId = useCoreStoreSelector(runtime.stores.signals, (state) => state.cardVerseId);
   const [signalFocus, setSignalFocus] = useState<SignalCategory | null>(null);
+  // FR-506 — the reader's own marks: a layer of its own, whatever the curated signs are set to.
+  const ownMarks = useCoreStoreSelector(runtime.stores.personalSignals, (state) => state.marks);
+  /** The verse whose own marks are open (a verse with curated signs opens their card instead). */
+  const [ownVerseId, setOwnVerseId] = useState<number | null>(null);
+  const [marking, setMarking] = useState<MarkTarget | null>(null);
 
   const [translationsReady, setTranslationsReady] = useState(false);
   const [passageOpen, setPassageOpen] = useState(false);
@@ -210,6 +220,7 @@ export function ReaderScreen({ start }: ReaderScreenProps = {}) {
   useEffect(() => {
     if (status !== 'ready' || location === null) return;
     setSignalFocus(null);
+    setOwnVerseId(null);
     runtime.stores.signals.getState().closeCards();
     void runtime.stores.signals.getState().loadChapter(location.bookNumber, location.chapter);
   }, [runtime, status, locationKey]);
@@ -221,6 +232,10 @@ export function ReaderScreen({ start }: ReaderScreenProps = {}) {
     () => computeVerseMarks(chapterSignals, verseIds, signalFocus !== null ? 'labelled' : signalsStyle, signalFocus ?? undefined),
     [chapterSignals, verseIds, signalsStyle, signalFocus],
   );
+  useEffect(() => {
+    void runtime.stores.personalSignals.getState().load();
+  }, [runtime]);
+  const ownByVerse = useMemo(() => personalMarksByVerse(ownMarks, verseIds), [ownMarks, verseIds]);
   // FR-502 — how many passages of each category the whole book holds.
   const bookList = useCoreStoreSelector(runtime.stores.passages, (state) => (state.bookNumber === bookNumber ? state.bookCounts : null));
   const openBook = location?.bookNumber;
@@ -280,9 +295,16 @@ export function ReaderScreen({ start }: ReaderScreenProps = {}) {
   const openSignals = useCallback(
     (canonicalVerseId: number) => {
       setActiveWord(null);
-      void runtime.stores.signals.getState().openCards(canonicalVerseId, translationCode);
+      if (signalMarks.has(canonicalVerseId)) {
+        setOwnVerseId(null);
+        void runtime.stores.signals.getState().openCards(canonicalVerseId, translationCode);
+        return;
+      }
+      runtime.stores.signals.getState().closeCards();
+      if (ownByVerse.has(canonicalVerseId)) setOwnVerseId(canonicalVerseId);
+      else setMarking(markTarget(canonicalVerseId));
     },
-    [runtime, translationCode],
+    [runtime, translationCode, signalMarks, ownByVerse],
   );
   const closeSignals = useCallback(() => runtime.stores.signals.getState().closeCards(), [runtime]);
   const passageText = useCallback(
@@ -294,14 +316,15 @@ export function ReaderScreen({ start }: ReaderScreenProps = {}) {
     [chapter],
   );
   const praySignal = useCallback(
-    (passageReference: string, text: string, signal: PrayerSignal) => {
+    (passageReference: string, text: string, signal: PrayerSignal | undefined) => {
       closeSignals();
+      setOwnVerseId(null);
       router.push({
         pathname: '/prayer-engines',
         params: {
           reference: passageReference,
           text,
-          signal: JSON.stringify(signal),
+          ...(signal === undefined ? {} : { signal: JSON.stringify(signal) }),
         },
       });
     },
@@ -334,10 +357,14 @@ export function ReaderScreen({ start }: ReaderScreenProps = {}) {
       const verse = chapter?.verses.find((v) => v.canonicalVerseId === alignment.canonicalVerseId);
       const text = verse?.spans[alignment.spanIndex]?.text.slice(alignment.charStart, alignment.charEnd) ?? '';
       runtime.stores.signals.getState().closeCards();
+      setOwnVerseId(null);
       setActiveWord({ alignment, text });
     },
     [chapter, runtime],
   );
+
+  const editMark = useCallback((mark: PersonalSignal) => setMarking({ startVerseId: mark.startVerseId, endVerseId: mark.endVerseId, mark }), []);
+  const openOwnMarks = ownVerseId === null ? undefined : ownByVerse.get(ownVerseId);
 
   const openCapture = useCallback(() => setCaptureOpen(true), []);
 
@@ -475,6 +502,7 @@ export function ReaderScreen({ start }: ReaderScreenProps = {}) {
               <VerseRow
                 key={verse.canonicalVerseId}
                 signs={focusMode ? undefined : signalMarks.get(verse.canonicalVerseId)?.categories}
+                own={focusMode ? undefined : ownByVerse.get(verse.canonicalVerseId)}
                 labelled={signalFocus !== null || signalsStyle === 'labelled'}
                 dimmed={signalFocus !== null && !signalMarks.has(verse.canonicalVerseId)}
                 onSign={openSignals}
@@ -534,6 +562,28 @@ export function ReaderScreen({ start }: ReaderScreenProps = {}) {
                 setCaptureOpen(true);
               }}
               onClose={closeSignals}
+              {...(signalVerseId === null
+                ? {}
+                : {
+                    mine: (
+                      <PersonalMarkList
+                        titled
+                        marks={ownByVerse.get(signalVerseId) ?? []}
+                        onEdit={editMark}
+                        onAdd={() => setMarking(markTarget(signalVerseId))}
+                      />
+                    ),
+                  })}
+            />
+          ) : ownVerseId !== null && openOwnMarks !== undefined ? (
+            <PersonalMarkCard
+              verseId={ownVerseId}
+              text={passageText(ownVerseId, ownVerseId)}
+              marks={openOwnMarks}
+              onEdit={editMark}
+              onAdd={() => setMarking(markTarget(ownVerseId))}
+              onPray={praySignal}
+              onClose={() => setOwnVerseId(null)}
             />
           ) : activeWord !== null ? (
             <WordCard
@@ -544,6 +594,7 @@ export function ReaderScreen({ start }: ReaderScreenProps = {}) {
               mode={theme.prefs.wordView}
               onOpenStudy={openWordStudy}
               onPray={() => setCaptureOpen(true)}
+              onMark={() => setMarking(markTarget(activeWord.alignment.canonicalVerseId))}
               onClose={() => setActiveWord(null)}
             />
           ) : (
@@ -609,6 +660,10 @@ export function ReaderScreen({ start }: ReaderScreenProps = {}) {
         </View>
       </Modal>
 
+      {marking !== null && (
+        <PersonalMarkSheet target={marking} text={passageText(marking.startVerseId, marking.endVerseId)} onClose={() => setMarking(null)} />
+      )}
+
       <CaptureSheet visible={captureOpen} onClose={() => setCaptureOpen(false)} chapter={chapter} reference={reference} />
     </View>
   );
@@ -617,6 +672,8 @@ export function ReaderScreen({ start }: ReaderScreenProps = {}) {
 interface VerseRowProps {
   /** FR-501 — Scripture Signals categories on this verse (undefined = no sign). */
   readonly signs: readonly SignalCategory[] | undefined;
+  /** FR-506 — the reader's own marks on this verse. */
+  readonly own: readonly PersonalSignal[] | undefined;
   /** Labelled style (or a focused category): the verse sits on its category's soft wash. */
   readonly labelled: boolean;
   /** A category is focused and this verse is not in it. */
@@ -640,6 +697,7 @@ interface VerseRowProps {
 /** One verse paragraph. Memoised: tapping a word re-renders only the verse it touched. */
 const VerseRow = memo(function VerseRow({
   signs,
+  own,
   labelled,
   dimmed,
   onSign,
@@ -671,14 +729,14 @@ const VerseRow = memo(function VerseRow({
     >
       {!focusMode && (
         <Pressable
-          disabled={signs === undefined}
           onPress={() => onSign(verse.canonicalVerseId)}
-          accessibilityRole={signs === undefined ? undefined : 'button'}
-          accessibilityLabel={signs === undefined ? undefined : `${signs.map((s) => SIGNAL_LABELS[s].one).join(' and ')}, verse ${verse.verse}. Open`}
+          accessibilityRole="button"
+          accessibilityLabel={gutterLabel(verse.verse, signs, own)}
           hitSlop={8}
           style={styles.signGutter}
         >
-          {signs?.slice(0, 2).map((category) => <SignalSign key={category} category={category} size={17} />)}
+          {signs?.slice(0, own === undefined ? 2 : 1).map((category) => <SignalSign key={category} category={category} size={17} />)}
+          {own?.[0] !== undefined && <PersonalSign category={own[0].category} size={19} />}
         </Pressable>
       )}
     <Text
@@ -707,6 +765,12 @@ const VerseRow = memo(function VerseRow({
     </View>
   );
 });
+
+/** What the margin beside a verse says to a screen reader: its signs, the reader's marks, or "mark it". */
+function gutterLabel(verse: number, signs: readonly SignalCategory[] | undefined, own: readonly PersonalSignal[] | undefined): string {
+  const names = [...(signs ?? []).map((s) => SIGNAL_LABELS[s].one), ...(own ?? []).map((mark) => `your mark ${personalMarkName(mark)}`)];
+  return names.length === 0 ? `Mark verse ${verse}` : `${names.join(' and ')}, verse ${verse}. Open`;
+}
 
 /** `#RRGGBB` + alpha → `rgba(…)`, for a category's soft wash (tokens give only the solid colour). */
 function withAlpha(hex: string, alpha: number): string {
@@ -773,7 +837,7 @@ const useStyles = makeStyles((c, t) => ({
   // An outline takes no room, so the text does not shift when it appears.
   verseArrived: { borderRadius: 12, outlineWidth: 1.5, outlineStyle: 'solid', outlineColor: c.accent.primary },
   verseDimmed: { opacity: 0.38 },
-  signGutter: { width: SPACING.lg + 4, paddingTop: 5, alignItems: 'center', gap: 2 },
+  signGutter: { width: SPACING.lg + 4, alignSelf: 'stretch', paddingTop: 5, alignItems: 'center', gap: 2 },
   verseText: { flex: 1 },
   signalPills: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.xs, marginBottom: SPACING.xs },
   signalPill: {

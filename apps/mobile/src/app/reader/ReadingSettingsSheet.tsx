@@ -101,7 +101,7 @@ export function ReadingSettingsSheet({ visible, onClose, onFocusMode }: { visibl
             [
               ['quiet', 'Quiet'],
               ['labelled', 'Labelled'],
-              ['off', 'Off'],
+              ['off', 'Only mine'],
             ] as const
           ).map(([value, label]) => {
             const selected = prefs.signalsStyle === value;
@@ -123,7 +123,7 @@ export function ReadingSettingsSheet({ visible, onClose, onFocusMode }: { visibl
             ? 'A small sign beside each verse. Tap it to see the promise and pray it.'
             : prefs.signalsStyle === 'labelled'
               ? 'Every marked verse sits on a soft colour, so they stand out as you read.'
-              : 'No signs on the page.'}
+              : 'Only the marks you made yourself.'}
         </Text>
       </View>
 

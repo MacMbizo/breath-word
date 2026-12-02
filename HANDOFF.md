@@ -2,8 +2,8 @@
 
 > **Read this first** when resuming work in a fresh session or on a new machine. It is a concise
 > orientation, **not** a replacement for the specs. Authoritative specs live in `docs/` — start at
-> `docs/G1-index.md`. The living changelog is `docs/G3-changelog.md` (currently `v1.0.65`); the
-> requirements register is `docs/G5-requirements-register.md` (currently `1.9.0`).
+> `docs/G1-index.md`. The living changelog is `docs/G3-changelog.md` (currently `v1.0.66`); the
+> requirements register is `docs/G5-requirements-register.md` (currently `1.10.0`).
 
 ---
 
@@ -54,7 +54,7 @@ breath-word/
 6. **UI & a11y:** tokens only (no hex), UI-thread animations with Reduced Motion fallbacks, Hebrew/Aramaic
    wrapped in `dir="rtl"` + `unicode-bidi: isolate` (mobile: RLI/LRI…PDI isolates + `writingDirection`).
 7. **Errors & gate:** every thrown error is a canonical C3 `AppError`.
-   **Gate: `pnpm turbo lint typecheck test` → must be 13/13** (core 351 tests, pack-builder 129, tokens 71).
+   **Gate: `pnpm turbo lint typecheck test` → must be 13/13** (core 363 tests, pack-builder 129, tokens 71).
 
 ## 4. Dev environment
 
@@ -67,10 +67,22 @@ breath-word/
 
 ## 5. Status snapshot (as of 2026-12-02)
 
-**Where the 2026-12-02 session stopped — FR-508 Unfolding Story built, for the whole Bible:**
+**Where the 2026-12-02 session stopped — FR-506 personal signals built; the server side waits for the owner:**
+- The reader's own marks: `PersonalMarks.tsx` (both apps), `MyMarksScreen.tsx` / `MyMarksView.tsx`, store `personal-signals-store.ts`.
+- **Needs the owner's yes:** apply `supabase/migrations/0005_personal_signals.sql` to the hosted project, then deploy
+  `supabase/powersync/sync-rules.yaml` to PowerSync Cloud, in that order. Until then do not write marks on a signed-in device
+  (its uploads would wait). Then check two devices and the ciphertext in Supabase, and set `FR-506` to Implemented.
+- **Vault fix:** after a restart the vault counted as "off" until its screen was opened, so private notes could be saved in plain
+  text (`B6`). Fixed in `vault-repository.ts` (`resolveEnabled`, `sealLeftoverPlaintext`).
+- To test on desktop without the live backend: `tauri dev --config` with another `identifier`, and the three
+  `VITE_SUPABASE_* / VITE_POWERSYNC_URL` variables set to empty.
+- **Next in Phase 4:** `FR-507` Truth Chain, the tap-to-fill blank in "A prayer to begin", the `EXTRAS-SEL` packs, the missing
+  circumstances (`SIG-SRC` §4), the OS reminder for today's promise.
+
+**Earlier the same day — FR-508 Unfolding Story built, for the whole Bible:**
 - Desktop Read › Unfolding Story (`StoryView.tsx`); mobile `/story` (`StoryScreen.tsx`) from "Go to a passage". Store
   `story-store.ts`. The order is `tools/pack-builder/data/unfolding-story.txt` (its header explains the format);
-  **the owner still has to review the order and titles.** Rules for dates, psalms and places: `SIG-SRC` §4.
+  the owner left the order to the build's checks. Rules for dates, psalms and places: `SIG-SRC` §4.
 - `study_refs` **1.1.0** is in `out/`: every verse exactly once. The build lists every problem in the story file together. Rebuild, from `tools/pack-builder`:
   `pnpm exec tsx src/parse-datasets.ts study-refs --openbible sources/openbible_cross_references.txt --theographic
   sources/theographic --story data/unfolding-story.txt --kjv-pack out/trans_kjv-1.1.0.sqlite --content-version <v>
@@ -78,8 +90,6 @@ breath-word/
   --out out`, then point its `downloadUrl` in `out/manifest.json` at `http://127.0.0.1:8787`. The sources are git-ignored;
   `sources/theographic/SOURCE.txt` records the commit they came from.
 - Verified on desktop and the phone (final APK and pack 1.1.0 installed there).
-- **Next in Phase 4:** `FR-506` personal signals, `FR-507` Truth Chain, the tap-to-fill blank in "A prayer to begin", the
-  `EXTRAS-SEL` packs, the missing circumstances (`SIG-SRC` §4), the OS reminder for today's promise.
 
 **Earlier the same day — FR-502 Collections built, FR-503 approved:**
 - Desktop Read › Collections (`CollectionsView.tsx`); mobile `/collections` (`CollectionsScreen.tsx`), from the end of the
@@ -207,7 +217,7 @@ pushed to `origin/main`; the parties / "For me" work (`G3` v1.0.58) is committed
   desktop `ReaderView.tsx`, `study/Signal{Sign,Card}.tsx`, `App.tsx` `PrayRequest`, `shell/SidePanel.tsx`.
 - **Phase 4 still to build:** `FR-503` "Promises for when I'm…" screen (owner to approve a Clarke heading →
   circumstance mapping); `FR-505` today's promise on the home surface + recall of kept promises; `FR-502` collections
-  browse + book-wide lists; `FR-506` personal signals (synced, E2EE notes); `FR-507` Truth Chain (untyped links). Data: full reconciliation of Clarke against the 1803
+  browse + book-wide lists; `FR-507` Truth Chain (untyped links). Data: full reconciliation of Clarke against the 1803
   scan (Prov 14:19 missing in the 2009 reformat).
 
 ### English versions (`EXTRAS-ENG`, `EXTRAS-SEL`, 2026-11-28)

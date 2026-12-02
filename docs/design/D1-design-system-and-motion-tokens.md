@@ -1,7 +1,7 @@
 # D1: Design System & Motion Tokens (`packages/tokens`)
 
 **Document ID:** `D1`  
-**Version:** `1.3.3`  
+**Version:** `1.3.4`  
 **Status:** `Approved`  
 **Owner:** Founder / Design  
 **Last Updated:** `2026-12-02`  
@@ -111,13 +111,18 @@ they ship as **three depths of one system**, all drawn from the same `study_sign
 3. **Search — focus pills (board C).** The Signals button reveals pills with chapter counts (Promises · Commands ·
    Warnings · Wisdom) plus named collections; choosing one lights that category and dims the rest of the chapter.
 
-Reading settings gain **Signals style: Quiet (A) · Labelled (B: every signed verse in its soft wash) · Off**.
+Reading settings gain **Signals style: Quiet (A) · Labelled (B: every signed verse in its soft wash) · Only mine** (hides the curated layer)**.**
 **Long ranges (owner, 2026-11-29):** sources such as Nave sometimes list a long passage (e.g. Deut 28:15–68).
 In **Quiet** style only the first verse of a range longer than 3 verses gets the sign; the card shows the whole range.
 Labelled style and the focus pills show every verse.
 **Collections (`FR-502`):** the pill row ends in a quiet link: "Collections", or with a category focused "Promises in Romans · 60".
 The Collections page lists the open book's categories, then the named collections; choosing a passage opens the reader on that verse.
 **Pools (owner, 2026-12-02):** the app's pool names are only suggestions; wherever a verse is kept, "Name your own" sits beside them.
+**The reader's own marks (`FR-506`, as built):** the same signs cut out of a **filled seal**; a mark the reader names carries a
+quill on the accent colour. Curated signs stay outlines, so shape tells the layers apart. One seal shows per verse, below at
+most one curated sign. Tapping an empty margin (desktop: the + that appears when pointing at a verse), "Mark it" on the word
+card, or "Add your own mark" at the foot of a signal card opens the sheet: "What is this verse to you?", a name of their own,
+and a note. Collections › Your marks lists them all.
 Prayer surfaces: "Promises for when I'm…" (board E) and Today's promise + promises you kept (board F).
 
 | Category | Sign (meaningful, not generic) | Selah | Parchment | Lamplight |
@@ -199,6 +204,7 @@ Not adopted / must change before build:
 
 ## Change Log
 
+- `1.3.4` | `2026-12-02` | Claude | §4.7: the reader's own marks; "Off" becomes "Only mine".
 - `1.3.3` | `2026-12-02` | Claude | §4.8: Unfolding Story covers the whole Bible; retelling titles.
 - `1.3.2` | `2026-12-02` | Claude | §4.8: Unfolding Story as built.
 - `1.3.1` | `2026-12-02` | Claude | §4.7: Collections entry points and "Name your own" pools.

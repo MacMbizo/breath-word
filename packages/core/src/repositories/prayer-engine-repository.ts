@@ -71,7 +71,7 @@ export class PrayerEngineRepository {
     if (params.journal !== undefined) {
       journalPayload = await this.encryptJournal(id, params.journal);
     }
-    const isEncrypted = journalPayload !== null && this.isVaultEncrypting();
+    const isEncrypted = journalPayload !== null && (await this.isVaultEncrypting());
 
     await this.userDb.execute(
       `INSERT INTO prayer_session_logs
@@ -147,13 +147,13 @@ export class PrayerEngineRepository {
     };
   }
 
-  private isVaultEncrypting(): boolean {
-    return this.cipher !== undefined && this.cipher.enabled;
+  private async isVaultEncrypting(): Promise<boolean> {
+    return this.cipher !== undefined && (await this.cipher.isEnabled());
   }
 
   private async encryptJournal(rowId: string, plaintext: string): Promise<string> {
     const cipher = this.cipher;
-    if (cipher !== undefined && cipher.enabled) {
+    if (cipher !== undefined && (await cipher.isEnabled())) {
       return cipher.encrypt(TABLE, rowId, JOURNAL_COLUMN, plaintext);
     }
     return plaintext;

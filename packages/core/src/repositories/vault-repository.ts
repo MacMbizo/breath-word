@@ -162,6 +162,7 @@ export class VaultRepository {
     this.userId = userId;
     this.enabled = true;
     this.dek = dek;
+    await this.sealLeftoverPlaintext(userId);
   }
 
   /** B6 §4.2.2 — unlock with the 256-bit Recovery Key (no passphrase). */
@@ -175,6 +176,7 @@ export class VaultRepository {
     this.userId = userId;
     this.enabled = true;
     this.dek = dek;
+    await this.sealLeftoverPlaintext(userId);
   }
 
   /** B6 §4.2.3 — change the passphrase; the DEK (and every note) is reused untouched. */
@@ -239,12 +241,42 @@ export class VaultRepository {
     this.userId = userId;
     this.enabled = true;
     this.dek = decodeBiometricDek(stored);
+    await this.sealLeftoverPlaintext(userId);
     return true;
   }
 
   /** A `FieldCipher` bound to this vault's live enabled/DEK state (for the prayer repositories). */
   cipher(): FieldCipher {
-    return createFieldCipher(this.crypto, () => this.enabled, () => this.dek);
+    return createFieldCipher(this.crypto, () => this.resolveEnabled(), () => this.dek);
+  }
+
+  /**
+   * Whether private fields must be encrypted, read from the stored profile until it says yes. The
+   * app may write a note before any screen called `load()`, or a synced profile may have just
+   * turned the vault on; answering "off" then would store (and sync) the note in plain text.
+   * `user_profiles` only ever holds this device's own user (C2 §4.1).
+   */
+  private async resolveEnabled(): Promise<boolean> {
+    if (!this.enabled) {
+      const { rows } = await this.userDb.query<{ id: string }>(
+        `SELECT id FROM user_profiles WHERE e2ee_enabled = 1 AND deleted_at IS NULL LIMIT 1`,
+      );
+      if (rows.length > 0) this.enabled = true;
+    }
+    return this.enabled;
+  }
+
+  /**
+   * Encrypt anything private still in plain text once the DEK is back in RAM (app versions before
+   * 2026-12 could store notes unencrypted after a restart). A failure must not block the unlock:
+   * the next one tries again.
+   */
+  private async sealLeftoverPlaintext(userId: string): Promise<void> {
+    try {
+      await this.encryptExistingPrivateFields(userId);
+    } catch {
+      // Retried on the next unlock.
+    }
   }
 
   private async readProfile(userId: string): Promise<ProfileVaultRow | null> {
@@ -374,6 +406,8 @@ const PRIVATE_FIELD_COLUMNS: ReadonlyArray<{ table: string; column: string }> = 
   { table: 'study_notes', column: 'title_payload' },
   { table: 'study_notes', column: 'body_payload' },
   { table: 'ink_canvases', column: 'strokes_payload' },
+  { table: 'personal_signals', column: 'label_payload' },
+  { table: 'personal_signals', column: 'note_payload' },
 ];
 
 /** Parse `"PBKDF2-SHA256-600K"` -> 600000; fall back to the current default for unknown algos. */

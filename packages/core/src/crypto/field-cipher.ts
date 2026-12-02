@@ -16,8 +16,11 @@ import { AppError } from '../errors/AppError';
 import { buildRowAad, bytesToUtf8, decryptEnvelope, encryptEnvelope, utf8ToBytes } from './envelope';
 
 export interface FieldCipher {
-  /** True once the user has enabled the E2EE vault (private fields MUST be encrypted). */
-  readonly enabled: boolean;
+  /**
+   * True once the user has enabled the E2EE vault (private fields MUST be encrypted). Asked before
+   * every private write, so it must read the stored flag and never assume "off" after a restart.
+   */
+  isEnabled(): Promise<boolean>;
   /** True while the DEK is held in RAM (vault unlocked). */
   isUnlocked(): boolean;
   encrypt(table: string, rowId: string, column: string, plaintext: string): Promise<string>;
@@ -31,11 +34,11 @@ export interface FieldCipher {
  */
 export function createFieldCipher(
   adapter: CryptoPrimitivesAdapter,
-  isEnabled: () => boolean,
+  isEnabled: () => boolean | Promise<boolean>,
   getDek: () => Uint8Array | null,
 ): FieldCipher {
   return {
-    get enabled() {
+    async isEnabled() {
       return isEnabled();
     },
     isUnlocked() {

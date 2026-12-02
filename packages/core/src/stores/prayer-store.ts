@@ -70,11 +70,12 @@ export interface PrayerStoreActions {
   /** FR-201 — capture a passage into a pool, then refresh the items. */
   capture(userId: string, params: AddPoolItemParams): Promise<PrayerPoolItemView | null>;
   /** FR-202 — write the user's private E2EE note, then refresh the items. */
-  setNote(userId: string, itemId: string, poolId: string, note: string): Promise<void>;
+  /** `false` leaves the reason in `itemsError` (the vault may be locked): keep the typed words on screen. */
+  setNote(userId: string, itemId: string, poolId: string, note: string): Promise<boolean>;
   /** FR-203 — record one prayer, then refresh the items and queue. */
   recordPray(userId: string, itemId: string, poolId: string): Promise<void>;
   /** FR-203 — mark answered (optional E2EE testimony), then refresh. */
-  markAnswered(userId: string, itemId: string, poolId: string, testimony?: string): Promise<void>;
+  markAnswered(userId: string, itemId: string, poolId: string, testimony?: string): Promise<boolean>;
   /** Archive / unarchive a card for the user, then refresh. */
   setArchived(userId: string, itemId: string, poolId: string, archived: boolean): Promise<void>;
   /** FR-203 — load the active pool's next session queue. */
@@ -214,8 +215,10 @@ export function createPrayerStore(
       try {
         await repository.setUserNote(userId, itemId, poolId, note);
         await get().refreshItems(userId);
+        return true;
       } catch (error) {
         set({ itemsError: asAppError(error, PRAYER_FAILURE) });
+        return false;
       }
     },
 
@@ -232,8 +235,10 @@ export function createPrayerStore(
       try {
         await repository.markAnswered(userId, itemId, poolId, testimony);
         await get().refreshItems(userId);
+        return true;
       } catch (error) {
         set({ itemsError: asAppError(error, PRAYER_FAILURE) });
+        return false;
       }
     },
 

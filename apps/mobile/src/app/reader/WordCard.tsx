@@ -33,6 +33,8 @@ export interface WordCardProps {
   readonly mode: WordView;
   readonly onOpenStudy: () => void;
   readonly onPray: () => void;
+  /** FR-506 — add the reader's own mark to this verse. */
+  readonly onMark: () => void;
   readonly onClose: () => void;
 }
 
@@ -46,7 +48,7 @@ function parsingChips(human: string | undefined): string[] {
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1));
 }
 
-export function WordCard({ alignment, englishWord, packId, translationCode, mode, onOpenStudy, onPray, onClose }: WordCardProps) {
+export function WordCard({ alignment, englishWord, packId, translationCode, mode, onOpenStudy, onPray, onMark, onClose }: WordCardProps) {
   const styles = useStyles();
   const { colors } = useTheme();
   const { stores } = useCoreRuntime();
@@ -205,6 +207,9 @@ export function WordCard({ alignment, englishWord, packId, translationCode, mode
         </Pressable>
         <Pressable onPress={onPray} accessibilityRole="button" style={styles.secondary}>
           <Text style={styles.secondaryText}>Pray it</Text>
+        </Pressable>
+        <Pressable onPress={onMark} accessibilityRole="button" accessibilityLabel={`Mark ${reference}`} style={styles.secondary}>
+          <Text style={styles.secondaryText}>Mark it</Text>
         </Pressable>
       </View>
     </View>

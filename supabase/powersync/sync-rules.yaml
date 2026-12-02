@@ -19,6 +19,7 @@ bucket_definitions:
       - SELECT * FROM highlights WHERE user_id = bucket.user_id
       - SELECT * FROM study_notes WHERE user_id = bucket.user_id
       - SELECT * FROM ink_canvases WHERE user_id = bucket.user_id
+      - SELECT * FROM personal_signals WHERE user_id = bucket.user_id
       - SELECT * FROM prayer_item_user_states WHERE user_id = bucket.user_id
       - SELECT * FROM prayer_session_logs WHERE user_id = bucket.user_id
       - SELECT * FROM reading_plan_enrollments WHERE user_id = bucket.user_id

@@ -32,6 +32,7 @@ const BOOLEAN_COLUMNS: ReadonlySet<string> = new Set([
   'user_profiles.e2ee_enabled',
   'study_notes.is_encrypted',
   'ink_canvases.is_encrypted',
+  'personal_signals.is_encrypted',
   'prayer_pools.allow_member_contributions',
   'prayer_item_user_states.is_encrypted',
   'prayer_item_user_states.is_archived',

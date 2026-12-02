@@ -276,7 +276,7 @@ export function SidePanel({ tab, onSelect, onFocus, theme }: SidePanelProps) {
             [
               ['quiet', 'Quiet'],
               ['labelled', 'Labelled'],
-              ['off', 'Off'],
+              ['off', 'Only mine'],
             ] as const
           ).map(([value, label]) => {
             const selected = theme.prefs.signalsStyle === value;

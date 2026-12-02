@@ -3,7 +3,7 @@
 
 import type { SignalCategory, VerseSignal } from '../domain/types';
 
-/** How signs are drawn: quiet margin signs, labelled washes, or none (reading setting). */
+/** How the curated signs are drawn: quiet margin signs, labelled washes, or hidden (the reader's own marks stay). */
 export type SignalsStyle = 'quiet' | 'labelled' | 'off';
 
 /** In quiet style a range longer than this shows its sign on its first verse only. */

@@ -23,6 +23,7 @@ import { PrayerEngineRepository } from '../repositories/prayer-engine-repository
 import { PrayerPoolRepository } from '../repositories/prayer-pool-repository';
 import { ReaderRepository } from '../repositories/reader-repository';
 import { ReadingPlanRepository } from '../repositories/reading-plan-repository';
+import { PersonalSignalsRepository } from '../repositories/personal-signals-repository';
 import { SignalsRepository } from '../repositories/signals-repository';
 import { StudyRefsRepository } from '../repositories/study-refs-repository';
 import { VaultRepository } from '../repositories/vault-repository';
@@ -36,6 +37,7 @@ import { createPrayerStore, type PrayerStore } from '../stores/prayer-store';
 import { createReaderStore, type ReaderStore } from '../stores/reader-store';
 import { createPassagesStore, type PassagesStore } from '../stores/passages-store';
 import { createStoryStore, type StoryStore } from '../stores/story-store';
+import { createPersonalSignalsStore, type PersonalSignalsStore } from '../stores/personal-signals-store';
 import { createSignalsStore, type SignalsStore } from '../stores/signals-store';
 import { createStudyStore, type StudyStore } from '../stores/study-store';
 import { createSyncStore, type SyncStore } from '../stores/sync-store';
@@ -72,6 +74,8 @@ export interface CoreRepositories {
   readonly ink: InkCanvasRepository;
   /** FR-501–FR-505 — Scripture Signals: curated promises, commands, warnings, wisdom; daily promise. */
   readonly signals: SignalsRepository;
+  /** FR-506 — the reader's own marks. */
+  readonly personalSignals: PersonalSignalsRepository;
   /** FR-106 — synchronized audio narration metadata, verse timestamps & local LRU cache. */
   readonly audio: AudioRepository;
 }
@@ -101,6 +105,8 @@ export interface CoreStores {
   readonly audio: AudioStore;
   /** FR-501–FR-505 — Scripture Signals for the open chapter, the tapped verse's cards, daily promise. */
   readonly signals: SignalsStore;
+  /** FR-506 — the reader's own marks, kept apart from the curated signals. */
+  readonly personalSignals: PersonalSignalsStore;
   /** FR-502 — named collections and book-wide lists ("Promises in Romans"). */
   readonly passages: PassagesStore;
   /** FR-508 — the Unfolding Story: eras, and passages in the order they happened. */
@@ -198,6 +204,12 @@ export function initCoreRuntime(options: InitCoreRuntimeOptions): CoreRuntime {
       ...studyRefsOpt,
     }),
     signals: new SignalsRepository({ contentDb: adapters.contentDb }),
+    personalSignals: new PersonalSignalsRepository({
+      userDb: adapters.userDb,
+      crypto: adapters.crypto,
+      cipher: fieldCipher,
+      ...clock,
+    }),
     inductive: new InductiveStudyRepository({
       userDb: adapters.userDb,
       localDevice: adapters.localDevice,
@@ -245,9 +257,22 @@ export function initCoreRuntime(options: InitCoreRuntimeOptions): CoreRuntime {
       emitter: events,
     }),
     signals: createSignalsStore(repositories.signals, repositories.reader),
+    personalSignals: createPersonalSignalsStore(
+      repositories.personalSignals,
+      () => repositories.identity.getOrCreateCurrentUserId(),
+      repositories.reader,
+    ),
     passages: createPassagesStore(repositories.signals, repositories.reader),
     story: createStoryStore(repositories.studyRefs, repositories.reader),
   };
+
+  // FR-506 — a locked note must leave memory, an unlocked or newly synced one must appear.
+  stores.vault.subscribe((state, before) => {
+    if (state.unlocked !== before.unlocked) void stores.personalSignals.getState().reload();
+  });
+  stores.sync.subscribe((state, before) => {
+    if (state.lastSyncedAt !== before.lastSyncedAt) void stores.personalSignals.getState().reload();
+  });
 
   return { adapters, repositories, stores, noteSearch, events };
 }

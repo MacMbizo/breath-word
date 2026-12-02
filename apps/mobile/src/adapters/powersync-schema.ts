@@ -65,6 +65,22 @@ export const userDataSchema = new Schema({
     { indexes: { idx_notes_user_range: ['user_id', 'start_verse_id', 'end_verse_id'] } },
   ),
 
+  personal_signals: new Table(
+    {
+      user_id: column.text,
+      start_verse_id: column.integer,
+      end_verse_id: column.integer,
+      category: column.text,
+      label_payload: column.text,
+      note_payload: column.text,
+      is_encrypted: column.integer,
+      created_at: column.text,
+      updated_at: column.text,
+      deleted_at: column.text,
+    },
+    { indexes: { idx_personal_signals_user_range: ['user_id', 'start_verse_id', 'end_verse_id'] } },
+  ),
+
   ink_canvases: new Table(
     {
       user_id: column.text,

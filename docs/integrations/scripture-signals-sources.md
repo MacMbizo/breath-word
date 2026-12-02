@@ -60,7 +60,8 @@ Checked 2026-11-28 by opening each page.
   places. It does **not** supply a reading order with psalms, and it treats David's years on the run as one event
   ("Reign of Saul"). So:
   - The order, eras and titles are a selection in `tools/pack-builder/data/unfolding-story.txt` (1,173 passages,
-    every verse exactly once). **Owner to review.**
+    every verse exactly once). The owner left the order to these
+    checks (2026-12-02).
   - Dates come from the Theographic event that best matches a passage and covers at least half of it. `= Event` names the
     event where the match is wrong; `= none` leaves the passage undated. About a third of the
     passages are undated.

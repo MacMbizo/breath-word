@@ -167,8 +167,8 @@ export function PoolsScreen() {
   const saveNote = useCallback(
     async (note: string) => {
       if (userId === null || noteTarget === null) return;
-      await runtime.stores.prayer.getState().setNote(userId, noteTarget.itemId, noteTarget.poolId, note);
-      setNoteTarget(null);
+      const saved = await runtime.stores.prayer.getState().setNote(userId, noteTarget.itemId, noteTarget.poolId, note);
+      if (saved) setNoteTarget(null);
     },
     [runtime, userId, noteTarget],
   );
@@ -276,6 +276,7 @@ export function PoolsScreen() {
       />
       <NoteModal
         item={noteTarget}
+        error={itemsError?.userMessage ?? null}
         onClose={() => setNoteTarget(null)}
         onSave={saveNote}
       />
@@ -556,10 +557,12 @@ function JoinPoolModal({
 
 function NoteModal({
   item,
+  error,
   onClose,
   onSave,
 }: {
   item: PrayerPoolItemView | null;
+  error: string | null;
   onClose: () => void;
   onSave: (note: string) => void;
 }) {
@@ -593,6 +596,11 @@ function NoteModal({
             accessibilityLabel="Private note"
             style={[styles.input, styles.noteInput]}
           />
+          {error !== null && (
+            <Text accessibilityRole="alert" style={styles.error}>
+              {error}
+            </Text>
+          )}
           <Pressable onPress={() => onSave(note)} accessibilityRole="button" style={styles.primaryButton}>
             <Text style={styles.primaryButtonText}>Save note</Text>
           </Pressable>

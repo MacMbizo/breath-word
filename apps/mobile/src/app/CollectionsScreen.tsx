@@ -19,6 +19,7 @@ import { FONT_SIZES, MIN_TOUCH_TARGET, RADII, SPACING } from '@breath-and-word/t
 import { useCoreRuntime } from './CoreRuntime';
 import { useNavClearance } from './nav/FloatingNav';
 import { Icon } from './nav/Icon';
+import { PersonalSign } from './reader/PersonalMarks';
 import { SIGNAL_LABELS, SignalSign } from './reader/SignalSign';
 import { useCoreStore } from './useCoreStore';
 import { makeStyles, useTheme } from '../theme/ThemeProvider';
@@ -41,10 +42,12 @@ export function CollectionsScreen() {
   const clearance = useNavClearance();
   const { status, available, collections, bookNumber, bookCounts, error } = useCoreStore(stores.passages);
   const { location } = useCoreStore(stores.reader);
+  const { marks } = useCoreStore(stores.personalSignals);
   const openBook = location?.bookNumber;
 
   useEffect(() => {
     void stores.passages.getState().loadOverview(openBook);
+    void stores.personalSignals.getState().load();
   }, [stores, openBook]);
 
   const categories = bookCounts === null ? [] : SIGNAL_CATEGORY_ORDER.filter((category) => bookCounts[category] > 0);
@@ -54,6 +57,16 @@ export function CollectionsScreen() {
       <Text accessibilityRole="header" style={styles.title}>
         Collections
       </Text>
+      <Pressable
+        onPress={() => router.push({ pathname: '/collections', params: { mine: '1' } })}
+        accessibilityRole="button"
+        accessibilityLabel={`Your marks, ${passages(marks.length)}`}
+        style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+      >
+        <PersonalSign category="CUSTOM" size={22} />
+        <Text style={styles.rowTitle}>Your marks</Text>
+        <Text style={styles.count}>{marks.length}</Text>
+      </Pressable>
       {status === 'idle' && <ActivityIndicator color={colors.accent.primary} />}
       {error !== null && <Text style={styles.lede}>{error.userMessage}</Text>}
       {status === 'ready' && !available && (

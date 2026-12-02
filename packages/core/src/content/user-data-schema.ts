@@ -85,6 +85,21 @@ CREATE TABLE ink_canvases (
 );
 CREATE INDEX idx_ink_user_verse ON ink_canvases(user_id, canonical_verse_id) WHERE deleted_at IS NULL;
 
+CREATE TABLE personal_signals (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    start_verse_id INTEGER NOT NULL,
+    end_verse_id INTEGER NOT NULL,
+    category TEXT NOT NULL,
+    label_payload TEXT,
+    note_payload TEXT,
+    is_encrypted INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT ${NOW_UTC},
+    updated_at TEXT NOT NULL DEFAULT ${NOW_UTC},
+    deleted_at TEXT
+);
+CREATE INDEX idx_personal_signals_user_range ON personal_signals(user_id, start_verse_id, end_verse_id) WHERE deleted_at IS NULL;
+
 CREATE TABLE prayer_pools (
     id TEXT PRIMARY KEY,
     owner_user_id TEXT NOT NULL,

@@ -1,10 +1,10 @@
 # B2: Backend, PowerSync & AI Gateway Architecture
 
 **Document ID:** `B2`  
-**Version:** `1.0.0`  
+**Version:** `1.0.1`  
 **Status:** `Approved`  
 **Owner:** Founder / Architect  
-**Last Updated:** `2026-11-24`  
+**Last Updated:** `2026-12-02`  
 **Related Docs:** `B1`, `B4`, `B6`, `B8` (`ADR-002`, `ADR-004`), `C1`, `C2`, `C4`
 
 ## Purpose & Scope
@@ -51,12 +51,13 @@ flowchart LR
 PowerSync requires a dedicated PostgreSQL publication (`powersync`) and a low-privilege replication role. In addition, server-side triggers guarantee **authoritative timestamps** (preventing client clock skew from breaking LWW) and **cascading soft deletes** (preventing orphaned children when a pool is tombstoned).
 
 ```sql
--- 1. PowerSync Logical Replication Publication (all 11 synced tables from B4 §4.3)
+-- 1. PowerSync Logical Replication Publication (all 12 synced tables from B4 §4.3)
 CREATE PUBLICATION powersync FOR TABLE
     public.user_profiles,
     public.highlights,
     public.study_notes,
     public.ink_canvases,
+    public.personal_signals,             -- added by migration 0005 (FR-506)
     public.prayer_pools,
     public.prayer_pool_members,
     public.prayer_pool_items,
@@ -74,7 +75,7 @@ BEGIN
 END;
 $$;
 
--- Apply to all 11 synced tables (shown for prayer_pools; apply identically to all 11 in migration)
+-- Apply to all 12 synced tables (shown for prayer_pools; apply identically to all 12 in migration)
 CREATE TRIGGER trg_prayer_pools_updated_at
 BEFORE UPDATE ON public.prayer_pools
 FOR EACH ROW EXECUTE FUNCTION public.set_server_updated_at();
@@ -149,6 +150,7 @@ To honor `CON-01` (personal/church cost budget) and `FR-401` (enforceable ground
 
 ## Change Log
 
+- `1.0.1` | `2026-12-02` | Claude | `personal_signals` joins the publication and the timestamp triggers (FR-506).
 - `1.0.0` | `2026-11-24` | Athena | Initial Backend, PowerSync WAL/Triggers, and Stateless AI Gateway architecture.
 
 ## Traceability

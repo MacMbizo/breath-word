@@ -456,6 +456,24 @@ export interface VerseSignal {
   entrySeq: number;
 }
 
+/** FR-506 — the four curated kinds, or the reader's own name for it. */
+export type PersonalSignalCategory = SignalCategory | 'CUSTOM';
+
+/** FR-506 — the reader's own mark on a verse (`personal_signals`, synced; name and note E2EE). */
+export interface PersonalSignal {
+  readonly id: string;
+  readonly startVerseId: number;
+  readonly endVerseId: number;
+  readonly passageReference: string;
+  readonly category: PersonalSignalCategory;
+  /** The reader's own name for a `CUSTOM` mark. */
+  readonly label: string | null;
+  readonly note: string | null;
+  /** The mark has a name or note that cannot be read until the vault is unlocked. */
+  readonly locked: boolean;
+  readonly createdAt: string;
+}
+
 /** A source compilation and the credit every card from it must show (FR-501, B5 §4.4). */
 export interface SignalSourceInfo {
   sourceId: string;

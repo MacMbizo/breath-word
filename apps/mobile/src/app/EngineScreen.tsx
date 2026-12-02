@@ -11,6 +11,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 
 import {
+  isAppError,
   generatePrayerPrompt,
   type PrayerCategory,
   type PrayerPrompt,
@@ -64,6 +65,8 @@ export function EngineScreen({ initialReference, initialText, signal }: EngineSc
   const [stageIndex, setStageIndex] = useState(0);
   const [journal, setJournal] = useState('');
   const [finished, setFinished] = useState(false);
+  /** Why the session was not recorded (the vault may be locked); the journal stays on screen. */
+  const [saveError, setSaveError] = useState<string | null>(null);
   /** Wall-clock seconds spent in the current run, captured on finish. */
   const startedAt = useRef<number | null>(null);
 
@@ -110,13 +113,18 @@ export function EngineScreen({ initialReference, initialText, signal }: EngineSc
     const elapsed =
       startedAt.current === null ? 0 : Math.max(0, Math.round((Date.now() - startedAt.current) / 1000));
     const note = journal.trim();
-    await runtime.repositories.prayerEngine.logSession({
-      userId,
-      framework,
-      durationSeconds: elapsed,
-      ...(note === '' ? {} : { journal: note }),
-    });
-    setFinished(true);
+    setSaveError(null);
+    try {
+      await runtime.repositories.prayerEngine.logSession({
+        userId,
+        framework,
+        durationSeconds: elapsed,
+        ...(note === '' ? {} : { journal: note }),
+      });
+      setFinished(true);
+    } catch (err) {
+      setSaveError(isAppError(err) ? err.userMessage : 'This session could not be saved. Please try again.');
+    }
   }, [userId, framework, journal, runtime]);
 
   return (
@@ -203,6 +211,11 @@ export function EngineScreen({ initialReference, initialText, signal }: EngineSc
                 placeholderTextColor={THEME.text.verseNum}
                 style={[styles.input, styles.multiline]}
               />
+              {saveError !== null && (
+                <Text accessibilityRole="alert" style={styles.muted}>
+                  {saveError}
+                </Text>
+              )}
               <Pressable
                 onPress={() => void finish()}
                 accessibilityRole="button"

@@ -1,9 +1,9 @@
 # S4: Current Backend Setup — Supabase & PowerSync
 
 **Document ID:** `S4`
-**Version:** `1.0.0`
+**Version:** `1.0.1`
 **Status:** `Living`
-**Last Updated:** `2026-11-27`
+**Last Updated:** `2026-12-02`
 **Related Docs:** `S1`, `S2`, `S3`, `B2`, `B4`, `C2`, `C4`, `E1`, `E1-RB`
 
 > Reference for the **current cloud/backend configuration** of Breath & Word: what Supabase
@@ -59,13 +59,14 @@ the hosted ref; migration history was repaired and the remote schema verified to
 | [`0002_triggers_and_powersync.sql`](../../supabase/migrations/0002_triggers_and_powersync.sql) | `CREATE PUBLICATION powersync FOR TABLE` (all 11) so PowerSync can stream changes; `set_server_updated_at()` + `trg_*_updated_at` ×11 (LWW clock); `enforce_pray_count_monotonic()` (`pray_count := GREATEST(old, new)`); `cascade_pool_soft_delete()`; `add_pool_owner_member()` (the **sole** owner-membership provisioner). |
 | [`0003_rls_and_rpcs.sql`](../../supabase/migrations/0003_rls_and_rpcs.sql) | RLS enabled on all 11 tables with the `C4 §4.3` policy matrix; `SECURITY DEFINER` helpers `is_pool_member` / `is_pool_leader_or_owner`; the `share_code_attempts` table (brute-force log); RPCs `join_shared_pool_by_code` and `rotate_pool_share_code`. |
 | [`0004_fix_join_rate_limit_attempt_log.sql`](../../supabase/migrations/0004_fix_join_rate_limit_attempt_log.sql) | Rate-limit fix (`S3 §3.3`): the invalid-code branch **returns** `{"error":"POOL_SHARE_CODE_INVALID"}` so the failed-attempt log commits; `AUTH_REQUIRED` / `POOL_JOIN_RATE_LIMITED` still raise. |
+| [`0005_personal_signals.sql`](../../supabase/migrations/0005_personal_signals.sql) | `personal_signals` (FR-506): table, index, timestamp trigger, RLS, publication. **Not yet applied to the hosted project.** |
 
-Local verification: `supabase db reset` applies all four migrations + `seed.sql` cleanly.
-`supabase test db` runs the 34 pgTAP assertions in `rls_and_rpcs.test.sql` — **PASS**.
+Local verification: all five migrations apply cleanly.
+`supabase test db` runs the 38 pgTAP assertions in `rls_and_rpcs.test.sql` — **PASS**.
 
-### 2.3 The 11 synced tables
+### 2.3 The 12 synced tables
 
-`user_profiles` · `highlights` · `study_notes` · `ink_canvases` ·
+`user_profiles` · `highlights` · `study_notes` · `ink_canvases` · `personal_signals` ·
 `prayer_item_user_states` · `prayer_session_logs` · `reading_plan_enrollments` ·
 `reading_progress` · `prayer_pool_members` · `prayer_pools` · `prayer_pool_items`
 
@@ -130,7 +131,7 @@ instance and live two-device sync is verified (`G3 v1.0.42`).
 ### 3.2 The two sync buckets (`C2 §4.1`)
 
 - **`user_private`** — everything owned strictly by the authenticated user:
-  `user_profiles`, `highlights`, `study_notes`, `ink_canvases`, `prayer_item_user_states`,
+  `user_profiles`, `highlights`, `study_notes`, `ink_canvases`, `personal_signals`, `prayer_item_user_states`,
   `prayer_session_logs`, `reading_plan_enrollments`, `reading_progress`, `prayer_pool_members`
   (the user's own membership rows).
 - **`joined_pools`** — parameterised by the pools the user belongs to (as OWNER/LEADER/MEMBER):
@@ -183,6 +184,9 @@ All Phase-2 provisioning and live device exit-gate checks are **complete** (`G3 
 - [x] Hosted Supabase Auth enabled and JWT audience configured (`authenticated`, `S3 §4.5`).
 - [x] Two-device pool sync round-trip verified end-to-end.
 - [x] Two devices sharing a `SHARED` pool end-to-end verified.
+
+**Waiting for the owner (FR-506):** apply migration `0005` to the hosted Supabase project, then deploy `sync-rules.yaml` to
+PowerSync Cloud, in that order (`C2` §4.2). Until then a signed-in device that writes a mark holds its uploads back; nothing is lost.
 
 Remaining pre-TestFlight / Phase-3+ backend items:
 - Add **Sign in with Apple** before any iPad TestFlight (`C4 §4.1`).

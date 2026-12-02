@@ -57,6 +57,11 @@ async function seedAllTables(userId: string): Promise<void> {
     [userId],
   );
   await userDb.execute(
+    `INSERT INTO personal_signals (id, user_id, start_verse_id, end_verse_id, category)
+     VALUES ('ps1', ?, 45008028, 45008028, 'PROMISE')`,
+    [userId],
+  );
+  await userDb.execute(
     `INSERT INTO prayer_pools (id, owner_user_id, title, category)
      VALUES ('p1', ?, 'Family', 'FAMILY')`,
     [userId],
@@ -133,13 +138,14 @@ describe('IdentityRepository.migrateGuestToAccount (C4 §4.1 step 1, FR-206)', (
     expect(report.guestUserId).toBe(GUEST);
     expect(report.authUserId).toBe(ACCOUNT);
     expect(report.migratedAt).toBe(new Date(FIXED_NOW).toISOString());
-    expect(report.totalMigrated).toBe(11);
+    expect(report.totalMigrated).toBe(12);
 
     for (const [table, column] of [
       ['user_profiles', 'id'],
       ['highlights', 'user_id'],
       ['study_notes', 'user_id'],
       ['ink_canvases', 'user_id'],
+      ['personal_signals', 'user_id'],
       ['prayer_pools', 'owner_user_id'],
       ['prayer_pool_members', 'user_id'],
       ['prayer_pool_items', 'created_by_user_id'],

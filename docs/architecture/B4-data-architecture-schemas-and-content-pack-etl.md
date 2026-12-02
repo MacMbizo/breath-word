@@ -1,7 +1,7 @@
 # B4: Data Architecture, Schemas & Content Pack ETL
 
 **Document ID:** `B4`  
-**Version:** `1.1.4`  
+**Version:** `1.1.5`  
 **Status:** `Approved (Gate 1 Baseline)`  
 **Owner:** Founder / Architect  
 **Last Updated:** `2026-12-02`  
@@ -497,6 +497,22 @@ CREATE TABLE ink_canvases (
 );
 CREATE INDEX idx_ink_user_verse ON ink_canvases(user_id, canonical_verse_id) WHERE deleted_at IS NULL;
 
+-- FR-506: the reader's own marks on verses (migration 0005)
+CREATE TABLE personal_signals (
+    id uuid PRIMARY KEY,
+    user_id uuid NOT NULL,
+    start_verse_id integer NOT NULL,
+    end_verse_id integer NOT NULL,
+    category text NOT NULL,              -- 'PROMISE' | 'COMMAND' | 'WARNING' | 'WISDOM' | 'CUSTOM'
+    label_payload text,                  -- The reader's own name for a CUSTOM mark: plaintext or e2ee:v1:...
+    note_payload text,                   -- Plaintext or e2ee:v1:... envelope
+    is_encrypted boolean NOT NULL DEFAULT false,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    deleted_at timestamptz
+);
+CREATE INDEX idx_personal_signals_user_range ON personal_signals(user_id, start_verse_id, end_verse_id) WHERE deleted_at IS NULL;
+
 -- Forward-thinking Shared & Private Prayer Pools
 CREATE TABLE prayer_pools (
     id uuid PRIMARY KEY,
@@ -854,6 +870,7 @@ flowchart LR
 
 ## Change Log
 
+- `1.1.5` | `2026-12-02` | Claude | §4.3: synced table `personal_signals` (FR-506).
 - `1.1.4` | `2026-12-02` | Claude | `study_refs` 1.1.0: `story_sequence` holds the whole Bible, gains the `RETELLING` kind and drops `parallels_json`.
 - `1.1.3` | `2026-12-02` | Claude | `study_refs` 1.0.0 adds `story_eras` and `story_sequence` (FR-508).
 - `1.1.2` | `2026-12-02` | Claude | `study_signals` 0.7.1 adds `signal_circumstance_headings` (FR-503): headings keep the reviewed order, not the source's; older packs fall back to source order.
