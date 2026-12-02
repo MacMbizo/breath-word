@@ -19,7 +19,8 @@ export type IconName =
   | 'observe'
   | 'sketch'
   | 'capture'
-  | 'check';
+  | 'check'
+  | 'place';
 
 const GLYPHS: Record<IconName, readonly string[]> = {
   read: ['M12 6.5C10 5 7 4.5 3.5 5v13c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5Z', 'M12 6.5v13'],
@@ -37,6 +38,7 @@ const GLYPHS: Record<IconName, readonly string[]> = {
   next: ['M9 5l7 7-7 7'],
   close: ['M6 6l12 12M18 6 6 18'],
   check: ['M5 12.5l4.5 4.5L19 7.5'],
+  place: ['M12 21s-6.5-6-6.5-11.2a6.5 6.5 0 0 1 13 0C18.5 15 12 21 12 21Z', 'M12 7.6a2.3 2.3 0 1 0 0 4.6a2.3 2.3 0 1 0 0-4.6Z'],
   guide: ['M12 3v18', 'M12 6h6.5l2 2-2 2H12', 'M12 12H5.5l-2 2 2 2H12'],
   observe: ['M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z', 'M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6Z'],
   sketch: ['M4 20c3-1 4-4 7-4s3 3 6 3 3-2 3-2', 'M14.5 4.5l3 3L10 15l-3.5.5.5-3.5Z'],

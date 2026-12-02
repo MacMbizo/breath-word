@@ -1,6 +1,7 @@
 export * from './domain/types';
 export * from './domain/books';
 export * from './domain/bbcccvvv';
+export * from './domain/story-years';
 export * from './domain/strongs';
 export * from './domain/verse-alignment';
 export * from './domain/word-alignment';

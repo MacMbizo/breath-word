@@ -16,6 +16,8 @@ import { parseOpenBibleCrossReferences } from './datasets/openbible';
 import { chapterExtents, defaultReadingPlans } from './datasets/reading-plans';
 import { parseStepLexicon, parseStepTaggedText } from './datasets/stepbible';
 import { parseTheographic } from './datasets/theographic';
+import { parseUnfoldingStory } from './datasets/unfolding-story';
+import { DatabaseSync } from './node-sqlite';
 import { EXEGESIS_PACK_ID, type ExegesisPackSource } from './exegesis-pack';
 import { readingsCsv } from './datasets/signal-parts';
 import { partsReviewCsv, studySignalsSourceFromFiles } from './signals-source';
@@ -27,7 +29,7 @@ export const STEPBIBLE_ATTRIBUTION =
 
 export const STUDY_REFS_ATTRIBUTION =
   'Cross-references from OpenBible.info (CC BY 4.0, https://creativecommons.org/licenses/by/4.0/). ' +
-  'People and places from Theographic Bible Metadata by Robert Rouse (CC BY-SA 4.0), with summaries ' +
+  'People, places and story dates from Theographic Bible Metadata by Robert Rouse (CC BY-SA 4.0), with summaries ' +
   "from Easton's Bible Dictionary (public domain). This pack is shared under CC BY-SA 4.0 (ShareAlike) — " +
   'https://creativecommons.org/licenses/by-sa/4.0/';
 
@@ -77,10 +79,13 @@ export function studyRefsSourceFromFiles(
   theographicDir: string | undefined,
   contentVersion: string,
   builtAt: string,
+  /** FR-508: the order (`data/unfolding-story.txt`) and a KJV translation pack for the psalm titles. */
+  storyFiles?: { readonly list: string; readonly kjvPack: string },
 ): StudyRefsPackSource {
   const crossReferences = openBiblePath !== undefined ? parseOpenBibleCrossReferences(read(openBiblePath)) : [];
   let entities: StudyRefsPackSource['entities'] = [];
   let readingPlans: StudyRefsPackSource['readingPlans'] = [];
+  let story: StudyRefsPackSource['story'] = [];
   if (theographicDir !== undefined) {
     const verses = JSON.parse(read(join(theographicDir, 'verses.json'))) as {
       id: string;
@@ -95,6 +100,16 @@ export function studyRefsSourceFromFiles(
     readingPlans = defaultReadingPlans(
       chapterExtents(verses.map((verse) => Number(verse.fields.verseID)).filter((id) => Number.isFinite(id))),
     );
+    if (storyFiles !== undefined) {
+      story = parseUnfoldingStory(read(storyFiles.list), {
+        events: JSON.parse(read(join(theographicDir, 'events.json'))),
+        books: JSON.parse(read(join(theographicDir, 'books.json'))),
+        verses,
+        entities,
+        crossReferences,
+        psalmTitles: psalmTitlesFromPack(storyFiles.kjvPack),
+      });
+    }
   }
   return {
     metadata: {
@@ -109,13 +124,34 @@ export function studyRefsSourceFromFiles(
     crossReferences,
     entities,
     readingPlans,
+    story,
   };
+}
+
+/** The psalms' own titles, stored as a heading on verse 1 of each titled psalm. */
+function psalmTitlesFromPack(path: string): Map<number, string> {
+  const db = new DatabaseSync(path, { readOnly: true });
+  try {
+    const rows = db.prepare('SELECT chapter, content_json FROM verses WHERE book_number = 19 AND verse = 1').all() as {
+      chapter: number;
+      content_json: string;
+    }[];
+    return new Map(
+      rows.flatMap((row) => {
+        const heading = (JSON.parse(row.content_json) as { type: string; text?: string }[]).find((node) => node.type === 'heading');
+        return heading?.text === undefined ? [] : [[row.chapter, heading.text.trim()] as const];
+      }),
+    );
+  } finally {
+    db.close();
+  }
 }
 
 const USAGE = `Usage:
   parse-datasets exegesis   --tagnt <file> [--tagnt <file>…] --tahot <file> [--tahot <file>…]
                             [--tbesg <file>] [--tbesh <file>] --out <source.json> [--content-version <v>]
   parse-datasets study-refs [--openbible <cross_references.txt>] [--theographic <dir>]
+                            [--story <unfolding-story.txt> --kjv-pack <trans_kjv.sqlite>]
                             --out <source.json> [--content-version <v>]
   parse-datasets signals    --clarke <clarke.html> [--spurgeon <checkbook.txt>]
                             [--nave <NavesTopicalDictionary.csv> --verses <translation.json.gz>]
@@ -218,11 +254,20 @@ export function main(argv: readonly string[]): void {
     return;
   }
 
-  const source = studyRefsSourceFromFiles(one('--openbible'), one('--theographic'), contentVersion, builtAt);
+  const storyList = one('--story');
+  const kjvPack = one('--kjv-pack');
+  const source = studyRefsSourceFromFiles(
+    one('--openbible'),
+    one('--theographic'),
+    contentVersion,
+    builtAt,
+    storyList !== undefined && kjvPack !== undefined ? { list: storyList, kjvPack } : undefined,
+  );
   writeFileSync(out, JSON.stringify(source));
   process.stdout.write(
     `parse-datasets: ${source.crossReferences.length} cross-references, ${source.entities.length} factbook entities, ` +
-      `${source.readingPlans?.length ?? 0} reading plans -> ${out}\n`,
+      `${source.readingPlans?.length ?? 0} reading plans, ` +
+      `${(source.story ?? []).reduce((n, era) => n + era.items.length, 0)} story passages -> ${out}\n`,
   );
 }
 

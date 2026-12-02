@@ -563,3 +563,36 @@ export interface DailyPromise {
   reflection: string;
   source: SignalSourceInfo;
 }
+
+/** FR-508 — an era on the Unfolding Story's timeline. */
+export interface StoryEra {
+  readonly eraId: string;
+  readonly title: string;
+  readonly shortTitle: string;
+  /** "approx. 1095–975 BC", from the earliest and latest dated passage; `null` when none is dated. */
+  readonly years: string | null;
+}
+
+/** STORY = the narrative; PSALM = placed by its own title; WRITING = a prophet or wisdom book; LETTER. */
+export type StoryItemKind = 'STORY' | 'PSALM' | 'WRITING' | 'LETTER';
+
+export interface StoryItem {
+  readonly itemId: number;
+  readonly eraId: string;
+  readonly title: string;
+  readonly kind: StoryItemKind;
+  readonly startVerseId: number;
+  readonly endVerseId: number;
+  readonly passageReference: string;
+  /** Always approximate ("approx. …"); `null` when the source dates no such event. */
+  readonly years: string | null;
+  /** The source's event the years come from. */
+  readonly dateBasis: string | null;
+  readonly place: { readonly entityId: string; readonly name: string } | null;
+  /** PSALM: the psalm's own title, which is why it stands here. */
+  readonly placedBy: string | null;
+  /** Said where the placing is open. */
+  readonly note: string | null;
+  /** The other Gospels' accounts of the same event. */
+  readonly parallels: readonly { readonly startVerseId: number; readonly passageReference: string }[];
+}

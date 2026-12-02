@@ -245,6 +245,30 @@ CREATE TABLE reading_plan_days (
     FOREIGN KEY (plan_id) REFERENCES reading_plans(plan_id) ON DELETE CASCADE
 );
 CREATE INDEX idx_plan_days ON reading_plan_days(plan_id, day_number, sequence_order);
+
+CREATE TABLE story_eras (
+    era_id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    short_title TEXT NOT NULL,
+    sort_order INTEGER NOT NULL
+);
+
+CREATE TABLE story_sequence (
+    item_id INTEGER PRIMARY KEY,
+    era_id TEXT NOT NULL REFERENCES story_eras(era_id),
+    title TEXT NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('STORY', 'PSALM', 'WRITING', 'LETTER')),
+    start_verse_id INTEGER NOT NULL,
+    end_verse_id INTEGER NOT NULL,
+    start_year INTEGER,
+    end_year INTEGER,
+    date_basis TEXT,
+    place_entity_id TEXT REFERENCES factbook_entities(entity_id),
+    placed_by TEXT,
+    note TEXT,
+    parallels_json TEXT NOT NULL DEFAULT '[]'
+);
+CREATE INDEX idx_story_era ON story_sequence(era_id, item_id);
 `.trim();
 
 /**

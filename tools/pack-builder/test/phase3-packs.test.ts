@@ -218,6 +218,7 @@ describe('study_refs pack builder (P3-09)', () => {
       verseLinkCount: 7,
       readingPlanCount: 1,
       readingPlanDayCount: 2,
+      storyItemCount: 0,
     });
     const db = new DatabaseSync(path, { readOnly: true });
     try {

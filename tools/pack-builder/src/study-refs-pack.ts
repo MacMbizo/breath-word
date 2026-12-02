@@ -82,12 +82,42 @@ export interface ReadingPlanInput {
   days: ReadingPlanDayInput[];
 }
 
+/** STORY = the narrative; PSALM = placed by its own title; WRITING = a prophet or wisdom book; LETTER. */
+export type StoryItemKind = 'STORY' | 'PSALM' | 'WRITING' | 'LETTER';
+
+export interface StoryItemInput {
+  title: string;
+  kind: StoryItemKind;
+  startVerseId: number;
+  endVerseId: number;
+  /** Ordinary years: negative = BC, never 0. Always approximate. */
+  startYear?: number;
+  endYear?: number;
+  /** The source's event the years come from. */
+  dateBasis?: string;
+  placeEntityId?: string;
+  /** PSALM: the psalm's own title. */
+  placedBy?: string;
+  note?: string;
+  /** The other Gospels' accounts. */
+  parallels?: { startVerseId: number; endVerseId: number }[];
+}
+
+/** FR-508: an era of the Unfolding Story with its passages in order. */
+export interface StoryEraInput {
+  eraId: string;
+  title: string;
+  shortTitle: string;
+  items: StoryItemInput[];
+}
+
 /** Normalized, dependency-free input to the study-refs pack builder. */
 export interface StudyRefsPackSource {
   metadata: PackMetadataInput;
   crossReferences: CrossReferenceInput[];
   entities: FactbookEntityInput[];
   readingPlans?: ReadingPlanInput[];
+  story?: StoryEraInput[];
 }
 
 export interface StudyRefsPackBuildStats {
@@ -96,6 +126,7 @@ export interface StudyRefsPackBuildStats {
   verseLinkCount: number;
   readingPlanCount: number;
   readingPlanDayCount: number;
+  storyItemCount: number;
 }
 
 function text(value: unknown, where: string): string {
@@ -233,7 +264,41 @@ export function buildStudyRefsPackDatabase(
     };
   });
 
-  assertShareAlike(source.metadata, entities.length);
+  const story = array<StoryEraInput>(source.story ?? [], 'story').map((era, e) => ({
+    eraId: text(era.eraId, `story[${e}].eraId`),
+    title: text(era.title, `story[${e}].title`),
+    shortTitle: text(era.shortTitle, `story[${e}].shortTitle`),
+    items: array<StoryItemInput>(era.items, `story[${e}].items`).map((item, i) => {
+      const at = `story[${e}].items[${i}]`;
+      const start = verseId(item.startVerseId, `${at}.startVerseId`);
+      const end = verseId(item.endVerseId, `${at}.endVerseId`);
+      if (end < start) throw packSourceInvalid(`${at}: endVerseId precedes startVerseId.`);
+      if (item.placeEntityId !== undefined && !seenEntities.has(item.placeEntityId)) {
+        throw packSourceInvalid(`${at}.placeEntityId "${item.placeEntityId}" is not in the Factbook.`);
+      }
+      const from = item.startYear ?? null;
+      const to = item.endYear ?? from;
+      if (from !== null && (from === 0 || to === 0 || to! < from || optionalText(item.dateBasis) === null)) {
+        throw packSourceInvalid(`${at}: a date needs its source's event, no year 0, and an end that is not before its start.`);
+      }
+      return {
+        title: text(item.title, `${at}.title`),
+        kind: item.kind,
+        start,
+        end,
+        from,
+        to,
+        dateBasis: optionalText(item.dateBasis),
+        place: item.placeEntityId ?? null,
+        placedBy: optionalText(item.placedBy),
+        note: optionalText(item.note),
+        parallelsJson: JSON.stringify((item.parallels ?? []).map((p) => [p.startVerseId, p.endVerseId])),
+      };
+    }),
+  }));
+
+  // The story's dates are Theographic's too, so it carries the same ShareAlike duty.
+  assertShareAlike(source.metadata, entities.length + story.length);
 
   rmSync(sqlitePath, { force: true });
   const db = new DatabaseSync(sqlitePath);
@@ -280,6 +345,22 @@ export function buildStudyRefsPackDatabase(
       }
     }
 
+    const insertEra = db.prepare('INSERT INTO story_eras (era_id, title, short_title, sort_order) VALUES (?, ?, ?, ?)');
+    const insertStory = db.prepare(
+      `INSERT INTO story_sequence
+         (item_id, era_id, title, kind, start_verse_id, end_verse_id, start_year, end_year, date_basis,
+          place_entity_id, placed_by, note, parallels_json)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    );
+    let storyItemCount = 0;
+    for (const [index, era] of story.entries()) {
+      insertEra.run(era.eraId, era.title, era.shortTitle, index + 1);
+      for (const i of era.items) {
+        storyItemCount += 1;
+        insertStory.run(storyItemCount, era.eraId, i.title, i.kind, i.start, i.end, i.from, i.to, i.dateBasis, i.place, i.placedBy, i.note, i.parallelsJson);
+      }
+    }
+
     db.exec('COMMIT');
 
     verifyPackDatabase(db, source.metadata);
@@ -299,6 +380,7 @@ export function buildStudyRefsPackDatabase(
       verseLinkCount,
       readingPlanCount: plans.length,
       readingPlanDayCount,
+      storyItemCount,
     };
   } catch (error) {
     closeAndDiscard(db, sqlitePath);

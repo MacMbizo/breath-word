@@ -1,0 +1,343 @@
+# FR-508 Unfolding Story: the passages, in the order the story happened.
+#
+#   @ ERA_ID | Era title | Short label for the timeline
+#   GEN 1:1-2:3 | Our plain title | Place name (optional)
+#   + PSA 142 | … | a psalm whose own title names the moment above it
+#   * AMO 1-9 | … | a prophet or wisdom book, at the moment it belongs to
+#   ~ GAL 1-6 | … | a letter, at the time it was written
+#
+# Nothing here is a date: the builder takes every date from Theographic's events, checks each place
+# name against the Factbook places that passage mentions, and refuses a psalm ("+") unless the psalm
+# has a title and OpenBible cross-references tie it to the passage it sits under. "!" before a note
+# says where the placing is open. "=" names the Theographic event to date a passage by, where the automatic
+# match is wrong; "= none" leaves it undated. Not every chapter is here: laws, lists and most parallel accounts
+# are left to the canonical reader.
+
+@ BEGINNINGS | Beginnings | Beginnings
+GEN 1:1-2:3 | God makes the heavens and the earth
+GEN 2:4-25 | The garden in Eden
+GEN 3 | The fall
+GEN 4:1-16 | Cain and Abel
+GEN 6:8-7:5 | Noah builds the ark
+GEN 7:6-8:19 | The flood | Ararat
+GEN 8:20-9:17 | God's covenant with Noah
+GEN 11:1-9 | The tower of Babel
+
+@ PATRIARCHS | Abraham to Joseph | Abraham
+GEN 11:31-12:9 | Abram is called | Haran
+GEN 13 | Abram and Lot part | Hebron
+GEN 14:17-24 | Melchizedek blesses Abram | Salem
+GEN 15 | God's covenant with Abram
+GEN 16 | Hagar and Ishmael
+GEN 17 | The sign of the covenant
+GEN 18:1-15 | The visitors at Mamre
+GEN 18:16-19:29 | Sodom is destroyed | Sodom
+GEN 21:1-21 | Isaac is born
+GEN 22:1-19 | The offering of Isaac | Moriah
+GEN 24 | A wife for Isaac
+GEN 25:19-34 | Jacob and Esau
+GEN 27:1-40 | The stolen blessing
+GEN 28:10-22 | Jacob's dream at Bethel | Bethel
+GEN 29:1-30 | Jacob, Leah and Rachel | Haran
+GEN 32:22-32 | Jacob wrestles until daybreak | Peniel
+GEN 33 | Jacob and Esau meet again
+GEN 37 | Joseph is sold | Dothan
+GEN 39 | Joseph in Potiphar's house | Egypt
+GEN 40 | Dreams in the prison
+GEN 41 | Joseph before Pharaoh | Egypt
+GEN 42 | The brothers come to buy grain | Egypt
+GEN 43-44 | The second journey
+GEN 45 | Joseph makes himself known | Egypt
+GEN 46:1-7 | Jacob goes down to Egypt | Beersheba
+GEN 50:15-26 | "God meant it unto good" | Egypt
+* JOB 1-42 | Job | Uz
+
+@ EXODUS | Out of Egypt | Exodus
+EXO 1 | Slaves in Egypt | Egypt
+EXO 2 | Moses is drawn out of the water
+EXO 3 | The burning bush | Horeb
+EXO 4:1-17 | Moses is sent
+EXO 5 | "Let my people go"
+EXO 7:14-25 | The waters turned to blood | Egypt
+EXO 12:1-42 | The Passover | Egypt
+EXO 14 | Through the sea
+EXO 15:1-21 | The song of Moses
+EXO 16 | Bread from heaven | Sinai
+EXO 17:1-7 | Water from the rock | Rephidim
+EXO 19 | Israel at Sinai | Mount Sinai
+EXO 20:1-21 | The Ten Commandments
+EXO 24 | The covenant is sealed | Mount Sinai
+EXO 32 | The golden calf
+EXO 33:7-34:9 | Moses sees God's goodness | Mount Sinai
+EXO 40:16-38 | The tabernacle is raised
+NUM 13:17-14:25 | The spies and the people's fear | Hebron
+* PSA 90 | A prayer of Moses
+NUM 20:1-13 | The water of Meribah | Meribah
+NUM 21:4-9 | The bronze serpent
+DEU 6:1-15 | "Hear, O Israel"
+DEU 30:11-20 | "Choose life"
+DEU 34 | Moses dies | Mount Nebo
+
+@ LAND | The land and the judges | Judges
+JOS 1 | "Be strong and of a good courage"
+JOS 2 | Rahab hides the spies | Jericho
+JOS 3 | Crossing the Jordan | Jordan
+JOS 6 | Jericho falls | Jericho
+JOS 24:1-28 | "As for me and my house" | Shechem
+JDG 2:6-23 | A generation that forgot
+JDG 4 | Deborah and Barak | Kedesh
+JDG 5 | The song of Deborah
+JDG 6 | Gideon is called | Ophrah
+JDG 7 | Gideon's three hundred
+JDG 13 | Samson is born | Zorah
+JDG 16 | Samson and Delilah | Gaza
+RUT 1 | Ruth stays with Naomi | Moab
+RUT 2 | In the field of Boaz | Bethlehem
+RUT 3 | At the threshing floor
+RUT 4 | Boaz redeems | Bethlehem
+1SA 1 | Hannah prays for a son | Shiloh
+1SA 2:1-11 | Hannah's song
+1SA 3 | Samuel hears the LORD | Shiloh
+1SA 4 | The ark is taken | Shiloh
+1SA 7:2-17 | "Hitherto hath the LORD helped us" | Mizpah
+1SA 8 | Israel asks for a king | Ramah
+
+@ DAVID | Saul and David | David
+1SA 9:1-10:16 | Saul is anointed
+1SA 10:17-27 | Saul is made king | Mizpah
+1SA 13 | Saul will not wait | Gilgal
+1SA 15 | Saul is rejected | Gilgal
+1SA 16 | David is anointed | Bethlehem
+1SA 17 | David and Goliath | Valley of Elah
+1SA 18 | Saul grows jealous
+1SA 19:1-17 | Saul sends men to kill David
++ PSA 59 | Written when they watched the house
+1SA 19:18-24 | David flees to Samuel | Naioth
+1SA 20 | David and Jonathan
+1SA 21:1-9 | The holy bread at Nob | Nob
+1SA 21:10-15 | David among the Philistines | Gath
++ PSA 56 | Written when the Philistines took him in Gath
++ PSA 34 | Written when he changed his behaviour before Abimelech
+1SA 22:1-2 | The cave of Adullam | Adullam
++ PSA 142 | Written inside the cave | ! The title says only "the cave". It may be Adullam (here) or the cave at En-gedi (1 Samuel 24).
++ PSA 57 | Written when he fled from Saul in the cave | ! The title says only "the cave". It may be Adullam (here) or the cave at En-gedi (1 Samuel 24).
+1SA 22:3-23 | Doeg and the priests of Nob | Gibeah
++ PSA 52 | Written when Doeg told Saul
+1SA 23:1-13 | David saves Keilah | Keilah
+1SA 23:14-18 | David in the wilderness | Ziph
++ PSA 63 | Written in the wilderness of Judah | ! The title names the wilderness of Judah, not the year. It may also belong to David's flight from Absalom (2 Samuel 15).
+1SA 23:19-29 | The Ziphites betray him | Ziph
++ PSA 54 | Written when the Ziphites told Saul
+1SA 24 | David spares Saul | Engedi
+1SA 25 | Abigail | Carmel
+1SA 26 | David spares Saul again | Ziph
+1SA 28 | Saul at Endor | En-dor
+1SA 30 | Ziklag is burned | Ziklag
+1SA 31 | Saul and Jonathan die | Mount Gilboa
+2SA 1 | "How are the mighty fallen" | Ziklag
+2SA 2:1-11 | David is king in Hebron | Hebron
+2SA 5:1-12 | David takes Jerusalem | Jerusalem
+2SA 6 | The ark comes to the city
+2SA 7 | God's promise to David
+2SA 8 | David's victories | Zobah
++ PSA 60 | Written when he fought Aram and Edom
+2SA 9 | Kindness to Mephibosheth | Lo-debar
+2SA 11:1-12:14 | Bathsheba, and Nathan's word
++ PSA 51 | Written when Nathan came to him
+2SA 12:15-25 | The child dies; Solomon is born
+2SA 15 | David flees from Absalom | Mount of Olives
++ PSA 3 | Written when he fled from Absalom
+2SA 16:1-14 | Shimei curses David | Bahurim
+2SA 18 | Absalom dies
+2SA 19:1-15 | The king returns
+2SA 22 | David's song of deliverance
++ PSA 18 | The same song, in the Psalms
+2SA 24 | The threshing floor of Araunah
+1KI 1:28-53 | Solomon is made king | Gihon
+1KI 2:1-12 | David dies
+
+@ KINGS | Solomon and the kings | Kings
+1KI 3 | Solomon asks for wisdom | Gibeon
+* PRO 1-31 | Proverbs
+1KI 6 | The temple is built
+1KI 8:1-53 | The temple is dedicated | Jerusalem
+1KI 10:1-13 | The queen of Sheba | Sheba
+1KI 11:1-13 | Solomon's heart turns away
+1KI 12:1-24 | The kingdom divides | Shechem
+1KI 12:25-33 | Golden calves at Bethel and Dan | Bethel
+1KI 17 | Elijah and the widow | Zarephath
+1KI 18 | Fire on Carmel | Mount Carmel
+1KI 19 | The still small voice | Horeb
+1KI 21 | Naboth's vineyard | Jezreel
+2KI 2:1-14 | Elijah is taken up | Jordan
+2KI 4:8-37 | The woman of Shunem | Shunem
+2KI 5 | Naaman is healed | Jordan | = Prophecies of Elisha
+2KI 14:23-29 | Jeroboam the second | Samaria
+* JON 1-4 | Jonah | Nineveh
+* JOL 1-3 | Joel
+* AMO 1-9 | Amos | Tekoa
+* HOS 1-14 | Hosea
+2KI 15:1-7 | King Uzziah, also called Azariah
+* ISA 6 | "In the year that king Uzziah died"
+* MIC 1-7 | Micah | Samaria
+2KI 16 | King Ahaz | Damascus
+* ISA 7 | A sign for Ahaz
+2KI 17:1-23 | Israel is carried away | Samaria
+2KI 18 | Hezekiah and the Assyrian army | Lachish
+2KI 19 | Hezekiah prays | Jerusalem
+2KI 20 | Hezekiah is healed | Babylon
+* ISA 40 | "Comfort ye my people"
+2KI 21:1-18 | King Manasseh
+* NAM 1-3 | Nahum | Nineveh
+2KI 22 | The book of the law is found
+2KI 23:1-30 | Josiah turns the people back | Megiddo
+* JER 1 | Jeremiah is called | Anathoth
+* ZEP 1-3 | Zephaniah
+* HAB 1-3 | Habakkuk
+
+@ EXILE | Exile in Babylon | Exile
+2KI 24:1-7 | Babylon comes
+* JER 36 | The king burns the scroll
+DAN 1 | Daniel is taken to Babylon | Babylon
+DAN 2 | Nebuchadnezzar's dream
+2KI 24:8-17 | Jehoiachin is taken | Babylon
+* JER 29:1-14 | A letter to the exiles | Babylon
+* EZK 1 | Ezekiel's vision by the river Chebar
+2KI 25:1-21 | Jerusalem falls | Jerusalem | = Fall of Jerusalem
+* LAM 1-5 | Lamentations
+JER 40:1-41:18 | Gedaliah is killed | Mizpah
+* OBA 1:1-21 | Obadiah
+DAN 3 | The fiery furnace | Dura
+* EZK 37:1-14 | The valley of dry bones
+DAN 4 | Nebuchadnezzar is humbled
+DAN 5 | The writing on the wall
+DAN 6 | Daniel in the lions' den
+
+@ RETURN | The return | Return
+EZR 1 | Cyrus sends the exiles home | Jerusalem
+EZR 3 | The foundation is laid | Jerusalem
+EZR 4:1-24 | The work is stopped | Jerusalem
+EZR 5 | The work begins again
+* HAG 1-2 | Haggai
+* ZEC 1-14 | Zechariah
+EZR 6:13-22 | The temple is finished
+EST 1:1-2:18 | Esther becomes queen | Susa | ! Theographic dates Esther under Darius. Many historians place it later, under Xerxes.
+EST 3-4 | "For such a time as this" | Susa
+EST 5-7 | Esther speaks to the king
+EST 8:3-9:19 | The Jews are delivered | Susa
+EZR 7:1-10 | Ezra goes to Jerusalem | Babylonia
+NEH 1 | Nehemiah prays | Jerusalem
+NEH 2 | Nehemiah sees the broken walls | Jerusalem
+NEH 4 | Building with a sword at the side
+NEH 8 | Ezra reads the law | = none
+* MAL 1-4 | Malachi
+
+@ JESUS | The life of Jesus | Jesus
+LUK 1:5-25 | An angel speaks to Zacharias
+LUK 1:26-38 | An angel speaks to Mary | Nazareth
+LUK 1:39-56 | Mary and Elisabeth
+LUK 1:57-80 | John is born
+MAT 1:18-25 | An angel speaks to Joseph
+LUK 2:1-20 | Jesus is born | Bethlehem
+LUK 2:21-38 | Simeon and Anna | Jerusalem
+MAT 2:1-12 | The wise men | Bethlehem
+MAT 2:13-23 | Into Egypt and back | Egypt
+LUK 2:41-52 | The boy Jesus in the temple | Jerusalem
+MAT 3:1-12 | John the Baptist | Jordan
+MAT 3:13-17 | Jesus is baptised | Jordan
+MAT 4:1-11 | Jesus is tempted
+JHN 1:35-51 | The first disciples
+JHN 2:1-11 | Water into wine | Cana
+JHN 3:1-21 | Nicodemus comes by night
+JHN 4:5-42 | The woman at the well | Sychar
+LUK 4:16-30 | Rejected at Nazareth | Nazareth
+LUK 5:1-11 | "From henceforth thou shalt catch men"
+MRK 1:21-28 | Authority in the synagogue | Capernaum
+MRK 2:1-12 | The man let down through the roof | Capernaum
+JHN 5:1-47 | The pool of Bethesda | Bethesda
+MAT 5 | The Sermon on the Mount: blessed
+MAT 6 | The Sermon on the Mount: our Father
+MAT 7 | The Sermon on the Mount: two builders
+LUK 7:1-10 | The centurion's servant | Capernaum
+LUK 7:11-17 | The widow's son | Nain
+LUK 7:36-50 | The woman who loved much
+MAT 13:1-53 | Parables by the sea
+MRK 4:35-41 | "Peace, be still"
+MRK 5:1-20 | The man among the tombs | Decapolis
+MRK 5:21-43 | Jairus's daughter
+MAT 14:1-12 | John is beheaded
+MAT 14:13-21 | Five thousand are fed
+MAT 14:22-33 | Walking on the sea
+JHN 6:22-71 | The bread of life | Capernaum
+MAT 15:21-28 | The Canaanite woman | Tyre
+MAT 16:13-28 | "Whom say ye that I am?" | Caesarea Philippi
+MAT 17:1-13 | The transfiguration
+LUK 10:25-37 | The good Samaritan | Jericho
+LUK 10:38-42 | Mary and Martha
+LUK 11:1-13 | "Lord, teach us to pray"
+JHN 8:12-59 | The light of the world
+JHN 9 | The man born blind | Siloam
+JHN 10:1-21 | The good shepherd
+LUK 15 | Lost and found
+JHN 11:1-46 | Lazarus is raised | Bethany
+LUK 18:35-43 | Blind Bartimaeus | Jericho
+LUK 19:1-10 | Zacchaeus | Jericho
+JHN 12:1-11 | Mary anoints Jesus | Bethany
+MAT 21:1-11 | Jesus enters Jerusalem | Jerusalem
+MAT 21:12-17 | The temple is cleansed | Bethany
+MAT 24:1-44 | On the mount of Olives | Mount of Olives
+LUK 22:7-38 | The last supper
+JHN 14 | "Let not your heart be troubled"
+JHN 15 | The true vine
+JHN 17 | Jesus prays for his own
+MAT 26:36-56 | Gethsemane | Gethsemane
+MAT 26:57-75 | Before the high priest; Peter denies him
+JHN 18:28-19:16 | Before Pilate
+LUK 23:33-56 | The crucifixion
+JHN 20 | The empty tomb
+LUK 24:13-35 | The road to Emmaus | Emmaus
+
+@ CHURCH | The early church | Acts
+ACT 1:1-11 | Jesus ascends | Jerusalem
+ACT 2:1-13 | The Holy Spirit comes | Jerusalem
+ACT 2:14-47 | Peter preaches at Pentecost | Jerusalem
+ACT 3 | The lame man walks
+ACT 4:1-31 | Peter and John before the council | Jerusalem
+ACT 6:8-7:60 | Stephen
+ACT 8:4-40 | Philip in Samaria and on the Gaza road | Samaria
+ACT 9:1-19 | Saul is converted | Damascus
+ACT 10 | Peter and Cornelius | Caesarea
+ACT 11:19-30 | First called Christians | Antioch
+ACT 12:1-19 | Peter is freed from prison
+~ JAS 1-5 | James
+ACT 13:1-12 | Paul's first journey begins | Antioch
+ACT 13:13-52 | Antioch in Pisidia | Antioch
+ACT 14 | Iconium, Lystra and Derbe | Lystra
+ACT 15:1-34 | The council at Jerusalem | Jerusalem
+ACT 15:36-16:10 | Paul's second journey | Troas
+ACT 16:11-40 | Philippi | Philippi
+ACT 17:1-15 | Thessalonica and Berea | Thessalonica
+ACT 17:16-34 | Athens | Athens
+ACT 18:1-17 | Corinth | Corinth
+~ GAL 1-6 | Galatians | Galatia | = Paul Writes Galatians
+~ 1TH 1-5 | 1 Thessalonians | = Mission to Corinth, 1&2 Thess Written
+~ 2TH 1-3 | 2 Thessalonians | = Mission to Corinth, 1&2 Thess Written
+ACT 19 | Ephesus | Ephesus | = Mission to Ephesus/1 Cor Written
+~ 1CO 1-16 | 1 Corinthians | Corinth | = Mission to Ephesus/1 Cor Written
+~ 2CO 1-13 | 2 Corinthians | Corinth | = none
+~ ROM 1-16 | Romans | Rome | = none
+ACT 20:17-38 | Farewell at Miletus | Miletus
+ACT 21:27-22:29 | Paul is arrested | Jerusalem
+ACT 26 | Paul before Agrippa
+ACT 27 | The shipwreck
+ACT 28 | Rome at last | Rome
+~ EPH 1-6 | Ephesians | Ephesus
+~ COL 1-4 | Colossians | Colossae
+~ PHM 1:1-25 | Philemon
+~ PHP 1-4 | Philippians | Philippi
+~ 1TI 1-6 | 1 Timothy | Ephesus
+~ TIT 1-3 | Titus | Crete
+~ 1PE 1-5 | 1 Peter | Pontus
+~ 2TI 1-4 | 2 Timothy
+~ 2PE 1-3 | 2 Peter
+~ HEB 1-13 | Hebrews

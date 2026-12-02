@@ -10,4 +10,5 @@ export * from './audio-store';
 export * from './appearance-store';
 export * from './passage-text';
 export * from './passages-store';
+export * from './story-store';
 export * from './signals-store';

@@ -24,6 +24,8 @@ export interface PassageSheetProps {
   readonly onCompare: () => void;
   /** FR-502 — the Beatitudes, the "I AM" sayings and the other gathered passages. */
   readonly onCollections: () => void;
+  /** FR-508 — the Bible in the order it happened, opened where the reader is. */
+  readonly onStory: () => void;
 }
 
 export function PassageSheet(props: PassageSheetProps) {
@@ -77,6 +79,15 @@ export function PassageSheet(props: PassageSheetProps) {
               <View style={styles.collectionsText}>
                 <Text style={styles.collectionsTitle}>Collections</Text>
                 <Text style={styles.muted}>The Beatitudes, the “I AM” sayings, promises by book</Text>
+              </View>
+              <Icon name="chevronRight" size={18} color={colors.text.secondary} />
+            </Pressable>
+          )}
+          {books.length > 0 && (
+            <Pressable onPress={props.onStory} accessibilityRole="button" style={styles.collections}>
+              <View style={styles.collectionsText}>
+                <Text style={styles.collectionsTitle}>Unfolding Story</Text>
+                <Text style={styles.muted}>The Bible in the order it happened</Text>
               </View>
               <Icon name="chevronRight" size={18} color={colors.text.secondary} />
             </Pressable>

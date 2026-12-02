@@ -5,13 +5,17 @@
 // Per AGENTS.md rule 1, all SQL lives here in packages/core; UI apps never write raw SQL.
 
 import type { ContentDbAdapter } from '../adapters';
-import { formatCanonicalRange, fromCanonicalVerseId } from '../domain/bbcccvvv';
+import { formatCanonicalRange, fromCanonicalVerseId, toCanonicalVerseId } from '../domain/bbcccvvv';
+import { formatStoryYears } from '../domain/story-years';
 import type {
   CrossReference,
   FactbookDossier,
   FactbookEntity,
   FactbookEntityType,
   PassageGuide,
+  StoryEra,
+  StoryItem,
+  StoryItemKind,
 } from '../domain/types';
 import { AppError } from '../errors/AppError';
 
@@ -39,6 +43,23 @@ interface EntityRow {
   metadata_json: string;
 }
 
+interface StoryRow {
+  item_id: number;
+  era_id: string;
+  title: string;
+  kind: string;
+  start_verse_id: number;
+  end_verse_id: number;
+  start_year: number | null;
+  end_year: number | null;
+  date_basis: string | null;
+  place_entity_id: string | null;
+  place_name: string | null;
+  placed_by: string | null;
+  note: string | null;
+  parallels_json: string;
+}
+
 export interface StudyRefsRepositoryOptions {
   readonly contentDb: ContentDbAdapter;
   readonly studyRefsPackId?: string;
@@ -62,6 +83,75 @@ export class StudyRefsRepository {
   async isAvailable(): Promise<boolean> {
     const attached = await this.contentDb.getAttachedPacks();
     return attached.includes(this.studyRefsPackId);
+  }
+
+  /**
+   * FR-508 — The story's eras in order, each with the span of its narrative (a prophet's long ministry
+   * would stretch the Kings past the fall of Jerusalem); empty when the pack is absent or older than the
+   * story (1.0.0).
+   */
+  async getStoryEras(): Promise<StoryEra[]> {
+    if (!(await this.hasStory())) return [];
+    const pack = this.studyRefsPackId;
+    const { rows } = await this.contentDb.query<{
+      era_id: string;
+      title: string;
+      short_title: string;
+      start_year: number | null;
+      end_year: number | null;
+    }>(
+      `SELECT e.era_id, e.title, e.short_title, MIN(s.start_year) AS start_year, MAX(s.end_year) AS end_year
+         FROM ${pack}.story_eras e
+         LEFT JOIN ${pack}.story_sequence s ON s.era_id = e.era_id AND s.kind = 'STORY'
+        GROUP BY e.era_id
+        ORDER BY e.sort_order ASC`,
+      [],
+    );
+    return rows.map((row) => ({
+      eraId: row.era_id,
+      title: row.title,
+      shortTitle: row.short_title,
+      years: row.start_year === null || row.end_year === null ? null : formatStoryYears(row.start_year, row.end_year),
+    }));
+  }
+
+  /** FR-508 — One era's passages in the order they happened. */
+  async getStoryItems(eraId: string): Promise<StoryItem[]> {
+    if (!(await this.hasStory())) return [];
+    const pack = this.studyRefsPackId;
+    const { rows } = await this.contentDb.query<StoryRow>(
+      `SELECT s.*, p.name AS place_name
+         FROM ${pack}.story_sequence s
+         LEFT JOIN ${pack}.factbook_entities p ON p.entity_id = s.place_entity_id
+        WHERE s.era_id = ?
+        ORDER BY s.item_id ASC`,
+      [eraId],
+    );
+    return rows.map(mapStoryRow);
+  }
+
+  /** FR-508 — The first passage of the story with verses of this chapter, or `null`. */
+  async findStoryItem(bookNumber: number, chapter: number): Promise<{ eraId: string; itemId: number } | null> {
+    if (!(await this.hasStory())) return null;
+    const first = toCanonicalVerseId({ book: bookNumber, chapter, verse: 1 });
+    const { rows } = await this.contentDb.query<{ era_id: string; item_id: number }>(
+      `SELECT era_id, item_id FROM ${this.studyRefsPackId}.story_sequence
+        WHERE start_verse_id <= ? AND end_verse_id >= ?
+        ORDER BY item_id ASC LIMIT 1`,
+      [first + 998, first],
+    );
+    const row = rows[0];
+    return row === undefined ? null : { eraId: row.era_id, itemId: row.item_id };
+  }
+
+  private async hasStory(): Promise<boolean> {
+    if (!(await this.isAvailable())) return false;
+    const pack = await this.requirePack(this.studyRefsPackId);
+    const { rows } = await this.contentDb.query<{ name: string }>(
+      `SELECT name FROM ${pack}.sqlite_master WHERE type = 'table' AND name = 'story_sequence'`,
+      [],
+    );
+    return rows.length > 0;
   }
 
   /** FR-303 — Weighted TSK cross-references for a verse or passage range, ordered by `votes DESC`. */
@@ -242,6 +332,38 @@ function mapCrossRefRow(row: CrossRefRow): CrossReference {
     votes: row.votes,
     source: row.source,
   };
+}
+
+function mapStoryRow(row: StoryRow): StoryItem {
+  return {
+    itemId: row.item_id,
+    eraId: row.era_id,
+    title: row.title,
+    kind: row.kind as StoryItemKind,
+    startVerseId: row.start_verse_id,
+    endVerseId: row.end_verse_id,
+    passageReference: formatCanonicalRange(row.start_verse_id, row.end_verse_id),
+    years: row.start_year === null ? null : formatStoryYears(row.start_year, row.end_year ?? row.start_year),
+    dateBasis: row.date_basis,
+    place: row.place_entity_id === null || row.place_name === null ? null : { entityId: row.place_entity_id, name: row.place_name },
+    placedBy: row.placed_by,
+    note: row.note,
+    parallels: parseRanges(row.parallels_json).map(([start, end]) => ({
+      startVerseId: start,
+      passageReference: formatCanonicalRange(start, end),
+    })),
+  };
+}
+
+function parseRanges(raw: string): [number, number][] {
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed)
+      ? parsed.filter((r): r is [number, number] => Array.isArray(r) && Number.isInteger(r[0]) && Number.isInteger(r[1]))
+      : [];
+  } catch {
+    return [];
+  }
 }
 
 function mapEntityRow(row: EntityRow): FactbookEntity {

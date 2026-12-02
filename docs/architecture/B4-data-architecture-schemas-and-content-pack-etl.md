@@ -1,10 +1,10 @@
 # B4: Data Architecture, Schemas & Content Pack ETL
 
 **Document ID:** `B4`  
-**Version:** `1.1.2`  
+**Version:** `1.1.3`  
 **Status:** `Approved (Gate 1 Baseline)`  
 **Owner:** Founder / Architect  
-**Last Updated:** `2026-11-25`  
+**Last Updated:** `2026-12-02`  
 **Related Docs:** `B8` (`ADR-002..005`), `B2`, `B6`, `C2`, `C4`, `G1`
 
 ## Purpose & Scope
@@ -257,6 +257,31 @@ CREATE TABLE reading_plan_days (
 );
 CREATE INDEX idx_plan_days ON reading_plan_days(plan_id, day_number, sequence_order);
 
+-- FR-508 Unfolding Story (study_refs 1.0.0+; older packs lack these tables and the mode is not offered)
+CREATE TABLE story_eras (
+    era_id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    short_title TEXT NOT NULL,           -- timeline label
+    sort_order INTEGER NOT NULL
+);
+
+CREATE TABLE story_sequence (
+    item_id INTEGER PRIMARY KEY,         -- reading order across the whole story
+    era_id TEXT NOT NULL REFERENCES story_eras(era_id),
+    title TEXT NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('STORY', 'PSALM', 'WRITING', 'LETTER')),
+    start_verse_id INTEGER NOT NULL,
+    end_verse_id INTEGER NOT NULL,
+    start_year INTEGER,                  -- Theographic's astronomical year (-1490 = 1491 BC); NULL = undated
+    end_year INTEGER,
+    date_basis TEXT,                     -- the Theographic event the years come from
+    place_entity_id TEXT REFERENCES factbook_entities(entity_id),
+    placed_by TEXT,                      -- the psalm title that names the moment
+    note TEXT,                           -- where the placing is open
+    parallels_json TEXT NOT NULL DEFAULT '[]' -- the same event in the other Gospels
+);
+CREATE INDEX idx_story_era ON story_sequence(era_id, item_id);
+
 -- ============================================================================
 -- PACK TYPE 4: PUBLIC-DOMAIN COMMENTARY PACK (commentary_pd.sqlite - Phase 3/4)
 -- ============================================================================
@@ -394,7 +419,7 @@ CREATE TABLE daily_promises (             -- FR-505: Faith's Checkbook (public d
     PRIMARY KEY (source_id, month, day)
 );
 -- FR-508 Unfolding Story order/eras derive from Theographic (CC BY-SA) and therefore live in study_refs
--- (ShareAlike isolation, B5 §4.1) as story_eras / story_sequence — schema to be added with FR-508.
+-- (ShareAlike isolation, B5 §4.1) as story_eras / story_sequence (pack type 3 above).
 -- Personal signals (FR-506) are user data: user_data.sqlite, UUID id + deleted_at, notes E2EE (§4.3).
 ```
 
@@ -830,6 +855,7 @@ flowchart LR
 
 ## Change Log
 
+- `1.1.3` | `2026-12-02` | Claude | `study_refs` 1.0.0 adds `story_eras` and `story_sequence` (FR-508).
 - `1.1.2` | `2026-12-02` | Claude | `study_signals` 0.7.1 adds `signal_circumstance_headings` (FR-503): headings keep the reviewed order, not the source's; older packs fall back to source order.
 - `1.1.1` | `2026-11-30` | Claude | `study_signals` 0.6.0 adds `signal_circumstances` (FR-503): code, label, FR-202 pool category, order; `signal_headings.circumstance` is filled from the owner-reviewed table.
 - `1.1.0` | `2026-11-28` | Claude | DRAFT Pack Type 5 `study_signals` (`FR-501`–`FR-507`): sources, headings, verse signals (references only), per-translation condition splits, collections, daily promises. FR-508 story tables to live in `study_refs` (ShareAlike).

@@ -10,6 +10,7 @@ import type { PassageListKind } from '@breath-and-word/core';
 import { AccountView } from './AccountView';
 import { BreathRing } from './BreathRing';
 import { CollectionsView } from './CollectionsView';
+import { StoryView } from './StoryView';
 import { CompareView } from './CompareView';
 import { EngineView } from './EngineView';
 import { HabitsView } from './HabitsView';
@@ -99,6 +100,7 @@ export function App() {
             />
           )}
           {tab === 'collections' && <CollectionsView list={passageList} onOpenList={setPassageList} onRead={() => setTab('read')} />}
+          {tab === 'story' && <StoryView onRead={() => setTab('read')} onOpenLibrary={() => setTab('library')} />}
           {tab === 'search' && <SearchView />}
           {tab === 'compare' && <CompareView />}
           {tab === 'library' && <LibraryView />}

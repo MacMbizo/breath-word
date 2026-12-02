@@ -14,6 +14,7 @@ export type Tab =
   | 'search'
   | 'compare'
   | 'collections'
+  | 'story'
   | 'library'
   | 'breathe'
   | 'pools'
@@ -42,6 +43,7 @@ const GROUPS: readonly NavGroup[] = [
       { tab: 'compare', label: 'Compare' },
       { tab: 'search', label: 'Search' },
       { tab: 'collections', label: 'Collections' },
+      { tab: 'story', label: 'Unfolding Story' },
     ],
   },
   {

@@ -1,7 +1,7 @@
 # Scripture Signals — Content Sources (Phase 4)
 
 **Document ID:** `SIG-SRC`  
-**Version:** `0.5.0`  
+**Version:** `0.6.0`  
 **Status:** `Draft — sources verified, licence review in progress`  
 **Last Updated:** `2026-12-02`  
 **Related Docs:** `A2` §4.5 (`FR-501`–`FR-508`), `B4` (Pack Type 5), `B5` §4.4, `D1` §4.7–4.8
@@ -29,7 +29,7 @@ Checked 2026-11-28 by opening each page.
 | **R. A. Torrey, *New Topical Textbook*** (1897) | 628 topics, 20,000+ references | Backup or cross-check for Nave's | Public domain by date. CCEL page has no explicit statement ([CCEL](https://ccel.org/ccel/torrey/ttt)) | CCEL: HTML, ePub, PDF, ThML XML, UTF-8 text | Alphabetical topic → references | **Cross-check only** |
 | **Maimonides, *Sefer HaMitzvot*** (the 613 commandments) | 248 positive + 365 negative commandments, each with its Torah verse | `FR-501` OT commands, `FR-502` collection | Medieval text is PD; English translations vary. Sefaria: "Each version of a text has its own license", checked per version ([Sefaria developers](https://developers.sefaria.org)). The 1906 *Jewish Encyclopedia* list is PD by date ([JE](https://jewishencyclopedia.com/articles/4566-commandments-the-613)) | Sefaria API / export; JE HTML | Numbered commandment → verse reference | **Use the JE 1906 list** (PD). Note that it is a Jewish enumeration of Torah law and present it that way |
 | **Scripture-defined collections** | Beatitudes (Matt 5:3–12), Ten Commandments (Exod 20:1–17; Deut 5:6–21), Lord's Prayer (Matt 6:9–13), "I AM" sayings, fruit of the Spirit (Gal 5:22–23), "one another" commands | `FR-502` | Defined by the text itself. Credit as "Scripture" | Verse ranges written by hand in the ETL | — | **Use**, with each list reviewed by the owner |
-| **Theographic Bible Metadata** | People, places and **events** with dates and verses | `FR-508` Unfolding Story order, eras and place pins | CC BY-SA 4.0; already used in `study_refs` | JSON (already parsed for people and places; events not yet) | event → start date, verses, people, places | **Use for chronology.** Keep it in the BY-SA `study_refs` pack (`B5` ShareAlike isolation rule) |
+| **Theographic Bible Metadata** | People, places and **events** with dates and verses | `FR-508` Unfolding Story order, eras and place pins | CC BY-SA 4.0; already used in `study_refs` | JSON (people, places and events parsed) | event → start date, verses, people, places | **Use for chronology.** Keep it in the BY-SA `study_refs` pack (`B5` ShareAlike isolation rule) |
 
 ### 2. Gaps
 
@@ -56,6 +56,17 @@ Checked 2026-11-28 by opening each page.
 
 ### 4. Built so far
 
+- **Unfolding Story (`study_refs` 1.0.1, 2026-12-02).** Theographic (commit `4886c5a`) supplies events with years, and
+  places. It does **not** supply a reading order with psalms, and it treats David's years on the run as one event
+  ("Reign of Saul"). So:
+  - The order, eras and titles are a selection in `tools/pack-builder/data/unfolding-story.txt` (309 passages).
+    It is the story line, not every chapter. **Owner to review.**
+  - Dates come from the Theographic event that best matches a passage and covers at least half of it. `= Event` names the
+    event where the match is wrong; `= none` leaves the passage undated. 59 passages are undated.
+  - A psalm marked `+` must have a KJV title and an OpenBible cross-reference to the passage above it; its title is quoted.
+    Where the title leaves the moment open (Psalm 142, "the cave"), a note says so.
+  - A place must be a located Factbook place that the passage mentions.
+  - Theographic follows a traditional chronology; the apps say so and mark every date "approx.".
 - **Collections and circumstances (`study_signals` 0.7.1, 2026-12-02).** Two collections added: the seven "I AM" sayings
   (John) and 40 "one another" commands, the New Testament verses whose KJV text has the phrase as a command to
   believers (found by text search; each range checked to contain it; no added wording). Circumstances approved by the
@@ -99,6 +110,7 @@ Checked 2026-11-28 by opening each page.
 
 ## Change Log
 
+- `0.6.0` | `2026-12-02` | Claude | §4: Unfolding Story — what Theographic supplies, and how psalms, dates and places are set.
 - `0.4.0` | `2026-11-29` | Claude | §4: Nave's topics and the 613 via BibleData (CC BY 4.0); gap 1 closed.
 - `0.3.0` | `2026-11-28` | Claude | §4: Faith's Checkbook added (366 days, all agree with Spurgeon's index).
 - `0.2.0` | `2026-11-28` | Claude | §4: first `study_signals` build from Clarke (1,854 ranges, all valid KJV verses); Prov 14:19 discrepancy found; owner decisions recorded.

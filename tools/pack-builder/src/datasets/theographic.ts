@@ -10,7 +10,7 @@
 
 import type { FactbookEntityInput } from '../study-refs-pack';
 
-interface AirtableRecord {
+export interface AirtableRecord {
   id: string;
   fields: Record<string, unknown>;
 }
@@ -38,8 +38,24 @@ function lead(text: string | undefined): string | undefined {
   return sentenceEnd > 80 ? cut.slice(0, sentenceEnd + 1) : `${cut.slice(0, cut.lastIndexOf(' '))}…`;
 }
 
-function yearLabel(year: number): string {
+/**
+ * Theographic counts years astronomically: there is a year 0, so -1490 is 1491 BC (the Exodus) and
+ * -585 is 586 BC (the fall of Jerusalem). Ours are the ordinary ones: negative = BC, no year 0.
+ */
+export function historicalYear(year: number): number {
+  return year <= 0 ? year - 1 : year;
+}
+
+function yearLabel(astronomicalYear: number): string {
+  const year = historicalYear(astronomicalYear);
   return year < 0 ? `${-year} BC` : `AD ${year}`;
+}
+
+/** A person's own years. (`minYear`/`maxYear` span every passage that names them, not their life.) */
+function lifeLabel(birth: number | undefined, death: number | undefined): string | undefined {
+  if (birth !== undefined && death !== undefined) return `approx. ${yearLabel(birth)} – ${yearLabel(death)}`;
+  if (birth !== undefined) return `born approx. ${yearLabel(birth)}`;
+  return death !== undefined ? `died approx. ${yearLabel(death)}` : undefined;
 }
 
 function aliasesFrom(...values: unknown[]): string[] {
@@ -96,8 +112,7 @@ export function parseTheographic(input: TheographicInput): FactbookEntityInput[]
     const entityId = slugId('person', person, 'slug', 'personLookup');
     if (name === undefined || entityId === undefined) continue;
     const verseIds = versesOf(person);
-    const min = num(person.fields.minYear);
-    const max = num(person.fields.maxYear);
+    const life = lifeLabel(num(person.fields.birthYear), num(person.fields.deathYear));
     const gender = str(person.fields.gender)?.toLowerCase();
     push({
       entityId,
@@ -107,9 +122,7 @@ export function parseTheographic(input: TheographicInput): FactbookEntityInput[]
       summary:
         lead(str(person.fields.dictText) ?? str(person.fields.dictionaryText)) ??
         `${name}${gender !== undefined ? `, a ${gender} figure` : ''} mentioned in ${verseIds.length} verse${verseIds.length === 1 ? '' : 's'}.`,
-      ...(min !== undefined && max !== undefined
-        ? { eraLabel: min === max ? yearLabel(min) : `${yearLabel(min)} – ${yearLabel(max)}` }
-        : {}),
+      ...(life !== undefined ? { eraLabel: life } : {}),
       metadata: {
         ...(gender !== undefined ? { gender } : {}),
         source: 'Theographic Bible Metadata',

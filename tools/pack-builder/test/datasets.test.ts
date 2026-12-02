@@ -191,12 +191,12 @@ describe('parseTheographic + reading plans', () => {
       people: [
         {
           id: 'x1',
-          fields: { name: 'Paul', slug: 'paul_2479', alsoCalled: 'Saul,Mercurius', gender: 'Male', minYear: 5, maxYear: 67, verses: ['v3'] },
+          fields: { name: 'Paul', slug: 'paul_2479', alsoCalled: 'Saul,Mercurius', gender: 'Male', minYear: 5, maxYear: 67, birthYear: '-3', deathYear: '66', verses: ['v3'] },
         },
       ],
     });
     expect(entities.map((e) => e.entityId)).toEqual(['person:paul_2479', 'place:ephesus_400']);
-    expect(entities[0]).toMatchObject({ aliases: ['Saul', 'Mercurius'], eraLabel: 'AD 5 – AD 67', verseIds: [45001001] });
+    expect(entities[0]).toMatchObject({ aliases: ['Saul', 'Mercurius'], eraLabel: 'approx. 4 BC – AD 66', verseIds: [45001001] });
     expect(entities[1]).toMatchObject({ latitude: 37.940164, longitude: 27.342403, verseIds: [44019001, 49001001] });
     expect(entities[1]!.summary).toBe('the capital of proconsular Asia.');
   });

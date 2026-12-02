@@ -13,7 +13,7 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
 
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -239,7 +239,21 @@ export function ReaderScreen({ start }: ReaderScreenProps = {}) {
     setArrivedVerseId(null);
     scrollRef.current?.scrollTo({ y: 0, animated: false }); // a new chapter starts at its beginning
   }, [shownChapter]);
+  // Only the reader in front answers the request: one still covered by the list would use it up unseen.
+  const inFrontRef = useRef(false);
+  const [inFront, setInFront] = useState(false);
+  useFocusEffect(
+    useCallback(() => {
+      inFrontRef.current = true;
+      setInFront(true);
+      return () => {
+        inFrontRef.current = false;
+        setInFront(false);
+      };
+    }, []),
+  );
   const showFocusVerse = useCallback(() => {
+    if (!inFrontRef.current) return;
     const wanted = runtime.stores.reader.getState().focusVerseId;
     const top = wanted === null ? undefined : rowTops.current.get(wanted);
     if (wanted === null || top === undefined) return;
@@ -255,11 +269,11 @@ export function ReaderScreen({ start }: ReaderScreenProps = {}) {
     [runtime, showFocusVerse],
   );
   useEffect(() => {
-    if (focusVerseId === null) return;
+    if (focusVerseId === null || !inFront) return;
     if (status === 'ready' && chapter !== null && !chapter.verses.some((v) => v.canonicalVerseId === focusVerseId)) {
       runtime.stores.reader.getState().clearFocusVerse(); // this translation does not have the verse
     } else showFocusVerse();
-  }, [runtime, focusVerseId, status, chapter, showFocusVerse]);
+  }, [runtime, focusVerseId, inFront, status, chapter, showFocusVerse]);
   const signalCounts = useMemo(() => countSignalVerses(chapterSignals, verseIds), [chapterSignals, verseIds]);
   const showSignalPills = signalsStyle !== 'off' && SIGNAL_CATEGORY_ORDER.some((c) => signalCounts[c] > 0);
 
@@ -572,6 +586,10 @@ export function ReaderScreen({ start }: ReaderScreenProps = {}) {
         onCollections={() => {
           setPassageOpen(false);
           router.push('/collections');
+        }}
+        onStory={() => {
+          setPassageOpen(false);
+          router.push('/story');
         }}
       />
 

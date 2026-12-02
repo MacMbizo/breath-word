@@ -35,6 +35,7 @@ import { createPackStore, type PackStore } from '../stores/pack-store';
 import { createPrayerStore, type PrayerStore } from '../stores/prayer-store';
 import { createReaderStore, type ReaderStore } from '../stores/reader-store';
 import { createPassagesStore, type PassagesStore } from '../stores/passages-store';
+import { createStoryStore, type StoryStore } from '../stores/story-store';
 import { createSignalsStore, type SignalsStore } from '../stores/signals-store';
 import { createStudyStore, type StudyStore } from '../stores/study-store';
 import { createSyncStore, type SyncStore } from '../stores/sync-store';
@@ -102,6 +103,8 @@ export interface CoreStores {
   readonly signals: SignalsStore;
   /** FR-502 — named collections and book-wide lists ("Promises in Romans"). */
   readonly passages: PassagesStore;
+  /** FR-508 — the Unfolding Story: eras, and passages in the order they happened. */
+  readonly story: StoryStore;
 }
 
 /** The wired core, ready for the UI to consume. */
@@ -243,6 +246,7 @@ export function initCoreRuntime(options: InitCoreRuntimeOptions): CoreRuntime {
     }),
     signals: createSignalsStore(repositories.signals, repositories.reader),
     passages: createPassagesStore(repositories.signals, repositories.reader),
+    story: createStoryStore(repositories.studyRefs, repositories.reader),
   };
 
   return { adapters, repositories, stores, noteSearch, events };
