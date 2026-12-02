@@ -71,7 +71,8 @@ breath-word/
 - Core `openingPrayer`, `withPrayerFocus`, `PRAYER_FOCUS_CHOICES` (`prompt-templates.ts`); `OpeningPrayer.tsx` on both apps, used by the
   signal card and by guided prayer. Verified on desktop and the phone; the phone has this build.
 - A "For me" reading is turned to God only when it opens with "God"; 24 of the 62 therefore begin with the plain line "Gracious
-  Father, I come to You with …". Offer the owner hand-written first lines for those (only approved lines ship).
+  Father, I come to You with …". Warmer first lines for those 24
+  are drafted in `docs/integrations/review/opening-lines-draft.md`, waiting for the owner (only approved lines ship).
 - Mobile: a sheet with a text field inside a card needs `keyboardShouldPersistTaps="handled"` on every ScrollView around it.
 
 **Earlier the same day — FR-507 Truth Chain done:**
