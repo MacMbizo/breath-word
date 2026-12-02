@@ -257,7 +257,7 @@ CREATE TABLE story_sequence (
     item_id INTEGER PRIMARY KEY,
     era_id TEXT NOT NULL REFERENCES story_eras(era_id),
     title TEXT NOT NULL,
-    kind TEXT NOT NULL CHECK (kind IN ('STORY', 'PSALM', 'WRITING', 'LETTER')),
+    kind TEXT NOT NULL CHECK (kind IN ('STORY', 'RETELLING', 'PSALM', 'WRITING', 'LETTER')),
     start_verse_id INTEGER NOT NULL,
     end_verse_id INTEGER NOT NULL,
     start_year INTEGER,
@@ -265,8 +265,7 @@ CREATE TABLE story_sequence (
     date_basis TEXT,
     place_entity_id TEXT REFERENCES factbook_entities(entity_id),
     placed_by TEXT,
-    note TEXT,
-    parallels_json TEXT NOT NULL DEFAULT '[]'
+    note TEXT
 );
 CREATE INDEX idx_story_era ON story_sequence(era_id, item_id);
 `.trim();

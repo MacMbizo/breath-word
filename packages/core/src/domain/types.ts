@@ -573,8 +573,11 @@ export interface StoryEra {
   readonly years: string | null;
 }
 
-/** STORY = the narrative; PSALM = placed by its own title; WRITING = a prophet or wisdom book; LETTER. */
-export type StoryItemKind = 'STORY' | 'PSALM' | 'WRITING' | 'LETTER';
+/**
+ * STORY = the narrative; RETELLING = the passage above it told again (Chronicles, another Gospel);
+ * PSALM = placed by its own title; WRITING = a prophet, psalm or wisdom book; LETTER.
+ */
+export type StoryItemKind = 'STORY' | 'RETELLING' | 'PSALM' | 'WRITING' | 'LETTER';
 
 export interface StoryItem {
   readonly itemId: number;
@@ -593,6 +596,4 @@ export interface StoryItem {
   readonly placedBy: string | null;
   /** Said where the placing is open. */
   readonly note: string | null;
-  /** The other Gospels' accounts of the same event. */
-  readonly parallels: readonly { readonly startVerseId: number; readonly passageReference: string }[];
 }

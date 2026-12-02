@@ -3,7 +3,10 @@
 //
 // The list says only what comes after what. A date is never typed by hand: it is the Theographic event
 // that best matches the passage. A place must be one the passage itself mentions. A psalm placed in the
-// story ("+") must have a title in the KJV and a cross-reference to the passage it sits under.
+// story ("+") must have a title in the KJV and a cross-reference to the passage it sits under. A retelling
+// ("&") takes the date and place of the account above it, and an event or a cross-reference must tie the two.
+
+import { BOOKS } from '@breath-and-word/core';
 
 import { packSourceInvalid } from '../pack-common';
 import type { CrossReferenceInput, FactbookEntityInput, StoryEraInput, StoryItemInput, StoryItemKind } from '../study-refs-pack';
@@ -11,12 +14,14 @@ import type { CrossReferenceInput, FactbookEntityInput, StoryEraInput, StoryItem
 import { parseReferenceList } from './references';
 import { historicalYear, type AirtableRecord } from './theographic';
 
-const KINDS: Readonly<Record<string, StoryItemKind>> = { '+': 'PSALM', '*': 'WRITING', '~': 'LETTER' };
+const KINDS: Readonly<Record<string, StoryItemKind>> = { '&': 'RETELLING', '+': 'PSALM', '*': 'WRITING', '~': 'LETTER' };
 const PSALMS = 19;
 /** A life span says when a person lived, not when the passage happened. */
 const NOT_A_MOMENT = /^Lifetime of /;
 /** An event dates a passage only when it covers at least this much of it. */
 const MIN_COVER = 0.5;
+/** Longer passages are split in the list, unless they are one chapter. */
+const MAX_VERSES = 80;
 
 export interface StorySources {
   readonly events: readonly AirtableRecord[];
@@ -26,6 +31,8 @@ export interface StorySources {
   readonly crossReferences: readonly CrossReferenceInput[];
   /** Psalm number → its title in the KJV ("Maschil of David; A Prayer when he was in the cave."). */
   readonly psalmTitles: ReadonlyMap<number, string>;
+  /** KJV text by verse: a title in quotation marks must be found in its passage. */
+  readonly verseText: ReadonlyMap<number, string>;
 }
 
 interface StoryEvent {
@@ -38,6 +45,10 @@ interface StoryEvent {
 /** The list is typed with straight quotes; readers see “these” and ’. */
 function typographic(text: string): string {
   return text.replace(/"([^"]*)"/g, '“$1”').replace(/'/g, '’');
+}
+
+function wordsOnly(text: string): string {
+  return text.toLowerCase().replace(/[^a-z]+/g, ' ').trim();
 }
 
 /** Astronomical start year and end year ("40Y" from -1054 → -1054…-1014). */
@@ -79,6 +90,19 @@ export function parseUnfoldingStory(list: string, sources: StorySources): StoryE
   const problems: string[] = [];
   let anchor: StoryItemInput | null = null;
 
+  const tellsTheSame = (a: StoryItemInput, b: StoryItemInput): boolean => {
+    const within = (id: number, item: StoryItemInput) => id >= item.startVerseId && id <= item.endVerseId;
+    const links = (from: StoryItemInput, to: StoryItemInput) =>
+      sources.crossReferences.some(
+        (x) => (x.votes ?? 0) > 0 && within(x.fromVerseId, from) && x.toStartVerseId <= to.endVerseId && (x.toEndVerseId ?? x.toStartVerseId) >= to.startVerseId,
+      );
+    const sharesEvent = events.some((event) => {
+      const ids = [...event.verses];
+      return ids.some((id) => within(id, a)) && ids.some((id) => within(id, b));
+    });
+    return sharesEvent || links(a, b) || links(b, a);
+  };
+
   list.split(/\r?\n/).forEach((raw, index) => {
     const line = raw.trim();
     if (line === '' || line.startsWith('#')) return;
@@ -94,7 +118,7 @@ export function parseUnfoldingStory(list: string, sources: StorySources): StoryE
     if (era === undefined) throw packSourceInvalid(`${at}: a passage comes before the first era.`);
 
     const kind = KINDS[line[0]!] ?? 'STORY';
-    const [ref = '', title = '', ...rest] = (kind === 'STORY' ? line : line.slice(1)).split('|').map((part) => part.trim());
+    const [ref = '', givenTitle = '', ...rest] = (kind === 'STORY' ? line : line.slice(1)).split('|').map((part) => part.trim());
     const rawNote = rest.find((part) => part.startsWith('!'))?.slice(1).trim();
     const note = rawNote === undefined ? undefined : typographic(rawNote);
     const namedEvent = rest.find((part) => part.startsWith('='))?.slice(1).trim();
@@ -102,10 +126,17 @@ export function parseUnfoldingStory(list: string, sources: StorySources): StoryE
     const ranges = parseReferenceList(ref, { chapterExtents });
     const start = ranges[0]?.start;
     const end = ranges.at(-1)?.end;
+    const title =
+      givenTitle === '' && kind === 'RETELLING' && start !== undefined
+        ? `The same, in ${BOOKS.find((book) => book.number === Math.floor(start / 1e6))?.name}`
+        : givenTitle;
     if (start === undefined || end === undefined || title === '') throw packSourceInvalid(`${at}: "${line}" needs a passage and a title.`);
 
     const passage = allVerses.filter((id) => id >= start && id <= end);
     if (passage[0] !== start || passage.at(-1) !== end) problems.push(`${at}: "${ref}" is not a passage of the Bible.`);
+    if (passage.length > MAX_VERSES && Math.floor(start / 1e3) !== Math.floor(end / 1e3)) {
+      problems.push(`${at}: "${ref}" has ${passage.length} verses; split it.`);
+    }
     for (const id of passage) {
       const earlier = used.get(id);
       if (earlier !== undefined && earlier !== ref) {
@@ -113,6 +144,11 @@ export function parseUnfoldingStory(list: string, sources: StorySources): StoryE
         break;
       }
       used.set(id, ref);
+    }
+
+    const quoted = /"([^"]+)"/.exec(title)?.[1];
+    if (quoted !== undefined && !wordsOnly(passage.map((id) => sources.verseText.get(id) ?? '').join(' ')).includes(wordsOnly(quoted))) {
+      problems.push(`${at}: "${ref}" does not have the words ${quoted}.`);
     }
 
     const place =
@@ -138,7 +174,15 @@ export function parseUnfoldingStory(list: string, sources: StorySources): StoryE
       ...(note !== undefined ? { note } : {}),
     };
 
-    if (kind === 'PSALM') {
+    if (kind === 'RETELLING') {
+      const told = anchor;
+      if (told === null || !tellsTheSame(told, item)) {
+        problems.push(`${at}: nothing ties "${ref}" to the account above it.`);
+        return;
+      }
+      if (told.startYear !== undefined) Object.assign(item, { startYear: told.startYear, endYear: told.endYear, dateBasis: told.dateBasis });
+      if (told.placeEntityId !== undefined) item.placeEntityId = told.placeEntityId;
+    } else if (kind === 'PSALM') {
       const psalm = Math.floor(start / 1e3) % 1e3;
       const psalmTitle = Math.floor(start / 1e6) === PSALMS ? sources.psalmTitles.get(psalm) : undefined;
       if (psalmTitle === undefined) problems.push(`${at}: "${ref}" has no title of its own, so nothing places it here.`);
@@ -167,8 +211,6 @@ export function parseUnfoldingStory(list: string, sources: StorySources): StoryE
       const best = bestEvent(events, passage);
       if (best !== null) {
         Object.assign(item, { startYear: historicalYear(best.startYear), endYear: historicalYear(best.endYear), dateBasis: best.title });
-        const parallels = parallelAccounts(best, passage);
-        if (parallels.length > 0) item.parallels = parallels;
       }
     }
     if (kind === 'STORY') anchor = item;
@@ -176,6 +218,22 @@ export function parseUnfoldingStory(list: string, sources: StorySources): StoryE
   });
   if (problems.length > 0) throw packSourceInvalid(problems.join('\n'));
   return eras;
+}
+
+/** The story holds the whole Bible: every verse that stands in no passage, as ranges. */
+export function missingFromStory(eras: readonly StoryEraInput[], verseIds: readonly number[]): { start: number; end: number }[] {
+  const items = eras.flatMap((era) => era.items).sort((a, b) => a.startVerseId - b.startVerseId);
+  const missing: { start: number; end: number }[] = [];
+  let next = 0;
+  let open = false;
+  for (const id of [...verseIds].sort((a, b) => a - b)) {
+    while (next < items.length && items[next]!.endVerseId < id) next += 1;
+    const told = next < items.length && items[next]!.startVerseId <= id;
+    if (!told && open) missing.at(-1)!.end = id;
+    else if (!told) missing.push({ start: id, end: id });
+    open = !told;
+  }
+  return missing;
 }
 
 /** The event whose verses match the passage most closely (shared verses over all verses of both). */
@@ -191,25 +249,4 @@ function bestEvent(events: readonly StoryEvent[], passage: readonly number[]): S
     }
   }
   return best;
-}
-
-/** The other Gospels' accounts of the same event, when the passage is most of one Gospel's account. */
-function parallelAccounts(event: StoryEvent, passage: readonly number[]): { startVerseId: number; endVerseId: number }[] {
-  const book = Math.floor(passage[0]! / 1e6);
-  if (book < 40 || book > 43) return [];
-  const own = [...event.verses].filter((id) => Math.floor(id / 1e6) === book);
-  const within = new Set(passage);
-  if (own.length === 0 || own.filter((id) => within.has(id)).length / Math.max(own.length, passage.length) < 0.6) return [];
-  const out: { startVerseId: number; endVerseId: number }[] = [];
-  for (const id of [...event.verses].sort((a, b) => a - b)) {
-    const other = Math.floor(id / 1e6);
-    if (other === book || other < 40 || other > 43) continue;
-    const last = out.at(-1);
-    const continues =
-      last !== undefined &&
-      (id === last.endVerseId + 1 || (id % 1e3 === 1 && Math.floor(id / 1e3) === Math.floor(last.endVerseId / 1e3) + 1));
-    if (continues) last.endVerseId = id;
-    else out.push({ startVerseId: id, endVerseId: id });
-  }
-  return out;
 }

@@ -1,7 +1,7 @@
 # D1: Design System & Motion Tokens (`packages/tokens`)
 
 **Document ID:** `D1`  
-**Version:** `1.3.2`  
+**Version:** `1.3.3`  
 **Status:** `Approved`  
 **Owner:** Founder / Design  
 **Last Updated:** `2026-12-02`  
@@ -170,9 +170,9 @@ Adopted from it:
 - **Desktop/iPad:** side rail → reading page → promise card in a third column.
 - **Truth Chain** as a vertical thread from the anchor verse to linked passages, each naming its source.
 - **Unfolding Story:** era timeline (Genesis → Exodus → David → Kings → Exile → Acts), "Written inside this cave"
-  markers for psalms placed in their narrative, place pin from `factbook_entities`. As built: ten eras; a psalm has an
-  accent rule at its left and quotes its own title; each date line reads "approx. … (Theographic: event)"; passages over
-  80 verses show their opening and "Read on". Mobile starts the list at the reader's passage, with "Before this: …" above.
+  markers for psalms placed in their narrative, place pin from `factbook_entities`. As built: sixteen eras; a retelling has a smaller, quieter title; a psalm placed by its title has an
+  accent rule at its left and quotes its own title; each date line reads "approx. … (Theographic: event)"; every
+  passage is read in place. Mobile starts the list at the reader's passage, with "Before this: …" above.
 
 Not adopted / must change before build:
 1. Text attributed to real sources in the mockup is **invented** (the "Faith's Checkbook" reflection, Clarke section
@@ -199,6 +199,7 @@ Not adopted / must change before build:
 
 ## Change Log
 
+- `1.3.3` | `2026-12-02` | Claude | §4.8: Unfolding Story covers the whole Bible; retelling titles.
 - `1.3.2` | `2026-12-02` | Claude | §4.8: Unfolding Story as built.
 - `1.3.1` | `2026-12-02` | Claude | §4.7: Collections entry points and "Name your own" pools.
 - `1.3.0` | `2026-11-28` | Claude | §4.8 adopts the Antigravity editorial mockup v2 (stored in `docs/design/mockups/`) as the Phase 4 visual reference, with four corrections (invented attributions, untyped links, sourced chronology, tokens only).

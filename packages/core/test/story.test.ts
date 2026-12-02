@@ -24,7 +24,7 @@ const text = { packId: 'trans_kjv', translationCode: 'KJV' };
 const reader = {
   getVerseRange: (_pack: string, translationCode: string, start: number, end: number) =>
     Promise.resolve(
-      Array.from({ length: Math.min(end - start + 1, 120) }, (_, i) => ({
+      Array.from({ length: Math.min(end - start + 1, 200) }, (_, i) => ({
         translationCode,
         canonicalVerseId: start + i,
         chapter: Math.floor(start / 1000) % 1000,
@@ -42,10 +42,10 @@ beforeAll(async () => {
     db.exec(`
       INSERT INTO factbook_entities (entity_id, entity_type, name, summary, latitude, longitude, metadata_json) VALUES ('place:adullam_31', 'place', 'Adullam', 's', 31.6, 34.9, '{}');
       INSERT INTO story_eras VALUES ('KINGS', 'Solomon and the kings', 'Kings', 2), ('DAVID', 'Saul and David', 'David', 1);
-      INSERT INTO story_sequence (item_id, era_id, title, kind, start_verse_id, end_verse_id, start_year, end_year, date_basis, place_entity_id, placed_by, note, parallels_json) VALUES
-        (1, 'DAVID', 'The cave of Adullam', 'STORY', 9022001, 9022002, -1095, -1055, 'Reign of Saul', 'place:adullam_31', NULL, NULL, '[]'),
-        (2, 'DAVID', 'Written inside the cave', 'PSALM', 19142001, 19142007, -1095, -1055, 'Reign of Saul', 'place:adullam_31', 'A Prayer when he was in the cave.', 'n', '[[40003013,40003017]]'),
-        (3, 'KINGS', 'Amos', 'WRITING', 30001001, 30009015, -788, -787, 'Prophecies of Amos', NULL, NULL, NULL, 'broken');`);
+      INSERT INTO story_sequence (item_id, era_id, title, kind, start_verse_id, end_verse_id, start_year, end_year, date_basis, place_entity_id, placed_by, note) VALUES
+        (1, 'DAVID', 'The cave of Adullam', 'STORY', 9022001, 9022002, -1095, -1055, 'Reign of Saul', 'place:adullam_31', NULL, NULL),
+        (2, 'DAVID', 'Written inside the cave', 'PSALM', 19142001, 19142007, -1095, -1055, 'Reign of Saul', 'place:adullam_31', 'A Prayer when he was in the cave.', 'n'),
+        (3, 'KINGS', 'Amos', 'WRITING', 30001001, 30009015, -788, -787, 'Prophecies of Amos', NULL, NULL, NULL);`);
   } finally {
     db.close();
   }
@@ -85,8 +85,6 @@ describe('story queries', () => {
     const [cave, psalm] = await repository.getStoryItems('DAVID');
     expect(cave).toMatchObject({ startVerseId: 9022001, endVerseId: 9022002, place: { name: 'Adullam' }, years: 'approx. 1095–1055 BC' });
     expect(psalm).toMatchObject({ kind: 'PSALM', startVerseId: 19142001, place: { name: 'Adullam' }, placedBy: 'A Prayer when he was in the cave.' });
-    expect(psalm!.parallels.map((p) => p.startVerseId)).toEqual([40003013]);
-    expect((await repository.getStoryItems('KINGS'))[0]!.parallels).toEqual([]);
   });
 
   it('finds the passage holding a chapter, also inside a longer one', async () => {

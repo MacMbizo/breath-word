@@ -18,8 +18,8 @@ const STORY_FAILURE: AppErrorFallback = {
   userMessage: 'The story could not be loaded.',
 };
 
-/** A passage up to this long is read in place; a longer one (a whole book) opens with its first verses. */
-export const STORY_INLINE_VERSES = 80;
+/** The longest chapter (Psalm 119) is read in place; anything longer opens with its first verses. */
+export const STORY_INLINE_VERSES = 176;
 export const STORY_OPENING_VERSES = 12;
 const TEXT_BATCH = 8;
 

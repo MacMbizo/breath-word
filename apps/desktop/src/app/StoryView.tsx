@@ -10,6 +10,9 @@ import { LABEL, PRIMARY, SECONDARY } from './promiseStyles';
 import { Icon } from './shell/Icon';
 import { useCoreStore } from './useCoreStore';
 
+/** Psalms keep a line for each verse, wherever they stand. */
+const PSALMS = 19;
+
 export interface StoryViewProps {
   /** A verse was chosen; the reader store already has it. */
   readonly onRead: () => void;
@@ -83,7 +86,7 @@ export function StoryView({ onRead, onOpenLibrary }: StoryViewProps) {
         </div>
       )}
       {eras.length > 0 && (
-        <nav aria-label="Eras" className="relative shrink-0 px-sm pt-sm">
+        <nav aria-label="Eras" className="relative shrink-0 overflow-x-auto px-sm pt-sm">
           <span aria-hidden="true" className="absolute inset-x-xl top-[19px] h-px bg-hairline" />
           <ol className="relative flex justify-between">
             {eras.map((e) => {
@@ -136,6 +139,8 @@ export function StoryView({ onRead, onOpenLibrary }: StoryViewProps) {
 
 function Passage({ passage, onRead }: { passage: StoryPassage; onRead: (verseId: number) => void }) {
   const psalm = passage.kind === 'PSALM';
+  const retelling = passage.kind === 'RETELLING';
+  const byLine = Math.floor(passage.startVerseId / 1_000_000) === PSALMS;
   const verses = passage.verses ?? [];
   return (
     <section
@@ -153,14 +158,14 @@ function Passage({ passage, onRead }: { passage: StoryPassage; onRead: (verseId:
         )}
         {passage.years !== null && <span>{storyDateLine(passage.years, passage.dateBasis)}</span>}
       </div>
-      <h2 className="font-display text-[27px] font-semibold leading-tight text-ink-primary">{passage.title}</h2>
+      <h2 className={`font-display leading-tight ${retelling ? 'text-[21px] italic text-ink-secondary' : 'text-[27px] font-semibold text-ink-primary'}`}>{passage.title}</h2>
       {passage.placedBy !== null && <p className="font-scripture text-uiSm italic text-ink-secondary">{`Its title: “${passage.placedBy}”`}</p>}
       {passage.note !== null && <p className="font-ui text-uiXs leading-relaxed text-ink-secondary">{passage.note}</p>}
       {passage.verses === undefined && <p className="font-ui text-uiSm text-ink-secondary">Loading…</p>}
       {verses.length > 0 && (
-        <div className={`font-scripture text-[19px] leading-[1.75] text-ink-primary ${psalm ? 'flex flex-col gap-xs' : ''}`}>
+        <div className={`font-scripture text-[19px] leading-[1.75] text-ink-primary ${byLine ? 'flex flex-col gap-xs' : ''}`}>
           {verses.map((verse, index) => (
-            <span key={verse.canonicalVerseId} className={psalm ? 'block' : undefined}>
+            <span key={verse.canonicalVerseId} className={byLine ? 'block' : undefined}>
               <button
                 type="button"
                 onClick={() => onRead(verse.canonicalVerseId)}
@@ -178,17 +183,6 @@ function Passage({ passage, onRead }: { passage: StoryPassage; onRead: (verseId:
         <button type="button" onClick={() => onRead(passage.nextVerseId ?? passage.startVerseId)} className={SECONDARY}>
           {passage.nextVerseId !== null ? `Read on in ${passage.passageReference}` : 'Open in the reader'}
         </button>
-        {passage.parallels.length > 0 && <span className="font-ui text-uiXs text-ink-secondary">Also in</span>}
-        {passage.parallels.map((parallel) => (
-          <button
-            key={parallel.startVerseId}
-            type="button"
-            onClick={() => onRead(parallel.startVerseId)}
-            className="min-h-[40px] font-ui text-uiXs font-semibold text-accent hover:underline"
-          >
-            {parallel.passageReference}
-          </button>
-        ))}
       </div>
     </section>
   );

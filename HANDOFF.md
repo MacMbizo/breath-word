@@ -2,8 +2,8 @@
 
 > **Read this first** when resuming work in a fresh session or on a new machine. It is a concise
 > orientation, **not** a replacement for the specs. Authoritative specs live in `docs/` — start at
-> `docs/G1-index.md`. The living changelog is `docs/G3-changelog.md` (currently `v1.0.64`); the
-> requirements register is `docs/G5-requirements-register.md` (currently `1.8.0`).
+> `docs/G1-index.md`. The living changelog is `docs/G3-changelog.md` (currently `v1.0.65`); the
+> requirements register is `docs/G5-requirements-register.md` (currently `1.9.0`).
 
 ---
 
@@ -54,7 +54,7 @@ breath-word/
 6. **UI & a11y:** tokens only (no hex), UI-thread animations with Reduced Motion fallbacks, Hebrew/Aramaic
    wrapped in `dir="rtl"` + `unicode-bidi: isolate` (mobile: RLI/LRI…PDI isolates + `writingDirection`).
 7. **Errors & gate:** every thrown error is a canonical C3 `AppError`.
-   **Gate: `pnpm turbo lint typecheck test` → must be 13/13** (core 351 tests, pack-builder 128, tokens 71).
+   **Gate: `pnpm turbo lint typecheck test` → must be 13/13** (core 351 tests, pack-builder 129, tokens 71).
 
 ## 4. Dev environment
 
@@ -67,17 +67,17 @@ breath-word/
 
 ## 5. Status snapshot (as of 2026-12-02)
 
-**Where the 2026-12-02 session stopped — FR-508 Unfolding Story built:**
+**Where the 2026-12-02 session stopped — FR-508 Unfolding Story built, for the whole Bible:**
 - Desktop Read › Unfolding Story (`StoryView.tsx`); mobile `/story` (`StoryScreen.tsx`) from "Go to a passage". Store
   `story-store.ts`. The order is `tools/pack-builder/data/unfolding-story.txt` (its header explains the format);
   **the owner still has to review the order and titles.** Rules for dates, psalms and places: `SIG-SRC` §4.
-- `study_refs` **1.0.1** is in `out/`. Rebuild, from `tools/pack-builder`:
+- `study_refs` **1.1.0** is in `out/`: every verse exactly once. The build lists every problem in the story file together. Rebuild, from `tools/pack-builder`:
   `pnpm exec tsx src/parse-datasets.ts study-refs --openbible sources/openbible_cross_references.txt --theographic
   sources/theographic --story data/unfolding-story.txt --kjv-pack out/trans_kjv-1.1.0.sqlite --content-version <v>
   --out sources/study_refs.source.json`, then `pnpm exec tsx src/build-pack.ts --source sources/study_refs.source.json
   --out out`, then point its `downloadUrl` in `out/manifest.json` at `http://127.0.0.1:8787`. The sources are git-ignored;
   `sources/theographic/SOURCE.txt` records the commit they came from.
-- Verified on desktop and the phone (final APK and pack 1.0.1 installed there).
+- Verified on desktop and the phone (final APK and pack 1.1.0 installed there).
 - **Next in Phase 4:** `FR-506` personal signals, `FR-507` Truth Chain, the tap-to-fill blank in "A prayer to begin", the
   `EXTRAS-SEL` packs, the missing circumstances (`SIG-SRC` §4), the OS reminder for today's promise.
 

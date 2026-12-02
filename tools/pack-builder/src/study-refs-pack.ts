@@ -82,8 +82,11 @@ export interface ReadingPlanInput {
   days: ReadingPlanDayInput[];
 }
 
-/** STORY = the narrative; PSALM = placed by its own title; WRITING = a prophet or wisdom book; LETTER. */
-export type StoryItemKind = 'STORY' | 'PSALM' | 'WRITING' | 'LETTER';
+/**
+ * STORY = the narrative; RETELLING = the passage above it told again (Chronicles, another Gospel);
+ * PSALM = placed by its own title; WRITING = a prophet, psalm or wisdom book; LETTER.
+ */
+export type StoryItemKind = 'STORY' | 'RETELLING' | 'PSALM' | 'WRITING' | 'LETTER';
 
 export interface StoryItemInput {
   title: string;
@@ -99,8 +102,6 @@ export interface StoryItemInput {
   /** PSALM: the psalm's own title. */
   placedBy?: string;
   note?: string;
-  /** The other Gospels' accounts. */
-  parallels?: { startVerseId: number; endVerseId: number }[];
 }
 
 /** FR-508: an era of the Unfolding Story with its passages in order. */
@@ -292,7 +293,6 @@ export function buildStudyRefsPackDatabase(
         place: item.placeEntityId ?? null,
         placedBy: optionalText(item.placedBy),
         note: optionalText(item.note),
-        parallelsJson: JSON.stringify((item.parallels ?? []).map((p) => [p.startVerseId, p.endVerseId])),
       };
     }),
   }));
@@ -349,15 +349,15 @@ export function buildStudyRefsPackDatabase(
     const insertStory = db.prepare(
       `INSERT INTO story_sequence
          (item_id, era_id, title, kind, start_verse_id, end_verse_id, start_year, end_year, date_basis,
-          place_entity_id, placed_by, note, parallels_json)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          place_entity_id, placed_by, note)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
     let storyItemCount = 0;
     for (const [index, era] of story.entries()) {
       insertEra.run(era.eraId, era.title, era.shortTitle, index + 1);
       for (const i of era.items) {
         storyItemCount += 1;
-        insertStory.run(storyItemCount, era.eraId, i.title, i.kind, i.start, i.end, i.from, i.to, i.dateBasis, i.place, i.placedBy, i.note, i.parallelsJson);
+        insertStory.run(storyItemCount, era.eraId, i.title, i.kind, i.start, i.end, i.from, i.to, i.dateBasis, i.place, i.placedBy, i.note);
       }
     }
 

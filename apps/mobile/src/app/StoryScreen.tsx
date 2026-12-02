@@ -15,6 +15,9 @@ import { Icon } from './nav/Icon';
 import { useCoreStore } from './useCoreStore';
 import { makeStyles, useTheme } from '../theme/ThemeProvider';
 
+/** Psalms keep a line for each verse, wherever they stand. */
+const PSALMS = 19;
+
 export function StoryScreen() {
   const styles = useStyles();
   const { colors } = useTheme();
@@ -164,6 +167,7 @@ function Passage({ passage, onRead }: { passage: StoryPassage; onRead: (verseId:
   const styles = useStyles();
   const { colors } = useTheme();
   const psalm = passage.kind === 'PSALM';
+  const byLine = Math.floor(passage.startVerseId / 1_000_000) === PSALMS;
   const verses = passage.verses ?? [];
   return (
     <View style={[styles.passage, psalm && styles.psalm]}>
@@ -177,7 +181,7 @@ function Passage({ passage, onRead }: { passage: StoryPassage; onRead: (verseId:
         )}
         {passage.years !== null && <Text style={styles.years}>{storyDateLine(passage.years, passage.dateBasis)}</Text>}
       </View>
-      <Text accessibilityRole="header" style={styles.passageTitle}>
+      <Text accessibilityRole="header" style={[styles.passageTitle, passage.kind === 'RETELLING' && styles.retellingTitle]}>
         {passage.title}
       </Text>
       {passage.placedBy !== null && <Text style={styles.placedBy}>{`Its title: “${passage.placedBy}”`}</Text>}
@@ -189,7 +193,7 @@ function Passage({ passage, onRead }: { passage: StoryPassage; onRead: (verseId:
             <Text key={verse.canonicalVerseId} onPress={() => onRead(verse.canonicalVerseId)} suppressHighlighting>
               <Text style={styles.number}>{`${index > 0 && verse.verse === 1 ? `${verse.chapter}:1` : verse.verse} `}</Text>
               {verse.text}
-              {index === verses.length - 1 ? '' : psalm ? '\n' : ' '}
+              {index === verses.length - 1 ? '' : byLine ? '\n' : ' '}
             </Text>
           ))}
         </Text>
@@ -202,17 +206,6 @@ function Passage({ passage, onRead }: { passage: StoryPassage; onRead: (verseId:
         >
           <Text style={styles.secondaryText}>{passage.nextVerseId !== null ? `Read on in ${passage.passageReference}` : 'Open in the reader'}</Text>
         </Pressable>
-        {passage.parallels.map((parallel) => (
-          <Pressable
-            key={parallel.startVerseId}
-            onPress={() => onRead(parallel.startVerseId)}
-            accessibilityRole="button"
-            accessibilityLabel={`Also in ${parallel.passageReference}`}
-            style={styles.parallel}
-          >
-            <Text style={styles.placeText}>{parallel.passageReference}</Text>
-          </Pressable>
-        ))}
       </View>
     </View>
   );
@@ -249,11 +242,11 @@ const useStyles = makeStyles((c, t) => ({
   placeText: { fontFamily: t.fonts.ui.semibold, fontSize: FONT_SIZES.uiXs, color: c.accent.primary },
   years: { fontFamily: t.fonts.ui.regular, fontSize: FONT_SIZES.uiXs, lineHeight: FONT_SIZES.uiXs * 1.5, color: c.text.secondary },
   passageTitle: { fontFamily: t.fonts.display.semibold, fontSize: 25, lineHeight: 31, color: c.text.primary },
+  retellingTitle: { fontSize: 20, lineHeight: 26, color: c.text.secondary },
   placedBy: { fontFamily: t.fonts.scripture.italic, fontSize: FONT_SIZES.uiSm, lineHeight: FONT_SIZES.uiSm * 1.5, color: c.text.secondary },
   verse: { fontFamily: t.fonts.scripture.regular, fontSize: 18, lineHeight: 31, color: c.text.primary },
   number: { fontFamily: t.fonts.ui.regular, fontSize: 11, color: c.text.secondary },
   actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: SPACING.sm },
-  parallel: { minHeight: MIN_TOUCH_TARGET, justifyContent: 'center', paddingHorizontal: SPACING.xs },
   secondary: {
     minHeight: MIN_TOUCH_TARGET,
     justifyContent: 'center',

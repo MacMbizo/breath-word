@@ -1,7 +1,7 @@
 # B4: Data Architecture, Schemas & Content Pack ETL
 
 **Document ID:** `B4`  
-**Version:** `1.1.3`  
+**Version:** `1.1.4`  
 **Status:** `Approved (Gate 1 Baseline)`  
 **Owner:** Founder / Architect  
 **Last Updated:** `2026-12-02`  
@@ -257,7 +257,7 @@ CREATE TABLE reading_plan_days (
 );
 CREATE INDEX idx_plan_days ON reading_plan_days(plan_id, day_number, sequence_order);
 
--- FR-508 Unfolding Story (study_refs 1.0.0+; older packs lack these tables and the mode is not offered)
+-- FR-508 Unfolding Story: from 1.1.0 every verse stands in exactly one passage (study_refs 1.0.0+; older packs lack these tables and the mode is not offered)
 CREATE TABLE story_eras (
     era_id TEXT PRIMARY KEY,
     title TEXT NOT NULL,
@@ -269,7 +269,7 @@ CREATE TABLE story_sequence (
     item_id INTEGER PRIMARY KEY,         -- reading order across the whole story
     era_id TEXT NOT NULL REFERENCES story_eras(era_id),
     title TEXT NOT NULL,
-    kind TEXT NOT NULL CHECK (kind IN ('STORY', 'PSALM', 'WRITING', 'LETTER')),
+    kind TEXT NOT NULL CHECK (kind IN ('STORY', 'RETELLING', 'PSALM', 'WRITING', 'LETTER')),
     start_verse_id INTEGER NOT NULL,
     end_verse_id INTEGER NOT NULL,
     start_year INTEGER,                  -- Theographic's astronomical year (-1490 = 1491 BC); NULL = undated
@@ -277,8 +277,7 @@ CREATE TABLE story_sequence (
     date_basis TEXT,                     -- the Theographic event the years come from
     place_entity_id TEXT REFERENCES factbook_entities(entity_id),
     placed_by TEXT,                      -- the psalm title that names the moment
-    note TEXT,                           -- where the placing is open
-    parallels_json TEXT NOT NULL DEFAULT '[]' -- the same event in the other Gospels
+    note TEXT                            -- where the placing is open
 );
 CREATE INDEX idx_story_era ON story_sequence(era_id, item_id);
 
@@ -855,6 +854,7 @@ flowchart LR
 
 ## Change Log
 
+- `1.1.4` | `2026-12-02` | Claude | `study_refs` 1.1.0: `story_sequence` holds the whole Bible, gains the `RETELLING` kind and drops `parallels_json`.
 - `1.1.3` | `2026-12-02` | Claude | `study_refs` 1.0.0 adds `story_eras` and `story_sequence` (FR-508).
 - `1.1.2` | `2026-12-02` | Claude | `study_signals` 0.7.1 adds `signal_circumstance_headings` (FR-503): headings keep the reviewed order, not the source's; older packs fall back to source order.
 - `1.1.1` | `2026-11-30` | Claude | `study_signals` 0.6.0 adds `signal_circumstances` (FR-503): code, label, FR-202 pool category, order; `signal_headings.circumstance` is filled from the owner-reviewed table.

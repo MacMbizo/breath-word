@@ -57,7 +57,6 @@ interface StoryRow {
   place_name: string | null;
   placed_by: string | null;
   note: string | null;
-  parallels_json: string;
 }
 
 export interface StudyRefsRepositoryOptions {
@@ -137,7 +136,7 @@ export class StudyRefsRepository {
     const { rows } = await this.contentDb.query<{ era_id: string; item_id: number }>(
       `SELECT era_id, item_id FROM ${this.studyRefsPackId}.story_sequence
         WHERE start_verse_id <= ? AND end_verse_id >= ?
-        ORDER BY item_id ASC LIMIT 1`,
+        ORDER BY start_verse_id ASC LIMIT 1`,
       [first + 998, first],
     );
     const row = rows[0];
@@ -348,22 +347,7 @@ function mapStoryRow(row: StoryRow): StoryItem {
     place: row.place_entity_id === null || row.place_name === null ? null : { entityId: row.place_entity_id, name: row.place_name },
     placedBy: row.placed_by,
     note: row.note,
-    parallels: parseRanges(row.parallels_json).map(([start, end]) => ({
-      startVerseId: start,
-      passageReference: formatCanonicalRange(start, end),
-    })),
   };
-}
-
-function parseRanges(raw: string): [number, number][] {
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    return Array.isArray(parsed)
-      ? parsed.filter((r): r is [number, number] => Array.isArray(r) && Number.isInteger(r[0]) && Number.isInteger(r[1]))
-      : [];
-  } catch {
-    return [];
-  }
 }
 
 function mapEntityRow(row: EntityRow): FactbookEntity {

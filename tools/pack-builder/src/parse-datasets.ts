@@ -16,8 +16,9 @@ import { parseOpenBibleCrossReferences } from './datasets/openbible';
 import { chapterExtents, defaultReadingPlans } from './datasets/reading-plans';
 import { parseStepLexicon, parseStepTaggedText } from './datasets/stepbible';
 import { parseTheographic } from './datasets/theographic';
-import { parseUnfoldingStory } from './datasets/unfolding-story';
+import { missingFromStory, parseUnfoldingStory, type StorySources } from './datasets/unfolding-story';
 import { DatabaseSync } from './node-sqlite';
+import { packSourceInvalid } from './pack-common';
 import { EXEGESIS_PACK_ID, type ExegesisPackSource } from './exegesis-pack';
 import { readingsCsv } from './datasets/signal-parts';
 import { partsReviewCsv, studySignalsSourceFromFiles } from './signals-source';
@@ -79,7 +80,7 @@ export function studyRefsSourceFromFiles(
   theographicDir: string | undefined,
   contentVersion: string,
   builtAt: string,
-  /** FR-508: the order (`data/unfolding-story.txt`) and a KJV translation pack for the psalm titles. */
+  /** FR-508: the order (`data/unfolding-story.txt`) and a KJV translation pack for the psalm titles and quotations. */
   storyFiles?: { readonly list: string; readonly kjvPack: string },
 ): StudyRefsPackSource {
   const crossReferences = openBiblePath !== undefined ? parseOpenBibleCrossReferences(read(openBiblePath)) : [];
@@ -107,8 +108,12 @@ export function studyRefsSourceFromFiles(
         verses,
         entities,
         crossReferences,
-        psalmTitles: psalmTitlesFromPack(storyFiles.kjvPack),
+        ...kjvFromPack(storyFiles.kjvPack),
       });
+      const missing = missingFromStory(story, verses.map((verse) => Number(verse.fields.verseID)).filter((id) => Number.isFinite(id)));
+      if (missing.length > 0) {
+        throw packSourceInvalid(`Not in the story: ${missing.map(({ start, end }) => `${start}-${end}`).join(', ')}`);
+      }
     }
   }
   return {
@@ -129,19 +134,21 @@ export function studyRefsSourceFromFiles(
 }
 
 /** The psalms' own titles, stored as a heading on verse 1 of each titled psalm. */
-function psalmTitlesFromPack(path: string): Map<number, string> {
+function kjvFromPack(path: string): Pick<StorySources, 'psalmTitles' | 'verseText'> {
   const db = new DatabaseSync(path, { readOnly: true });
   try {
     const rows = db.prepare('SELECT chapter, content_json FROM verses WHERE book_number = 19 AND verse = 1').all() as {
       chapter: number;
       content_json: string;
     }[];
-    return new Map(
+    const psalmTitles = new Map(
       rows.flatMap((row) => {
         const heading = (JSON.parse(row.content_json) as { type: string; text?: string }[]).find((node) => node.type === 'heading');
         return heading?.text === undefined ? [] : [[row.chapter, heading.text.trim()] as const];
       }),
     );
+    const text = db.prepare('SELECT canonical_verse_id AS id, plain_text AS words FROM verses').all() as { id: number; words: string }[];
+    return { psalmTitles, verseText: new Map(text.map((row) => [row.id, row.words])) };
   } finally {
     db.close();
   }

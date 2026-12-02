@@ -1,7 +1,7 @@
 # Scripture Signals — Content Sources (Phase 4)
 
 **Document ID:** `SIG-SRC`  
-**Version:** `0.6.0`  
+**Version:** `0.7.0`  
 **Status:** `Draft — sources verified, licence review in progress`  
 **Last Updated:** `2026-12-02`  
 **Related Docs:** `A2` §4.5 (`FR-501`–`FR-508`), `B4` (Pack Type 5), `B5` §4.4, `D1` §4.7–4.8
@@ -56,15 +56,20 @@ Checked 2026-11-28 by opening each page.
 
 ### 4. Built so far
 
-- **Unfolding Story (`study_refs` 1.0.1, 2026-12-02).** Theographic (commit `4886c5a`) supplies events with years, and
+- **Unfolding Story (`study_refs` 1.1.0, 2026-12-02).** Theographic (commit `4886c5a`) supplies events with years, and
   places. It does **not** supply a reading order with psalms, and it treats David's years on the run as one event
   ("Reign of Saul"). So:
-  - The order, eras and titles are a selection in `tools/pack-builder/data/unfolding-story.txt` (309 passages).
-    It is the story line, not every chapter. **Owner to review.**
+  - The order, eras and titles are a selection in `tools/pack-builder/data/unfolding-story.txt` (1,173 passages,
+    every verse exactly once). **Owner to review.**
   - Dates come from the Theographic event that best matches a passage and covers at least half of it. `= Event` names the
-    event where the match is wrong; `= none` leaves the passage undated. 59 passages are undated.
+    event where the match is wrong; `= none` leaves the passage undated. About a third of the
+    passages are undated.
   - A psalm marked `+` must have a KJV title and an OpenBible cross-reference to the passage above it; its title is quoted.
     Where the title leaves the moment open (Psalm 142, "the cave"), a note says so.
+  - A retelling (`&`: Chronicles, another Gospel) stands under the account it repeats, when a Theographic event or an OpenBible
+    cross-reference ties the two, and takes its date and place.
+  - Psalms that name no moment are read together after David's life; the first one says so.
+  - Words in quotation marks in a title must be in the KJV of that passage.
   - A place must be a located Factbook place that the passage mentions.
   - Theographic follows a traditional chronology; the apps say so and mark every date "approx.".
 - **Collections and circumstances (`study_signals` 0.7.1, 2026-12-02).** Two collections added: the seven "I AM" sayings
@@ -103,6 +108,15 @@ Checked 2026-11-28 by opening each page.
   commands, warnings and wisdom until the topic lists are approved; a permission request to Christian
   Assemblies International is to be drafted.
 
+- **Chronological plans the owner suggested (checked 2026-12-02).** None is copied into the app.
+  - *Blue Letter Bible, 1-Year Chronological Plan* (PDF): the whole Bible by chapter, no dates, no stated source. Its permissions
+    page allows sharing with credit, not altering. Used only to compare our order: rank correlation 0.98; the differences are
+    mostly psalms, plus 1 Chronicles 1–9, Joel and Obadiah.
+  - *Bible Study Daily*: nearly the same order under dated "epochs"; "all rights reserved".
+  - *The One Year Chronological Bible* (Tyndale, on bible.com): "All rights reserved"; its day list did not load.
+  - *thestory.com*: refused the request (403), not read.
+  - *Blue Letter Bible timelines*: charts of Paul's life and of Acts and the letters with years; no whole-Bible order.
+
 ## Open Questions
 
 - Approve the topic lists for warnings, wisdom and NT commands, and the conditional-split rule.
@@ -110,6 +124,7 @@ Checked 2026-11-28 by opening each page.
 
 ## Change Log
 
+- `0.7.0` | `2026-12-02` | Claude | §4: Unfolding Story for the whole Bible; chronological plans checked.
 - `0.6.0` | `2026-12-02` | Claude | §4: Unfolding Story — what Theographic supplies, and how psalms, dates and places are set.
 - `0.4.0` | `2026-11-29` | Claude | §4: Nave's topics and the 613 via BibleData (CC BY 4.0); gap 1 closed.
 - `0.3.0` | `2026-11-28` | Claude | §4: Faith's Checkbook added (366 days, all agree with Spurgeon's index).

@@ -1,7 +1,7 @@
 # G5: Requirements Register & Traceability Matrix
 
 **Document ID:** `G5`  
-**Version:** `1.8.0`  
+**Version:** `1.9.0`  
 **Status:** `Active`  
 **Last Updated:** `2026-12-02`  
 **Related Docs:** `G1`, `G3`, `F1`, `AGENTS.md`
@@ -62,7 +62,7 @@ Notes: the 29 rows are FR-101–105 (Phase 1), FR-107 & FR-201–206 (Phase 2, w
 | `FR-505` | Daily Promise & Recall | `A2` §4.5 | "On 1 March the home surface shows that day's entry offline; a promise captured last week reappears in the next 5-Minute Prayer Session ordered by `last_prayed_at`." | P4 | Partial | All 366 *Faith's Checkbook* days (`study_signals` 0.6.1); `signals-store` `loadDailyPromise` / `prayerSignalForDaily`; `PrayerPoolRepository.listOwnItems`; `signals/kept-promises.ts`; `prayer-store` `loadKeptPromises` / `loadPromiseQueue`; mobile `TodaysPromise.tsx` (Pray tab); desktop `TodayView.tsx` (Pray › Today's promise); tests `kept-promises.test.ts`, `signals-repository.test.ts`, pack-builder `study-signals.test.ts`. Verified 2026-12-02 on desktop and the Android emulator (keep, session by tap and swipe, rotation order, guided prayer); on the owner's S25 Ultra the page, reflection, Keep sheet and guided prayer open (nothing saved there). **Gap:** the optional OS reminder (shared with FR-107 / FR-304: no notification library yet). |
 | `FR-506` | Personal Signals | `A2` §4.5 | "A personal Promise tag added on Android appears on iPad after sync; hiding the curated layer leaves only personal tags; Supabase shows only `e2ee:v1:` ciphertext for the note." | P4 | Not started | Not implemented |
 | `FR-507` | Truth Chain (Linked Passages) | `A2` §4.5 | "Opening the chain on 1 John 1:9 shows its condition and promise and at least one linked passage with its source named; tapping a link navigates there and back." | P4 | Not started | Not implemented |
-| `FR-508` | Unfolding Story (Chronological Reading Mode) | `A2` §4.5 | "Opening the David era shows 1 Samuel 22:1–2 followed by Psalm 142 with a "written here" marker and the Adullam place pin; every date names its source and reads "approx."; leaving the mode returns to the same verse in canonical order." | P4 | Implemented | `study_refs` 1.0.1: 10 eras, 309 passages from `tools/pack-builder/data/unfolding-story.txt` (`datasets/unfolding-story.ts`); dates from Theographic events only (59 passages undated); `story-store`, `domain/story-years.ts`, `getStoryEras` / `getStoryItems` / `findStoryItem`; desktop `StoryView.tsx`, mobile `StoryScreen.tsx` (`/story`); tests `story.test.ts`, `unfolding-story.test.ts`. Verified 2026-12-02 on desktop and the owner's S25 Ultra (the cave of Adullam, then Psalm 142 with its title, pin and "approx." date; a chosen verse opens in the reader). **Owner to review** the order and titles. |
+| `FR-508` | Unfolding Story (Chronological Reading Mode) | `A2` §4.5 | "Opening the David era shows 1 Samuel 22:1–2 followed by Psalm 142 with a "written here" marker and the Adullam place pin; every date names its source and reads "approx."; leaving the mode returns to the same verse in canonical order." | P4 | Implemented | `study_refs` 1.1.0: the whole Bible, each of 31,102 verses exactly once, in 16 eras and 1,173 passages from `tools/pack-builder/data/unfolding-story.txt` (`datasets/unfolding-story.ts`); dates from Theographic events only (about a third of the passages are undated); `story-store`, `domain/story-years.ts`, `getStoryEras` / `getStoryItems` / `findStoryItem`; desktop `StoryView.tsx`, mobile `StoryScreen.tsx` (`/story`); tests `story.test.ts`, `unfolding-story.test.ts`. Verified 2026-12-02 on desktop and the owner's S25 Ultra (the cave of Adullam, then Psalm 142 with its title, pin and "approx." date; a chosen verse opens in the reader). **Owner to review** the order and titles. |
 
 ## 3 — Phase boundaries & non-goals (`A3` §4.1–4.2)
 
@@ -403,6 +403,7 @@ Canonical registry (26 codes). Cross-checked against the `AppError` contract in 
 
 | Version | Date | Author | Note |
 | --- | --- | --- | --- |
+| `1.9.0` | `2026-12-02` | Claude | `FR-508` covers the whole Bible (owner request). |
 | `1.8.0` | `2026-12-02` | Claude | `FR-508` Unfolding Story → `Implemented` on both apps; `FR-303` life dates corrected. |
 | `1.7.0` | `2026-12-02` | Claude | `FR-502` built on both apps (collections, book-wide lists, jump to verse); `FR-503` circumstance table approved. |
 | `1.6.0` | `2026-12-02` | Claude | `FR-505` home surface and recall built on both apps; remaining gap is the optional OS reminder. |
