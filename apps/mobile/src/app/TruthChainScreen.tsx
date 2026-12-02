@@ -51,6 +51,14 @@ export function TruthChainScreen() {
   };
   const backRef = useRef(back);
   backRef.current = back;
+  // Another translation, or a pack installed while the chain stayed open.
+  const packId = location?.packId;
+  const translationCode = location?.translationCode;
+  useFocusEffect(
+    useCallback(() => {
+      if (packId !== undefined && translationCode !== undefined) void stores.truthChain.getState().refresh({ packId, translationCode });
+    }, [stores, packId, translationCode]),
+  );
   useFocusEffect(
     useCallback(() => {
       const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -231,7 +239,8 @@ const useStyles = makeStyles((c, t) => ({
   },
   backText: { fontFamily: t.fonts.ui.medium, fontSize: FONT_SIZES.uiSm, color: c.text.primary },
   kicker: { marginTop: SPACING.sm, fontFamily: t.fonts.ui.semibold, fontSize: FONT_SIZES.uiXs, letterSpacing: 1.2, textTransform: 'uppercase', color: c.accent.primary },
-  title: { fontFamily: t.fonts.display.semibold, fontSize: 34, lineHeight: 42, color: c.text.primary },
+  // Literata: Cormorant's old-style "1" reads as a Roman "I" in a reference.
+  title: { fontFamily: t.fonts.scripture.medium, fontSize: 30, lineHeight: 40, color: c.text.primary },
   body: { fontFamily: t.fonts.ui.regular, fontSize: FONT_SIZES.uiSm, lineHeight: FONT_SIZES.uiSm * 1.45, color: c.text.primary },
   muted: { fontFamily: t.fonts.ui.regular, fontSize: FONT_SIZES.uiSm, lineHeight: FONT_SIZES.uiSm * 1.5, color: c.text.secondary },
   small: { fontFamily: t.fonts.ui.regular, fontSize: 12, color: c.text.secondary },

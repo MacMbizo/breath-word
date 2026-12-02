@@ -109,7 +109,7 @@ export function KeepPromiseDialog({
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-center justify-between gap-sm">
-          <h2 className="font-display text-[26px] font-semibold leading-tight text-ink-primary">{`Keep ${promise.passageReference}`}</h2>
+          <h2 className="font-display text-[26px] font-semibold leading-tight text-ink-primary [font-variant-numeric:lining-nums]">{`Keep ${promise.passageReference}`}</h2>
           <button type="button" onClick={onClose} className="flex h-8 w-8 items-center justify-center rounded-pill text-ink-secondary hover:bg-sunken" aria-label="Close">
             <Icon name="close" size={16} />
           </button>

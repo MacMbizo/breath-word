@@ -10,6 +10,7 @@ import { STUDY_REFS_PACK_DDL, STUDY_SIGNALS_PACK_DDL } from '../src/content/pack
 import type { ReaderRepository } from '../src/repositories/reader-repository';
 import { SignalsRepository } from '../src/repositories/signals-repository';
 import { StudyRefsRepository } from '../src/repositories/study-refs-repository';
+import { createSignalsStore, type DailyPromiseView } from '../src/stores/signals-store';
 import { createTruthChainStore } from '../src/stores/truth-chain-store';
 
 import { NodeContentDbAdapter } from './helpers/node-content-db';
@@ -89,6 +90,18 @@ describe('getLinkedPassages', () => {
   });
 });
 
+describe('praying a promise from a list', () => {
+  it('splits a verse that opens with ¶ where the sentence divides', async () => {
+    const store = createSignalsStore(signals, reader);
+    const promise = (await signals.getSignalCards(JOHN, 'KJV'))[0]!;
+    const signal = await store.getState().prayerSignalFor(promise, text);
+    expect(signal.parts?.map((p) => p.text)).toEqual(['If we confess our sins,', 'he is faithful and just to forgive us our sins.']);
+    const daily = { startVerseId: JOHN, endVerseId: JOHN, packId: 'trans_kjv', translationCode: 'KJV' } as DailyPromiseView;
+    expect((await store.getState().prayerSignalForDaily(daily)).parts).toEqual(signal.parts);
+    expect(await store.getState().prayerSignalFor(promise, undefined)).toEqual({ category: 'PROMISE' });
+  });
+});
+
 describe('truth chain store', () => {
   it('shows the condition, the promise and the linked passages', async () => {
     const store = createTruthChainStore(studyRefs, signals, reader);
@@ -117,6 +130,22 @@ describe('truth chain store', () => {
     expect(store.getState().trail).toHaveLength(1);
     store.getState().close();
     expect(store.getState()).toMatchObject({ trail: [], chain: null });
+  });
+
+  it('refreshes for another translation or a newly installed pack, and only then', async () => {
+    const late = new NodeContentDbAdapter();
+    const store = createTruthChainStore(new StudyRefsRepository({ contentDb: late }), new SignalsRepository({ contentDb: late }), reader);
+    await store.getState().open({ startVerseId: JOHN, endVerseId: JOHN }, text);
+    expect(store.getState().chain?.linksAvailable).toBe(false);
+    await late.attachPack('study_refs', join(root, 'study_refs.sqlite'));
+    await store.getState().refresh(text);
+    const chain = store.getState().chain;
+    expect(chain?.links).toHaveLength(2);
+    await store.getState().refresh(text);
+    expect(store.getState().chain).toBe(chain);
+    await store.getState().refresh({ packId: 'trans_web', translationCode: 'WEB' });
+    expect(store.getState().chain).not.toBe(chain);
+    late.close();
   });
 
   it('stays closed when closed while loading', async () => {

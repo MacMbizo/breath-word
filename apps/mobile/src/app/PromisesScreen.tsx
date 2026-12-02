@@ -58,17 +58,13 @@ export function PromisesScreen() {
 
   const pray = useCallback(
     async (promise: CircumstancePromiseView) => {
-      const text = promise.text ?? '';
-      const signal =
-        translationCode === null
-          ? { category: promise.category }
-          : await runtime.stores.signals.getState().prayerSignalFor(promise, text, translationCode);
+      const signal = await runtime.stores.signals.getState().prayerSignalFor(promise, textSource);
       router.push({
         pathname: '/prayer-engines',
-        params: { reference: promise.passageReference, text, signal: JSON.stringify(signal) },
+        params: { reference: promise.passageReference, text: promise.text ?? '', signal: JSON.stringify(signal) },
       });
     },
-    [runtime, router, translationCode],
+    [runtime, router, textSource],
   );
 
   return (

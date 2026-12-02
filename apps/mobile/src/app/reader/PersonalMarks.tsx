@@ -97,6 +97,7 @@ export function PersonalMarkCard({
   onEdit,
   onAdd,
   onPray,
+  onLinks,
   onClose,
 }: {
   verseId: number;
@@ -105,6 +106,8 @@ export function PersonalMarkCard({
   onEdit: (mark: PersonalSignal) => void;
   onAdd: () => void;
   onPray: (reference: string, text: string, signal: PrayerSignal | undefined) => void;
+  /** FR-507 — open the Truth Chain on this verse. */
+  onLinks: () => void;
   onClose: () => void;
 }) {
   const styles = useStyles();
@@ -127,6 +130,9 @@ export function PersonalMarkCard({
         <PersonalMarkList marks={marks} onEdit={onEdit} onAdd={onAdd} />
         <Pressable onPress={() => onPray(reference, text, kind === undefined ? undefined : { category: kind })} accessibilityRole="button" style={styles.primary}>
           <Text style={styles.primaryText}>{kind === 'PROMISE' ? 'Pray this promise' : 'Pray this'}</Text>
+        </Pressable>
+        <Pressable onPress={onLinks} accessibilityRole="button" style={styles.secondary}>
+          <Text style={styles.secondaryText}>Linked passages</Text>
         </Pressable>
       </ScrollView>
     </View>
@@ -290,7 +296,8 @@ const useStyles = makeStyles((c, t) => ({
   sheet: { flexGrow: 0, flexShrink: 1, borderTopLeftRadius: RADII.lg, borderTopRightRadius: RADII.lg, backgroundColor: c.bg.surface },
   sheetContent: { gap: SPACING.md, padding: SPACING.xl },
   sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  sheetTitle: { flexShrink: 1, fontFamily: t.fonts.display.semibold, fontSize: 24, color: c.text.primary },
+  // Literata: Cormorant's old-style "1" reads as a Roman "I" in a reference.
+  sheetTitle: { flexShrink: 1, fontFamily: t.fonts.scripture.medium, fontSize: 21, color: c.text.primary },
   close: { minWidth: MIN_TOUCH_TARGET, minHeight: MIN_TOUCH_TARGET, alignItems: 'center', justifyContent: 'center' },
   preview: { fontFamily: t.fonts.scripture.regular, fontSize: FONT_SIZES.uiSm + 1, lineHeight: (FONT_SIZES.uiSm + 1) * 1.5, color: c.text.secondary },
   label: { fontFamily: t.fonts.ui.medium, fontSize: FONT_SIZES.uiSm, color: c.text.primary },
@@ -332,6 +339,8 @@ const useStyles = makeStyles((c, t) => ({
     borderRadius: RADII.pill,
     backgroundColor: c.accent.primary,
   },
+  secondary: { minHeight: MIN_TOUCH_TARGET, alignItems: 'center', justifyContent: 'center', borderRadius: RADII.pill, backgroundColor: c.bg.elevated },
+  secondaryText: { fontFamily: t.fonts.ui.medium, fontSize: FONT_SIZES.uiSm + 1, color: c.text.primary },
   primaryText: { fontFamily: t.fonts.ui.semibold, fontSize: FONT_SIZES.uiSm + 1, color: c.text.onAccent },
   disabled: { opacity: 0.5 },
   list: { gap: SPACING.xs },

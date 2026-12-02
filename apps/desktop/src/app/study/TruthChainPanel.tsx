@@ -36,12 +36,9 @@ export function TruthChainPanel({ source, onOpenVerse, onPray }: TruthChainPanel
     setAll(false);
     top.current?.scrollTo({ top: 0 });
   }, [trail]);
-  const shownIn = useRef(`${packId}|${translationCode}`);
+  // Another translation, or a pack installed while the chain stayed open.
   useEffect(() => {
-    const now = `${packId}|${translationCode}`;
-    if (shownIn.current === now) return;
-    shownIn.current = now;
-    void stores.truthChain.getState().reload({ packId, translationCode });
+    void stores.truthChain.getState().refresh({ packId, translationCode });
   }, [stores, packId, translationCode]);
 
   if (stop === undefined) return null;
@@ -76,7 +73,7 @@ export function TruthChainPanel({ source, onOpenVerse, onPray }: TruthChainPanel
       )}
 
       <div className="flex items-center gap-sm">
-        <h3 className="flex-1 font-display text-[26px] font-semibold leading-tight text-ink-primary">{stop.passageReference}</h3>
+        <h3 className="flex-1 font-display text-[26px] font-semibold leading-tight text-ink-primary [font-variant-numeric:lining-nums]">{stop.passageReference}</h3>
         {chain?.categories.map((category) => (
           <span key={category} className="flex items-center gap-xxs font-ui text-[12px]" style={{ color: signalColor(category) }}>
             <SignalSign category={category} size={16} />
@@ -105,7 +102,7 @@ export function TruthChainPanel({ source, onOpenVerse, onPray }: TruthChainPanel
               </div>
             ))
           ) : (
-            <p className="line-clamp-[10] font-scripture text-uiMd leading-relaxed text-ink-primary">
+            <p className="line-clamp-[10] shrink-0 font-scripture text-uiMd leading-relaxed text-ink-primary">
               {chain.text ?? 'This translation does not have these words.'}
             </p>
           )}

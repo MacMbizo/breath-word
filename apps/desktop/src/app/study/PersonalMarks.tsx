@@ -16,7 +16,7 @@ import {
 } from '@breath-and-word/core';
 
 import { useCoreRuntime } from '../CoreRuntime';
-import { CHIP, LABEL, PRIMARY } from '../promiseStyles';
+import { CHIP, LABEL, PRIMARY, SECONDARY } from '../promiseStyles';
 import { Icon } from '../shell/Icon';
 import { useCoreStore } from '../useCoreStore';
 
@@ -95,6 +95,7 @@ export function PersonalMarkCard({
   onEdit,
   onAdd,
   onPray,
+  onLinks,
   onClose,
 }: {
   verseId: number;
@@ -103,6 +104,8 @@ export function PersonalMarkCard({
   onEdit: (mark: PersonalSignal) => void;
   onAdd: () => void;
   onPray: (reference: string, text: string, signal: PrayerSignal | undefined) => void;
+  /** FR-507 — open the Truth Chain on this verse. */
+  onLinks: () => void;
   onClose: () => void;
 }) {
   const reference = formatCanonicalRange(verseId, verseId);
@@ -120,6 +123,9 @@ export function PersonalMarkCard({
       <PersonalMarkList marks={marks} onEdit={onEdit} onAdd={onAdd} />
       <button type="button" onClick={() => onPray(reference, text, kind === undefined ? undefined : { category: kind })} className={PRIMARY}>
         {kind === 'PROMISE' ? 'Pray this promise' : 'Pray this'}
+      </button>
+      <button type="button" onClick={onLinks} className={SECONDARY}>
+        Linked passages
       </button>
     </aside>
   );
@@ -180,12 +186,12 @@ export function PersonalMarkDialog({ target, text, onClose }: { target: MarkTarg
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-center justify-between gap-sm">
-          <h2 className="font-display text-[26px] font-semibold leading-tight text-ink-primary">{mark === undefined ? `Mark ${reference}` : reference}</h2>
+          <h2 className="font-display text-[26px] font-semibold leading-tight text-ink-primary [font-variant-numeric:lining-nums]">{mark === undefined ? `Mark ${reference}` : reference}</h2>
           <button type="button" onClick={onClose} className="flex h-8 w-8 items-center justify-center rounded-pill text-ink-secondary hover:bg-sunken" aria-label="Close">
             <Icon name="close" size={16} />
           </button>
         </div>
-        <p className="line-clamp-3 font-scripture text-uiSm leading-relaxed text-ink-secondary">{text}</p>
+        <p className="line-clamp-3 shrink-0 font-scripture text-uiSm leading-relaxed text-ink-secondary">{text}</p>
         {locked ? (
           <p className="font-ui text-uiSm text-ink-primary">Unlock your Private Vault to read or change this mark.</p>
         ) : (

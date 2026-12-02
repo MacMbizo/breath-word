@@ -38,6 +38,9 @@ export interface SignalPartView {
   chips: string[];
 }
 
+/** The KJV's paragraph marks (¶) are typesetting, not words to read or pray. Split a verse first: offsets count them. */
+export const withoutPilcrow = (words: string): string => words.replace(/¶\s*/g, '').trim();
+
 /** The parts of a card's verse in one translation, labelled for display; empty when shown whole. */
 export function signalPartsView(card: SignalCard, verseText: string, translationCode: string): SignalPartView[] {
   const parts = card.parts.filter((p) => p.translationCode === translationCode).sort((a, b) => a.seq - b.seq);
@@ -115,12 +118,15 @@ export function parsePrayerSignal(json: string | undefined): PrayerSignal | unde
   };
 }
 
-/** What "Pray this promise" carries from a card: its kind, its labelled parts and the reading. */
+/**
+ * What "Pray this promise" carries from a card: its kind, its labelled parts and the reading.
+ * `verseText` is the verse as the pack stores it (`¶` included), because the split's offsets count from there.
+ */
 export function prayerSignalFromCard(card: SignalCard, verseText: string, translationCode: string): PrayerSignal {
   const parts = signalPartsView(card, verseText, translationCode);
   return {
     category: card.category,
-    ...(parts.length > 0 ? { parts: parts.map((p) => ({ party: p.party, role: p.role, label: p.label, text: p.text })) } : {}),
+    ...(parts.length > 0 ? { parts: parts.map((p) => ({ party: p.party, role: p.role, label: p.label, text: withoutPilcrow(p.text) })) } : {}),
     ...(card.reading !== null ? { reading: card.reading.reading } : {}),
   };
 }

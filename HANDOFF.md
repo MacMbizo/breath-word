@@ -2,8 +2,8 @@
 
 > **Read this first** when resuming work in a fresh session or on a new machine. It is a concise
 > orientation, **not** a replacement for the specs. Authoritative specs live in `docs/` — start at
-> `docs/G1-index.md`. The living changelog is `docs/G3-changelog.md` (currently `v1.0.66`); the
-> requirements register is `docs/G5-requirements-register.md` (currently `1.10.0`).
+> `docs/G1-index.md`. The living changelog is `docs/G3-changelog.md` (currently `v1.0.67`); the
+> requirements register is `docs/G5-requirements-register.md` (currently `1.11.0`).
 
 ---
 
@@ -54,7 +54,7 @@ breath-word/
 6. **UI & a11y:** tokens only (no hex), UI-thread animations with Reduced Motion fallbacks, Hebrew/Aramaic
    wrapped in `dir="rtl"` + `unicode-bidi: isolate` (mobile: RLI/LRI…PDI isolates + `writingDirection`).
 7. **Errors & gate:** every thrown error is a canonical C3 `AppError`.
-   **Gate: `pnpm turbo lint typecheck test` → must be 13/13** (core 363 tests, pack-builder 129, tokens 71).
+   **Gate: `pnpm turbo lint typecheck test` → must be 13/13** (core 370 tests, pack-builder 129, tokens 71).
 
 ## 4. Dev environment
 
@@ -67,13 +67,14 @@ breath-word/
 
 ## 5. Status snapshot (as of 2026-12-02)
 
-**In progress — FR-507 Truth Chain (code written, NOT yet seen in either running app):**
-- Core `truth-chain-store.ts`, `getLinkedPassages`, `getPassageCategories`, `truth-chain.test.ts`. Desktop `TruthChainPanel.tsx`;
-  mobile `TruthChainScreen.tsx` (`/chain`). Opens from "Linked passages" on a signal card. Links are untyped (`D1` §4.8).
-- Left: check 1 John 1:9 on desktop (isolated copy) and the phone (needs `study_refs`), an entry from the reader's own mark
-  card, then the docs (`D1` §4.8, `G5`, `G3` v1.0.67).
-- Known small bug, not fixed: `prayerSignalFor` / `prayerSignalForDaily` (signals store) split text that has lost its `¶`, so
-  KJV Jeremiah 3:12, Amos 5:4 and Zechariah 2:10 split two characters late when prayed from a promise list.
+**Latest — FR-507 Truth Chain done (2026-12-02):**
+- Verified on desktop (dark and light) and the phone; the phone has this build. Core `truth-chain-store.ts`; desktop
+  `TruthChainPanel.tsx`; mobile `TruthChainScreen.tsx` (`/chain`). Opens from a signal card or the reader's own mark card.
+  Not checked on the phone: opening it from an own mark (no marks may be saved there until the sync rules are deployed, below).
+- `A2` `FR-507` still says "typed links"; the app shows them untyped, as `D1` §4.8 decided. The owner may want to reword `A2`.
+- `¶` rule: split a verse from the stored text (`readRawPassageText`), then remove the `¶` (`withoutPilcrow`).
+- Driving the desktop test copy: start it with `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9333` and use
+  Chrome DevTools Protocol. Look at screenshots, not only page text: one squashed verse was still present in the text.
 
 **Where the 2026-12-02 session stopped — FR-506 personal signals built:**
 - The reader's own marks: `PersonalMarks.tsx` (both apps), `MyMarksScreen.tsx` / `MyMarksView.tsx`, store `personal-signals-store.ts`.
@@ -85,7 +86,7 @@ breath-word/
   text (`B6`). Fixed in `vault-repository.ts` (`resolveEnabled`, `sealLeftoverPlaintext`).
 - To test on desktop without the live backend: `tauri dev --config` with another `identifier`, and the three
   `VITE_SUPABASE_* / VITE_POWERSYNC_URL` variables set to empty.
-- **Next in Phase 4:** `FR-507` Truth Chain, the tap-to-fill blank in "A prayer to begin", the `EXTRAS-SEL` packs, the missing
+- **Next in Phase 4:** the tap-to-fill blank in "A prayer to begin", the `EXTRAS-SEL` packs, the missing
   circumstances (`SIG-SRC` §4), the OS reminder for today's promise.
 
 **Earlier the same day — FR-508 Unfolding Story built, for the whole Bible:**

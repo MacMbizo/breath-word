@@ -1,7 +1,7 @@
 # D1: Design System & Motion Tokens (`packages/tokens`)
 
 **Document ID:** `D1`  
-**Version:** `1.3.4`  
+**Version:** `1.3.5`  
 **Status:** `Approved`  
 **Owner:** Founder / Design  
 **Last Updated:** `2026-12-02`  
@@ -173,7 +173,14 @@ Adopted from it:
 - **Tappable blank in "A prayer to begin"** ("I acknowledge you in [this decision ✎] today") so the prayer becomes the
   reader's own in one tap; "Type own" for free text.
 - **Desktop/iPad:** side rail → reading page → promise card in a third column.
-- **Truth Chain** as a vertical thread from the anchor verse to linked passages, each naming its source.
+- **Truth Chain** as a vertical thread from the anchor verse to linked passages, each naming its source. As built: opened by
+  "Linked passages" on a signal card or on the card of the reader's own mark. The open passage comes first, with its condition
+  and promise when the sentence is split, its source credit and the reader's own marks; then the six strongest links and
+  "Show more" (24 at most), each with its words, its curated signs and "OpenBible.info". On desktop it is the third column and
+  the page follows each link; on mobile it is its own screen, "Read in its chapter" keeps the trail, and a pill over the reader
+  leads back. Back (and the phone's own Back) returns along the trail.
+- **References as titles** use lining figures: Cormorant's old-style "1" reads as a Roman "I" ("I John"). Android ignores that
+  font feature, so mobile sets such titles in Literata.
 - **Unfolding Story:** era timeline (Genesis → Exodus → David → Kings → Exile → Acts), "Written inside this cave"
   markers for psalms placed in their narrative, place pin from `factbook_entities`. As built: sixteen eras; a retelling has a smaller, quieter title; a psalm placed by its title has an
   accent rule at its left and quotes its own title; each date line reads "approx. … (Theographic: event)"; every
@@ -204,6 +211,7 @@ Not adopted / must change before build:
 
 ## Change Log
 
+- `1.3.5` | `2026-12-02` | Claude | §4.8 Truth Chain as built; lining figures for references used as titles.
 - `1.3.4` | `2026-12-02` | Claude | §4.7: the reader's own marks; "Off" becomes "Only mine".
 - `1.3.3` | `2026-12-02` | Claude | §4.8: Unfolding Story covers the whole Bible; retelling titles.
 - `1.3.2` | `2026-12-02` | Claude | §4.8: Unfolding Story as built.

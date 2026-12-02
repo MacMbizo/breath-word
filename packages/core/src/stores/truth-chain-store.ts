@@ -13,9 +13,9 @@ import type { PrayerSignal } from '../prayer/prompt-templates';
 import type { ReaderRepository } from '../repositories/reader-repository';
 import type { SignalsRepository } from '../repositories/signals-repository';
 import type { StudyRefsRepository } from '../repositories/study-refs-repository';
-import { prayerSignalFromCard, signalPartsView, type SignalPartView } from '../signals/parts-view';
+import { prayerSignalFromCard, signalPartsView, withoutPilcrow, type SignalPartView } from '../signals/parts-view';
 
-import { readPassageText, type PromiseTextSource } from './passage-text';
+import { readPassageText, readRawPassageText, type PromiseTextSource } from './passage-text';
 
 const CHAIN_FAILURE: AppErrorFallback = {
   code: 'DB_OPERATION_FAILED',
@@ -70,14 +70,14 @@ export interface TruthChainState {
   follow(passage: PassageRange, text?: PromiseTextSource): Promise<void>;
   /** Return to the passage before; at the first one, nothing changes. */
   back(text?: PromiseTextSource): Promise<void>;
-  /** Show the open passage again, in another translation. */
-  reload(text?: PromiseTextSource): Promise<void>;
+  /** Load the open passage again if its translation changed, its links were missing, or it failed. */
+  refresh(text?: PromiseTextSource): Promise<void>;
   close(): void;
 }
 
 export type TruthChainStore = StoreApi<TruthChainState>;
 
-const withoutPilcrow = (words: string): string => words.replace(/¶\s*/g, '').trim();
+const sourceKey = (text: PromiseTextSource | undefined): string => (text === undefined ? '' : `${text.packId}|${text.translationCode}`);
 
 /** An optional pack that is not installed leaves its part of the chain out. */
 async function orWhenAbsent<T>(load: Promise<T>, fallback: T): Promise<T> {
@@ -91,21 +91,12 @@ async function orWhenAbsent<T>(load: Promise<T>, fallback: T): Promise<T> {
 
 export function createTruthChainStore(studyRefs: StudyRefsRepository, signals: SignalsRepository, reader?: ReaderRepository): TruthChainStore {
   let request = 0;
-
-  /** The passage exactly as the pack stores it: a split's offsets count every character, `¶` included. */
-  const rawText = async (stop: PassageRange, text: PromiseTextSource | undefined): Promise<string | null> => {
-    if (reader === undefined || text === undefined) return null;
-    try {
-      const verses = await reader.getVerseRange(text.packId, text.translationCode, stop.startVerseId, stop.endVerseId);
-      return verses.length === 0 ? null : verses.map((verse) => verse.plainText).join(' ');
-    } catch {
-      return null;
-    }
-  };
+  /** The translation the open passage was last asked for in. */
+  let shown = '';
 
   const load = async (stop: ChainStop, text: PromiseTextSource | undefined): Promise<TruthChain> => {
     const [raw, cards, linked] = await Promise.all([
-      rawText(stop, text),
+      readRawPassageText(reader, stop, text),
       orWhenAbsent<SignalCard[]>(signals.getSignalCards(stop.startVerseId, text?.translationCode), []),
       orWhenAbsent<LinkedPassage[] | null>(studyRefs.getLinkedPassages(stop.startVerseId, stop.endVerseId, CHAIN_LINKS), null),
     ]);
@@ -122,15 +113,13 @@ export function createTruthChainStore(studyRefs: StudyRefsRepository, signals: S
     // Only a card for exactly this passage: another range's offsets and credit do not belong to it.
     const own = cards.filter((card) => card.startVerseId === stop.startVerseId && card.endVerseId === stop.endVerseId);
     const card = own.find((c) => partsOf(c).length > 0) ?? own[0];
-    const signal = card === undefined ? undefined : prayerSignalFromCard(card, raw ?? '', code);
     return {
       ...stop,
       text: raw === null ? null : withoutPilcrow(raw),
       parts: card === undefined ? [] : partsOf(card).map((part) => ({ ...part, text: withoutPilcrow(part.text) })),
       categories: [...new Set(own.map((c) => c.category))],
       credit: card?.source.attributionText ?? null,
-      prayerSignal:
-        signal?.parts === undefined ? signal : { ...signal, parts: signal.parts.map((part) => ({ ...part, text: withoutPilcrow(part.text) })) },
+      prayerSignal: card === undefined ? undefined : prayerSignalFromCard(card, raw ?? '', code),
       links,
       linksAvailable: linked !== null,
     };
@@ -147,6 +136,7 @@ export function createTruthChainStore(studyRefs: StudyRefsRepository, signals: S
       const stop = trail[trail.length - 1];
       if (stop === undefined) return;
       const mine = (request += 1);
+      shown = sourceKey(text);
       set({ trail, chain: null, error: null });
       try {
         const chain = await load(stop, text);
@@ -166,7 +156,12 @@ export function createTruthChainStore(studyRefs: StudyRefsRepository, signals: S
         const { trail } = get();
         if (trail.length > 1) await show(trail.slice(0, -1), text);
       },
-      reload: (text) => show(get().trail, text),
+      async refresh(text) {
+        const { trail, chain, error } = get();
+        const loading = chain === null && error === null;
+        if (sourceKey(text) === shown && (loading || chain?.linksAvailable === true)) return;
+        await show(trail, text);
+      },
       close() {
         request += 1;
         set({ trail: [], chain: null, error: null });

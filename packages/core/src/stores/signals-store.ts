@@ -13,7 +13,7 @@ import { prayerSignalFromCard } from '../signals/parts-view';
 import type { ReaderRepository } from '../repositories/reader-repository';
 import type { SignalsRepository } from '../repositories/signals-repository';
 
-import { readPassageText, type PromiseTextSource } from './passage-text';
+import { readPassageText, readRawPassageText, type PromiseTextSource } from './passage-text';
 
 const SIGNALS_FAILURE: AppErrorFallback = {
   code: 'DB_OPERATION_FAILED',
@@ -28,7 +28,11 @@ const notAttached = (err: unknown): boolean => isAppError(err) && err.code === '
 export type CircumstancePromiseView = CircumstancePromise & { readonly text: string | null };
 
 /** FR-505 — today's promise with its words in the reader's translation, when one is installed. */
-export type DailyPromiseView = DailyPromise & { readonly text: string | null; readonly translationCode: string | null };
+export type DailyPromiseView = DailyPromise & {
+  readonly text: string | null;
+  readonly packId: string | null;
+  readonly translationCode: string | null;
+};
 
 /** The open "Promises for when I'm…" list. */
 export interface OpenCircumstance {
@@ -66,7 +70,7 @@ export interface SignalsState {
   showCircumstance(code: string, text?: PromiseTextSource): Promise<void>;
   closeCircumstance(): void;
   /** FR-504 — the prayer shape for a listed promise (its parts and "For me" reading when the pack has them). */
-  prayerSignalFor(promise: VerseSignal, text: string, translationCode: string): Promise<PrayerSignal>;
+  prayerSignalFor(promise: VerseSignal, text: PromiseTextSource | undefined): Promise<PrayerSignal>;
   /** FR-505 — the same for a daily promise, which is a promise even when no compilation marks it. */
   prayerSignalForDaily(promise: DailyPromiseView): Promise<PrayerSignal>;
 }
@@ -78,6 +82,12 @@ export function createSignalsStore(repository: SignalsRepository, reader?: Reade
   let cardRequest = 0;
   let circumstanceRequest = 0;
   let dailyRequest = 0;
+
+  /** A card's prayer shape, split from the stored words; without them the verse is prayed whole. */
+  const prayerFromCard = async (card: SignalCard, text: PromiseTextSource | undefined): Promise<PrayerSignal> => {
+    const raw = await readRawPassageText(reader, card, text);
+    return prayerSignalFromCard(card, raw ?? '', raw === null ? '' : (text?.translationCode ?? ''));
+  };
 
   return createStore<SignalsState>((set, get) => ({
     available: false,
@@ -127,7 +137,7 @@ export function createSignalsStore(repository: SignalsRepository, reader?: Reade
         const promise = await repository.getDailyPromise(date.getMonth() + 1, date.getDate());
         const words = promise === null ? null : await readPassageText(reader, promise, text);
         if (request !== dailyRequest) return;
-        const dailyPromise = promise === null ? null : { ...promise, text: words, translationCode: text?.translationCode ?? null };
+        const dailyPromise = promise === null ? null : { ...promise, text: words, packId: text?.packId ?? null, translationCode: text?.translationCode ?? null };
         set({ dailyPromise, dailyPromiseStatus: 'ready', error: null });
       } catch (err) {
         if (request !== dailyRequest) return;
@@ -175,11 +185,11 @@ export function createSignalsStore(repository: SignalsRepository, reader?: Reade
       set({ openCircumstance: null });
     },
 
-    async prayerSignalFor(promise, text, translationCode) {
+    async prayerSignalFor(promise, text) {
       try {
-        const cards = await repository.getSignalCards(promise.startVerseId, translationCode);
+        const cards = await repository.getSignalCards(promise.startVerseId, text?.translationCode);
         const card = cards.find((c) => c.signalId === promise.signalId);
-        if (card !== undefined) return prayerSignalFromCard(card, text, translationCode);
+        if (card !== undefined) return await prayerFromCard(card, text);
       } catch {
         // Fall through: the category alone still shapes the prayer.
       }
@@ -187,13 +197,13 @@ export function createSignalsStore(repository: SignalsRepository, reader?: Reade
     },
 
     async prayerSignalForDaily(promise) {
-      if (promise.translationCode !== null && promise.text !== null) {
+      if (promise.packId !== null && promise.translationCode !== null) {
         try {
           const cards = await repository.getSignalCards(promise.startVerseId, promise.translationCode);
           const card = cards.find(
             (c) => c.category === 'PROMISE' && c.startVerseId === promise.startVerseId && c.endVerseId === promise.endVerseId,
           );
-          if (card !== undefined) return prayerSignalFromCard(card, promise.text, promise.translationCode);
+          if (card !== undefined) return await prayerFromCard(card, { packId: promise.packId, translationCode: promise.translationCode });
         } catch {
           // Fall through: the category alone still shapes the prayer.
         }

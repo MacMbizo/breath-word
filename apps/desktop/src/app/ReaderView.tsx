@@ -243,6 +243,11 @@ export function ReaderView({ focusMode = false, onExitFocus, onPray, onBrowse }:
   const ownByVerse = useMemo(() => personalMarksByVerse(ownMarks, verseIds), [ownMarks, verseIds]);
   const openOwnMarks = ownVerseId === null ? undefined : ownByVerse.get(ownVerseId);
   const editMark = (mark: PersonalSignal) => setMarking({ startVerseId: mark.startVerseId, endVerseId: mark.endVerseId, mark });
+  const openChain = (startVerseId: number, endVerseId: number) => {
+    stores.signals.getState().closeCards();
+    setOwnVerseId(null);
+    void stores.truthChain.getState().open({ startVerseId, endVerseId }, { packId, translationCode });
+  };
   /** The margin of a verse: its curated card, the reader's own marks, or a new mark. */
   const openMargin = (verseId: number) => {
     stores.truthChain.getState().close();
@@ -625,10 +630,7 @@ export function ReaderView({ focusMode = false, onExitFocus, onPray, onBrowse }:
                 stores.signals.getState().closeCards();
                 setCaptureOpen(true);
               }}
-              onLinks={(startVerseId, endVerseId) => {
-                stores.signals.getState().closeCards();
-                void stores.truthChain.getState().open({ startVerseId, endVerseId }, { packId, translationCode });
-              }}
+              onLinks={openChain}
               onClose={() => stores.signals.getState().closeCards()}
               {...(signalVerseId === null
                 ? {}
@@ -656,6 +658,7 @@ export function ReaderView({ focusMode = false, onExitFocus, onPray, onBrowse }:
                 setOwnVerseId(null);
                 onPray?.({ reference: passageReference, text, ...(signal === undefined ? {} : { signal }) });
               }}
+              onLinks={() => openChain(ownVerseId, ownVerseId)}
               onClose={() => setOwnVerseId(null)}
             />
           </div>

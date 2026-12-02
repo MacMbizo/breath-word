@@ -317,6 +317,12 @@ export function ReaderScreen({ start }: ReaderScreenProps = {}) {
         .join(' '),
     [chapter],
   );
+  const openChain = (startVerseId: number, endVerseId: number) => {
+    closeSignals();
+    setOwnVerseId(null);
+    void runtime.stores.truthChain.getState().open({ startVerseId, endVerseId }, { packId, translationCode });
+    router.push('/chain');
+  };
   const praySignal = useCallback(
     (passageReference: string, text: string, signal: PrayerSignal | undefined) => {
       closeSignals();
@@ -563,11 +569,7 @@ export function ReaderScreen({ start }: ReaderScreenProps = {}) {
                 closeSignals();
                 setCaptureOpen(true);
               }}
-              onLinks={(startVerseId, endVerseId) => {
-                closeSignals();
-                void runtime.stores.truthChain.getState().open({ startVerseId, endVerseId }, { packId, translationCode });
-                router.push('/chain');
-              }}
+              onLinks={openChain}
               onClose={closeSignals}
               {...(signalVerseId === null
                 ? {}
@@ -590,6 +592,7 @@ export function ReaderScreen({ start }: ReaderScreenProps = {}) {
               onEdit={editMark}
               onAdd={() => setMarking(markTarget(ownVerseId))}
               onPray={praySignal}
+              onLinks={() => openChain(ownVerseId, ownVerseId)}
               onClose={() => setOwnVerseId(null)}
             />
           ) : activeWord !== null ? (

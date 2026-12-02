@@ -45,10 +45,8 @@ export function PromisesView({ onPray }: { onPray: (request: PrayRequest) => voi
   const translationCode = open?.translationCode ?? textSource?.translationCode ?? null;
 
   const pray = async (promise: CircumstancePromiseView) => {
-    const text = promise.text ?? '';
-    const signal =
-      translationCode === null ? { category: promise.category } : await runtime.stores.signals.getState().prayerSignalFor(promise, text, translationCode);
-    onPray({ reference: promise.passageReference, text, signal });
+    const signal = await runtime.stores.signals.getState().prayerSignalFor(promise, textSource);
+    onPray({ reference: promise.passageReference, text: promise.text ?? '', signal });
   };
 
   return (

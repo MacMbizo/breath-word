@@ -199,7 +199,8 @@ const useStyles = makeStyles((c, t) => ({
     backgroundColor: c.bg.surface,
   },
   sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  sheetTitle: { flexShrink: 1, fontFamily: t.fonts.display.semibold, fontSize: 24, color: c.text.primary },
+  // Literata: Cormorant's old-style "1" reads as a Roman "I" in a reference.
+  sheetTitle: { flexShrink: 1, fontFamily: t.fonts.scripture.medium, fontSize: 21, color: c.text.primary },
   close: { minWidth: MIN_TOUCH_TARGET, minHeight: MIN_TOUCH_TARGET, alignItems: 'center', justifyContent: 'center' },
   sheetLabel: { fontFamily: t.fonts.ui.medium, fontSize: FONT_SIZES.uiXs, color: c.text.secondary },
   error: { fontFamily: t.fonts.ui.regular, fontSize: FONT_SIZES.uiSm, color: c.signal.warning },
