@@ -389,15 +389,15 @@ export function buildStudySignalsPackDatabase(
     readingKeys.add(key);
     return { ...v, reach: reach(r.reach, `${at}.reach`), reading: text(r.reading, `${at}.reading`) };
   });
-  // An opening whose range matches no mark would never be shown, so a mistyped range stops the build.
-  const signalRanges = new Set(signals.map((s) => `${s.start}-${s.end}`));
+  // An opening whose range matches no mark or daily promise would never be shown, so a mistyped range stops the build.
+  const shownRanges = new Set([...signals, ...daily].map((s) => `${s.start}-${s.end}`));
   const openingKeys = new Set<string>();
   const openings = array<SignalOpeningInput>(source.openings ?? [], 'openings').map((o, index) => {
     const at = `openings[${index}]`;
     const v = range(o.startVerseId, o.endVerseId, at);
     const key = `${v.start}-${v.end}`;
     if (openingKeys.has(key)) throw packSourceInvalid(`${at}: range ${key} is duplicated.`);
-    if (!signalRanges.has(key)) throw packSourceInvalid(`${at}: no signal has the range ${key}.`);
+    if (!shownRanges.has(key)) throw packSourceInvalid(`${at}: no signal or daily promise has the range ${key}.`);
     openingKeys.add(key);
     return { ...v, opening: text(o.opening, `${at}.opening`), closing: o.closing === undefined ? null : text(o.closing, `${at}.closing`) };
   });

@@ -69,7 +69,7 @@ beforeAll(() => {
       `INSERT INTO signal_readings (start_verse_id, end_verse_id, reach, reading)
        VALUES (20003006, 20003006, 'DIRECT', 'God promises to direct my paths, as I acknowledge Him in all my ways.')`,
     ).run();
-    db.prepare("INSERT INTO signal_openings (start_verse_id, end_verse_id, opening, closing) VALUES (20003006, 20003006, 'Lord, direct my paths.', 'Keep me close to You.')").run();
+    db.prepare("INSERT INTO signal_openings (start_verse_id, end_verse_id, opening, closing) VALUES (20003006, 20003006, 'Lord, direct my paths.', 'Keep me close to You.'), (19023002, 19023002, 'Lord, lead me.', NULL)").run();
 
     db.prepare(
       `INSERT INTO signal_circumstances (code, label, pool_category, sort_order)
@@ -351,6 +351,8 @@ describe('createSignalsStore', () => {
     const daily = store.getState().dailyPromise;
     expect(daily).toMatchObject({ title: 'A FEBRUARY PROMISE', text: 'KJV 19023001', translationCode: 'KJV' });
     expect(await store.getState().prayerSignalForDaily(daily!)).toEqual({ category: 'PROMISE', verse: 'KJV 19023001' });
+    const written = { ...daily!, startVerseId: 19_023_002, endVerseId: 19_023_002 }; // no card, but a line of its own
+    expect(await store.getState().prayerSignalForDaily(written)).toEqual({ category: 'PROMISE', opening: 'Lord, lead me.', verse: 'KJV 19023001' });
     const marked = { ...daily!, startVerseId: 20_003_006, endVerseId: 20_003_006 };
     expect(await store.getState().prayerSignalForDaily(marked)).toMatchObject({ opening: 'Lord, direct my paths.', closing: 'Keep me close to You.', reading: expect.stringContaining('God promises to direct my paths') });
 

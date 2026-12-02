@@ -470,7 +470,7 @@ describe('splitCondition (your part / his promise)', () => {
     const stats = buildStudySignalsPackDatabase(source, path);
     expect([stats.splitCount, stats.contextCount, stats.readingCount, stats.openingCount]).toEqual([1, 1, 1, 1]);
     const stray = { ...source, openings: [{ startVerseId: 1_001_001, endVerseId: 1_001_001, opening: 'Lord.' }] };
-    expectRejected(() => buildStudySignalsPackDatabase(stray, freshPath()), /no signal has the range/);
+    expectRejected(() => buildStudySignalsPackDatabase(stray, freshPath()), /no signal or daily promise has the range/);
     const db = new DatabaseSync(path, { readOnly: true });
     try {
       expect(db.prepare('SELECT seq, end_char, party, role FROM signal_parts ORDER BY seq').all()).toEqual([

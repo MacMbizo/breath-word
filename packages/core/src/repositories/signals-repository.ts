@@ -442,6 +442,13 @@ export class SignalsRepository {
     return row === undefined ? null : { reading: row.reading, reach: row.reach as SignalReach };
   }
 
+  /** The written opening prayer for a passage that may have no card (a daily promise). */
+  async getPassageOpening(startVerseId: number, endVerseId: number): Promise<SignalOpening | null> {
+    const pack = await this.requirePack();
+    const tables = await this.packTables(pack);
+    return tables.has('signal_openings') ? await this.getOpening(pack, startVerseId, endVerseId) : null;
+  }
+
   private async getOpening(pack: string, startVerseId: number, endVerseId: number): Promise<SignalOpening | null> {
     // `*`, because pack 0.8.0 has the table without its `closing` column.
     const { rows } = await this.contentDb.query<{ opening: string; closing?: string | null }>(

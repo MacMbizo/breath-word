@@ -205,10 +205,15 @@ export function createSignalsStore(repository: SignalsRepository, reader?: Reade
           );
           if (card !== undefined) return await prayerFromCard(card, { packId: promise.packId, translationCode: promise.translationCode });
         } catch {
-          // Fall through: the category alone still shapes the prayer.
+          // Fall through: the passage's own words still shape the prayer.
         }
       }
-      return { category: 'PROMISE', ...(promise.text ? { verse: promise.text } : {}) };
+      const written = await repository.getPassageOpening(promise.startVerseId, promise.endVerseId).catch(() => null);
+      return {
+        category: 'PROMISE',
+        ...(written === null ? {} : { opening: written.opening, ...(written.closing === null ? {} : { closing: written.closing }) }),
+        ...(promise.text ? { verse: promise.text } : {}),
+      };
     },
   }));
 }
