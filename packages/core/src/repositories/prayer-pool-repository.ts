@@ -446,6 +446,25 @@ export class PrayerPoolRepository {
     );
   }
 
+  /** Revert the most recent local pray tap from the Undo toast (clamped at zero). */
+  async undoPray(
+    userId: string,
+    itemId: string,
+    poolId: string,
+    previousLastPrayedAt?: string,
+  ): Promise<void> {
+    const stateId = await this.ensureStateRow(userId, itemId, poolId);
+    const timestamp = this.timestamp();
+    await this.userDb.execute(
+      `UPDATE prayer_item_user_states
+          SET pray_count = CASE WHEN pray_count > 0 THEN pray_count - 1 ELSE 0 END,
+              last_prayed_at = ?,
+              updated_at = ?
+        WHERE id = ?`,
+      [previousLastPrayedAt ?? null, timestamp, stateId],
+    );
+  }
+
   /** FR-203 — mark an item answered, optionally recording an E2EE testimony. */
   async markAnswered(
     userId: string,
@@ -470,6 +489,16 @@ export class PrayerPoolRepository {
           SET answered_at = ?, testimony_payload = ?, is_encrypted = ?, updated_at = ?
         WHERE id = ?`,
       [timestamp, field.value, field.isEncrypted ? 1 : 0, timestamp, stateId],
+    );
+  }
+
+  /** Clear `answered_at` when the user taps Undo right after marking an item answered. */
+  async unmarkAnswered(userId: string, itemId: string, poolId: string): Promise<void> {
+    const stateId = await this.ensureStateRow(userId, itemId, poolId);
+    const timestamp = this.timestamp();
+    await this.userDb.execute(
+      `UPDATE prayer_item_user_states SET answered_at = NULL, updated_at = ? WHERE id = ?`,
+      [timestamp, stateId],
     );
   }
 

@@ -1,13 +1,8 @@
-// FR-202 / FR-203 — Categorized prayer pools screen (mobile).
-//
-// Renders the user's owned + joined pools and, once a pool is opened, its captured items with the
-// per-user actions FR-203 needs (`pray_count+1`, private E2EE note, answered + testimony, archive).
-// Pure presentation: every read/write goes through the headless prayer store (AGENTS.md rule 1) —
-// no repository is constructed and no SQL is written here.
+// FR-202 / FR-203 — Categorized prayer pools screen (mobile) — redesigned with editorial cards,
+// Active/Archived toggle, optimistic Undo toast, and 6-point states. Zero SQL (AGENTS.md rule 1).
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
   Modal,
   Pressable,
   ScrollView,
@@ -27,11 +22,12 @@ import type {
 } from '@breath-and-word/core';
 import { FONT_FACES, FONT_SIZES, LINE_HEIGHTS, MIN_TOUCH_TARGET, RADII, SPACING } from '@breath-and-word/tokens';
 
-import { useCoreRuntime } from './CoreRuntime';
-import { useCoreStore } from './useCoreStore';
 import { makeStyles, useTheme } from '../theme/ThemeProvider';
-
-/** The default (daylight) theme; theme switching lands with the appearance settings. */
+import { useCoreRuntime } from './CoreRuntime';
+import { useNavClearance } from './nav/FloatingNav';
+import { Icon } from './nav/Icon';
+import { EmptyStateCard, ErrorStateCard, OfflineBanner, SkeletonCard, UndoToast } from './ui/ScreenState';
+import { useCoreStore } from './useCoreStore';
 
 const CATEGORIES: readonly PrayerCategory[] = [
   'ANXIETY',
@@ -53,9 +49,14 @@ const CATEGORY_LABELS: Record<PrayerCategory, string> = {
   CUSTOM: 'Custom',
 };
 
+interface UndoAction {
+  readonly label: string;
+  readonly revert: () => Promise<void>;
+}
+
 export function PoolsScreen() {
   const styles = useStyles();
-  const { colors: THEME } = useTheme();
+  const clearance = useNavClearance();
   const runtime = useCoreRuntime();
   const {
     pools,
@@ -71,33 +72,40 @@ export function PoolsScreen() {
     shareCodeStatus,
     shareCodeError,
   } = useCoreStore(runtime.stores.prayer);
+
   const [userId, setUserId] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [joinOpen, setJoinOpen] = useState(false);
   const [noteTarget, setNoteTarget] = useState<PrayerPoolItemView | null>(null);
-  // The code returned by the owner's most recent `rotateShareCode`; the synced `shareCode` column
-  // only catches up on the next PowerSync checkpoint, so this value keeps the UI honest meanwhile.
   const [freshShareCode, setFreshShareCode] = useState<string | null>(null);
+  const [itemFilter, setItemFilter] = useState<'active' | 'archived'>('active');
+  const [undoAction, setUndoAction] = useState<UndoAction | null>(null);
 
-  // Resolve the writing identity once: the signed-in account, else the device guest id (C4 §4.1).
   useEffect(() => {
     void runtime.repositories.identity.getOrCreateCurrentUserId().then(setUserId);
   }, [runtime]);
 
   useEffect(() => {
     setFreshShareCode(null);
+    setItemFilter('active');
   }, [activePoolId]);
 
-  useEffect(() => {
-    if (userId !== null) {
-      void runtime.stores.prayer.getState().loadPools(userId);
-    }
+  const reloadPools = useCallback(() => {
+    if (userId !== null) void runtime.stores.prayer.getState().loadPools(userId);
   }, [runtime, userId]);
+
+  useEffect(() => {
+    reloadPools();
+  }, [reloadPools]);
 
   const activePool = useMemo(
     () => pools.find((pool) => pool.id === activePoolId) ?? null,
     [pools, activePoolId],
   );
+
+  const activeItems = useMemo(() => items.filter((it) => !it.isArchived), [items]);
+  const archivedItems = useMemo(() => items.filter((it) => it.isArchived), [items]);
+  const visibleItems = itemFilter === 'active' ? activeItems : archivedItems;
 
   const openPool = useCallback(
     (poolId: string) => {
@@ -107,9 +115,9 @@ export function PoolsScreen() {
   );
 
   const closePool = useCallback(() => {
-    // Returning to the list: nothing to fetch, the pools list is already loaded.
     runtime.stores.prayer.setState({ activePoolId: null, items: [], itemsStatus: 'idle' });
-  }, [runtime]);
+    reloadPools();
+  }, [runtime, reloadPools]);
 
   const createPool = useCallback(
     async (input: { title: string; category: PrayerCategory; visibility: PoolVisibility }) => {
@@ -149,7 +157,7 @@ export function PoolsScreen() {
         message: `Join my prayer pool “${title}” in Breath & Word — code ${code}`,
       });
     } catch {
-      // The user dismissed the share sheet; nothing to recover.
+      // Dismissed share sheet.
     }
   }, []);
 
@@ -157,9 +165,29 @@ export function PoolsScreen() {
     async (item: PrayerPoolItemView, action: 'pray' | 'archive' | 'answer') => {
       if (userId === null) return;
       const store = runtime.stores.prayer.getState();
-      if (action === 'pray') await store.recordPray(userId, item.itemId, item.poolId);
-      if (action === 'archive') await store.setArchived(userId, item.itemId, item.poolId, !item.isArchived);
-      if (action === 'answer') await store.markAnswered(userId, item.itemId, item.poolId);
+      if (action === 'pray') {
+        const previousLastPrayedAt = item.lastPrayedAt;
+        await store.recordPray(userId, item.itemId, item.poolId);
+        setUndoAction({
+          label: `Prayed ${item.passageReference}`,
+          revert: () => store.undoPray(userId, item.itemId, item.poolId, previousLastPrayedAt),
+        });
+      } else if (action === 'archive') {
+        const nextArchived = !item.isArchived;
+        await store.setArchived(userId, item.itemId, item.poolId, nextArchived);
+        setUndoAction({
+          label: `${nextArchived ? 'Archived' : 'Restored'} ${item.passageReference}`,
+          revert: () => store.setArchived(userId, item.itemId, item.poolId, !nextArchived),
+        });
+      } else if (action === 'answer') {
+        const ok = await store.markAnswered(userId, item.itemId, item.poolId);
+        if (ok) {
+          setUndoAction({
+            label: `Marked ${item.passageReference} answered`,
+            revert: () => store.unmarkAnswered(userId, item.itemId, item.poolId),
+          });
+        }
+      }
     },
     [runtime, userId],
   );
@@ -167,7 +195,9 @@ export function PoolsScreen() {
   const saveNote = useCallback(
     async (note: string) => {
       if (userId === null || noteTarget === null) return;
-      const saved = await runtime.stores.prayer.getState().setNote(userId, noteTarget.itemId, noteTarget.poolId, note);
+      const saved = await runtime.stores.prayer
+        .getState()
+        .setNote(userId, noteTarget.itemId, noteTarget.poolId, note);
       if (saved) setNoteTarget(null);
     },
     [runtime, userId, noteTarget],
@@ -177,58 +207,101 @@ export function PoolsScreen() {
     <View style={styles.root}>
       <View style={styles.header}>
         <View style={styles.headerRow}>
-          <Text style={styles.title}>{activePool === null ? 'Prayer Pools' : activePool.title}</Text>
-          {activePool === null ? (
-            <View style={styles.headerActions}>
-              {joinAvailable && (
-                <Pressable
-                  onPress={() => setJoinOpen(true)}
-                  accessibilityRole="button"
-                  accessibilityLabel="Join a shared prayer pool with a code"
-                  style={styles.outlineButton}
-                >
-                  <Text style={styles.outlineButtonText}>Join with a code</Text>
-                </Pressable>
-              )}
-              <Pressable
-                onPress={() => setCreateOpen(true)}
-                accessibilityRole="button"
-                accessibilityLabel="Create a prayer pool"
-                style={styles.primaryButton}
-              >
-                <Text style={styles.primaryButtonText}>New pool</Text>
-              </Pressable>
-            </View>
-          ) : (
+          <Text accessibilityRole="header" numberOfLines={1} style={styles.title}>
+            {activePool === null ? 'Prayer Pools' : activePool.title}
+          </Text>
+          {activePool !== null && (
             <Pressable
               onPress={closePool}
               accessibilityRole="button"
               accessibilityLabel="Back to prayer pools"
               style={styles.outlineButton}
             >
-              <Text style={styles.outlineButtonText}>Back</Text>
+              <Text style={styles.outlineButtonText}>Pools</Text>
             </Pressable>
           )}
         </View>
+
+        {activePool === null ? (
+          <View style={styles.headerActions}>
+            <Pressable
+              onPress={() => setCreateOpen(true)}
+              accessibilityRole="button"
+              accessibilityLabel="Create a prayer pool"
+              style={styles.primaryButton}
+            >
+              <Text style={styles.primaryButtonText}>New pool</Text>
+            </Pressable>
+            {joinAvailable && (
+              <Pressable
+                onPress={() => setJoinOpen(true)}
+                accessibilityRole="button"
+                accessibilityLabel="Join a shared prayer pool with a code"
+                style={styles.outlineButton}
+              >
+                <Text style={styles.outlineButtonText}>Join by code</Text>
+              </Pressable>
+            )}
+          </View>
+        ) : (
+          <View style={styles.filterRow} accessibilityRole="tablist">
+            {(
+              [
+                ['active', `Active (${activeItems.length})`],
+                ['archived', `Archived (${archivedItems.length})`],
+              ] as const
+            ).map(([val, lbl]) => {
+              const active = itemFilter === val;
+              return (
+                <Pressable
+                  key={val}
+                  onPress={() => setItemFilter(val)}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: active }}
+                  style={[styles.filterChip, active && styles.filterChipActive]}
+                >
+                  <Text style={[styles.filterChipText, active && styles.filterChipTextActive]}>
+                    {lbl}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        )}
       </View>
 
+      <OfflineBanner />
+
       {activePool === null ? (
-        <ScrollView contentContainerStyle={styles.content}>
-          {poolsStatus === 'loading' && <ActivityIndicator color={THEME.accent.primary} />}
-          {poolsError !== null && (
-            <Text accessibilityRole="alert" style={styles.error}>
-              {poolsError.userMessage}
-            </Text>
+        <ScrollView contentContainerStyle={[styles.content, { paddingBottom: clearance + (undoAction ? 64 : 0) }]}>
+          {poolsStatus === 'loading' ? (
+            <View style={styles.stack}>
+              <SkeletonCard lines={2} />
+              <SkeletonCard lines={2} />
+              <SkeletonCard lines={2} />
+            </View>
+          ) : poolsError !== null ? (
+            <ErrorStateCard
+              title="Couldn’t load pools"
+              body={poolsError.userMessage}
+              retryLabel="Retry"
+              onRetry={reloadPools}
+            />
+          ) : pools.length === 0 ? (
+            <EmptyStateCard
+              icon="pray"
+              tone="wash"
+              title="Begin a prayer pool"
+              body="Gather passages for anxiety, guidance, or your church group. Personal notes stay encrypted on your device."
+              actionLabel="Create your first pool"
+              onAction={() => setCreateOpen(true)}
+            />
+          ) : (
+            pools.map((pool) => <PoolCard key={pool.id} pool={pool} onOpen={openPool} />)
           )}
-          {poolsStatus === 'ready' && pools.length === 0 && (
-            <Text style={styles.muted}>No pools yet. Create one to begin gathering passages to pray.</Text>
-          )}
-          {pools.map((pool) => (
-            <PoolCard key={pool.id} pool={pool} onOpen={openPool} />
-          ))}
         </ScrollView>
       ) : (
-        <ScrollView contentContainerStyle={styles.content}>
+        <ScrollView contentContainerStyle={[styles.content, { paddingBottom: clearance + (undoAction ? 64 : 0) }]}>
           {activePool.userRole === 'OWNER' && (
             <ShareCodePanel
               code={freshShareCode ?? activePool.shareCode ?? null}
@@ -238,28 +311,55 @@ export function PoolsScreen() {
               onShare={(code) => void shareCodeWithOthers(activePool.title, code)}
             />
           )}
-          {itemsStatus === 'loading' && <ActivityIndicator color={THEME.accent.primary} />}
-          {itemsError !== null && (
-            <Text accessibilityRole="alert" style={styles.error}>
-              {itemsError.userMessage}
-            </Text>
-          )}
-          {itemsStatus === 'ready' && items.length === 0 && (
-            <Text style={styles.muted}>
-              No passages captured yet. Use Capture in the reader to add one.
-            </Text>
-          )}
-          {items.map((item) => (
-            <ItemCard
-              key={item.itemId}
-              item={item}
-              onPray={() => void act(item, 'pray')}
-              onAnswer={() => void act(item, 'answer')}
-              onArchive={() => void act(item, 'archive')}
-              onEditNote={() => setNoteTarget(item)}
+          {itemsStatus === 'loading' ? (
+            <View style={styles.stack}>
+              <SkeletonCard lines={3} />
+              <SkeletonCard lines={3} />
+            </View>
+          ) : itemsError !== null ? (
+            <ErrorStateCard
+              title="Couldn’t load passages"
+              body={itemsError.userMessage}
+              retryLabel="Retry"
+              onRetry={() => openPool(activePool.id)}
             />
-          ))}
+          ) : visibleItems.length === 0 ? (
+            <EmptyStateCard
+              icon="pray"
+              tone="wash"
+              title={itemFilter === 'active' ? 'No active passages yet' : 'No archived passages'}
+              body={
+                itemFilter === 'active'
+                  ? 'Tap any verse in the Reader and choose Capture to gather it into this pool.'
+                  : 'Passages you archive rest here out of the active rotation.'
+              }
+            />
+          ) : (
+            visibleItems.map((item) => (
+              <ItemCard
+                key={item.itemId}
+                item={item}
+                onPray={() => void act(item, 'pray')}
+                onAnswer={() => void act(item, 'answer')}
+                onArchive={() => void act(item, 'archive')}
+                onEditNote={() => setNoteTarget(item)}
+              />
+            ))
+          )}
         </ScrollView>
+      )}
+
+      {undoAction !== null && (
+        <UndoToast
+          label={undoAction.label}
+          bottomOffset={clearance}
+          onDismiss={() => setUndoAction(null)}
+          onUndo={() => {
+            const revert = undoAction.revert;
+            setUndoAction(null);
+            void revert();
+          }}
+        />
       )}
 
       <CreatePoolModal
@@ -286,6 +386,7 @@ export function PoolsScreen() {
 
 function PoolCard({ pool, onOpen }: { pool: PrayerPoolView; onOpen: (id: string) => void }) {
   const styles = useStyles();
+  const shared = pool.visibility === 'SHARED';
   return (
     <Pressable
       onPress={() => onOpen(pool.id)}
@@ -295,16 +396,15 @@ function PoolCard({ pool, onOpen }: { pool: PrayerPoolView; onOpen: (id: string)
     >
       <View style={styles.cardHeader}>
         <Text style={styles.cardTitle}>{pool.title}</Text>
-        <View style={styles.badge}>
-          <Text style={styles.badgeText}>{pool.visibility === 'SHARED' ? 'Shared' : 'Private'}</Text>
+        <View style={[styles.badge, shared && styles.badgeShared]}>
+          <Text style={[styles.badgeText, shared && styles.badgeTextShared]}>
+            {shared ? `Shared · ${pool.memberCount}` : 'Private'}
+          </Text>
         </View>
       </View>
       <Text style={styles.cardMeta}>
         {`${CATEGORY_LABELS[pool.category]} · ${pool.activeItemsCount} to pray · ${pool.answeredItemsCount} answered`}
       </Text>
-      {pool.visibility === 'SHARED' && (
-        <Text style={styles.cardMeta}>{`${pool.memberCount} member${pool.memberCount === 1 ? '' : 's'}`}</Text>
-      )}
     </Pressable>
   );
 }
@@ -323,25 +423,51 @@ function ItemCard({
   onEditNote: () => void;
 }) {
   const styles = useStyles();
+  const { colors: THEME } = useTheme();
   const answered = item.answeredAt !== undefined;
   return (
     <View style={styles.card}>
       <View style={styles.cardHeader}>
         <Text style={styles.cardTitle}>{item.passageReference}</Text>
-        <Text style={styles.cardMeta}>{`${item.prayCount}× prayed`}</Text>
+        <View style={[styles.badge, answered && styles.badgeShared]}>
+          <Text style={[styles.badgeText, answered && styles.badgeTextShared]}>
+            {answered ? 'Answered' : `Prayed ${item.prayCount}×`}
+          </Text>
+        </View>
       </View>
       <Text style={styles.passage} numberOfLines={3}>
         {item.capturedText}
       </Text>
       {item.userNotes !== undefined && item.userNotes.length > 0 && (
-        <Text style={styles.note}>{`Note: ${item.userNotes}`}</Text>
+        <View style={styles.noteRow}>
+          <Icon name="lock" size={13} color={THEME.accent.primary} />
+          <Text style={styles.note}>{item.userNotes}</Text>
+        </View>
       )}
-      {answered && <Text style={styles.answered}>{'Answered'}</Text>}
       <View style={styles.actions}>
-        <ActionChip label="Pray" onPress={onPray} />
-        <ActionChip label={item.userNotes === undefined ? 'Add note' : 'Edit note'} onPress={onEditNote} />
-        <ActionChip label={answered ? 'Answered' : 'Mark answered'} onPress={onAnswer} disabled={answered} />
-        <ActionChip label={item.isArchived ? 'Unarchive' : 'Archive'} onPress={onArchive} />
+        <Pressable onPress={onPray} accessibilityRole="button" accessibilityLabel="Pray" style={styles.prayChip}>
+          <Text style={styles.prayChipText}>Pray</Text>
+        </Pressable>
+        <ActionChip
+          label={item.userNotes === undefined || item.userNotes === '' ? 'Add note' : 'Edit note'}
+          onPress={onEditNote}
+        />
+        <ActionChip
+          label={answered ? 'Answered ✓' : 'Mark answered'}
+          onPress={onAnswer}
+          disabled={answered}
+        />
+        <Pressable
+          onPress={onArchive}
+          accessibilityRole="button"
+          accessibilityLabel={item.isArchived ? 'Restore' : 'Archive'}
+          style={styles.actionChip}
+        >
+          <View style={styles.archiveChipInner}>
+            <Icon name="archive" size={13} color={THEME.text.secondary} />
+            <Text style={styles.actionChipText}>{item.isArchived ? 'Restore' : 'Archive'}</Text>
+          </View>
+        </Pressable>
       </View>
     </View>
   );
@@ -364,7 +490,7 @@ function ShareCodePanel({
   const busy = status === 'loading';
   return (
     <View style={styles.sharePanel}>
-      <Text style={styles.fieldLabel}>Share code</Text>
+      <Text style={styles.fieldLabel}>SHARE CODE</Text>
       {code !== null ? (
         <>
           <Text selectable accessibilityLabel={`Share code ${code}`} style={styles.shareCode}>
@@ -458,14 +584,14 @@ function CreatePoolModal({
             accessibilityLabel="Pool name"
             style={styles.input}
           />
-          <Text style={styles.fieldLabel}>Category</Text>
+          <Text style={styles.fieldLabel}>CATEGORY</Text>
           <ChipRow
             options={CATEGORIES}
             selected={category}
             labelFor={(value) => CATEGORY_LABELS[value]}
             onSelect={setCategory}
           />
-          <Text style={styles.fieldLabel}>Visibility</Text>
+          <Text style={styles.fieldLabel}>VISIBILITY</Text>
           <ChipRow
             options={['PRIVATE', 'SHARED'] as const}
             selected={visibility}
@@ -504,7 +630,6 @@ function JoinPoolModal({
   const [code, setCode] = useState('');
 
   useEffect(() => {
-    // Clear any stale failure copy when the sheet is reopened.
     if (visible) setCode('');
   }, [visible]);
 
@@ -644,25 +769,52 @@ function ChipRow<T extends string>({
 const useStyles = makeStyles((THEME) => ({
   root: { flex: 1, backgroundColor: THEME.bg.canvas },
   header: {
+    gap: SPACING.sm,
     paddingHorizontal: SPACING.xl,
     paddingTop: SPACING.xl,
     paddingBottom: SPACING.md,
-    borderBottomWidth: 1,
-    borderBottomColor: THEME.border.subtle,
   },
-  headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  headerActions: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: SPACING.sm,
+  },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs },
+  filterRow: { flexDirection: 'row', gap: SPACING.xs },
+  filterChip: {
+    minHeight: MIN_TOUCH_TARGET,
+    justifyContent: 'center',
+    paddingHorizontal: SPACING.lg,
+    borderRadius: RADII.pill,
+    borderWidth: 1,
+    borderColor: THEME.border.subtle,
+    backgroundColor: THEME.bg.surface,
+  },
+  filterChipActive: {
+    borderColor: THEME.accent.primary,
+    backgroundColor: THEME.accent.wash,
+  },
+  filterChipText: {
+    fontFamily: FONT_FACES.ui.medium,
+    fontSize: FONT_SIZES.uiXs,
+    color: THEME.text.secondary,
+  },
+  filterChipTextActive: {
+    color: THEME.accent.onWash,
+  },
   title: {
-    fontFamily: FONT_FACES.ui.regular,
-    fontSize: FONT_SIZES.uiLg,
+    flexShrink: 1,
+    fontFamily: FONT_FACES.display.medium,
+    fontSize: 34,
     color: THEME.text.primary,
   },
   content: {
     paddingHorizontal: SPACING.xl,
-    paddingTop: SPACING.lg,
-    paddingBottom: SPACING.xxxl,
+    paddingTop: SPACING.sm,
     gap: SPACING.md,
   },
+  stack: { gap: SPACING.sm },
   card: {
     padding: SPACING.lg,
     gap: SPACING.sm,
@@ -671,11 +823,16 @@ const useStyles = makeStyles((THEME) => ({
     borderColor: THEME.border.subtle,
     backgroundColor: THEME.bg.surface,
   },
-  cardHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  cardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: SPACING.sm,
+  },
   cardTitle: {
     flexShrink: 1,
-    fontFamily: FONT_FACES.ui.regular,
-    fontSize: FONT_SIZES.uiMd,
+    fontFamily: FONT_FACES.ui.semibold,
+    fontSize: FONT_SIZES.uiSm,
     color: THEME.text.primary,
   },
   cardMeta: {
@@ -684,71 +841,99 @@ const useStyles = makeStyles((THEME) => ({
     color: THEME.text.secondary,
   },
   badge: {
-    paddingHorizontal: SPACING.sm,
+    paddingHorizontal: SPACING.md,
     paddingVertical: SPACING.xxs,
     borderRadius: RADII.pill,
     backgroundColor: THEME.bg.elevated,
   },
+  badgeShared: {
+    backgroundColor: THEME.accent.wash,
+  },
   badgeText: {
-    fontFamily: FONT_FACES.ui.regular,
+    fontFamily: FONT_FACES.ui.medium,
     fontSize: FONT_SIZES.uiXs,
     color: THEME.text.secondary,
+  },
+  badgeTextShared: {
+    color: THEME.accent.onWash,
   },
   passage: {
     fontFamily: FONT_FACES.scripture.regular,
-    fontSize: FONT_SIZES.uiMd,
-    lineHeight: FONT_SIZES.uiMd * LINE_HEIGHTS.scripture,
+    fontSize: FONT_SIZES.scriptureDefault,
+    lineHeight: FONT_SIZES.scriptureDefault * LINE_HEIGHTS.scripture,
     color: THEME.text.primary,
   },
-  note: {
-    fontFamily: FONT_FACES.ui.regular,
-    fontSize: FONT_SIZES.uiSm,
-    color: THEME.text.secondary,
+  noteRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.xs,
   },
-  answered: {
+  note: {
+    flex: 1,
     fontFamily: FONT_FACES.ui.regular,
     fontSize: FONT_SIZES.uiXs,
-    color: THEME.accent.primary,
+    color: THEME.text.secondary,
   },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm, marginTop: SPACING.xs },
-  actionChip: {
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.xs, marginTop: SPACING.xxs },
+  prayChip: {
     minHeight: MIN_TOUCH_TARGET,
     justifyContent: 'center',
     paddingHorizontal: SPACING.lg,
     borderRadius: RADII.pill,
+    backgroundColor: THEME.accent.primary,
+  },
+  prayChipText: {
+    fontFamily: FONT_FACES.ui.semibold,
+    fontSize: FONT_SIZES.uiXs,
+    color: THEME.text.onAccent,
+  },
+  actionChip: {
+    minHeight: MIN_TOUCH_TARGET,
+    justifyContent: 'center',
+    paddingHorizontal: SPACING.md,
+    borderRadius: RADII.pill,
     borderWidth: 1,
     borderColor: THEME.border.subtle,
+    backgroundColor: THEME.bg.surface,
   },
-  actionChipDisabled: { opacity: 0.4 },
+  archiveChipInner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.xxs,
+  },
+  actionChipDisabled: { opacity: 0.45 },
   actionChipText: {
-    fontFamily: FONT_FACES.ui.regular,
+    fontFamily: FONT_FACES.ui.medium,
     fontSize: FONT_SIZES.uiXs,
-    color: THEME.text.primary,
+    color: THEME.text.secondary,
   },
   primaryButton: {
     minHeight: MIN_TOUCH_TARGET,
     justifyContent: 'center',
-    paddingHorizontal: SPACING.xl,
+    alignItems: 'center',
+    paddingHorizontal: SPACING.lg,
     borderRadius: RADII.pill,
     backgroundColor: THEME.accent.primary,
   },
   primaryButtonText: {
-    fontFamily: FONT_FACES.ui.regular,
+    fontFamily: FONT_FACES.ui.semibold,
     fontSize: FONT_SIZES.uiSm,
-    color: THEME.bg.canvas,
+    color: THEME.text.onAccent,
   },
   outlineButton: {
     minHeight: MIN_TOUCH_TARGET,
     justifyContent: 'center',
+    alignItems: 'center',
     paddingHorizontal: SPACING.lg,
     borderRadius: RADII.pill,
     borderWidth: 1,
     borderColor: THEME.border.subtle,
+    backgroundColor: THEME.bg.elevated,
   },
   outlineButtonText: {
-    fontFamily: FONT_FACES.ui.regular,
+    fontFamily: FONT_FACES.ui.medium,
     fontSize: FONT_SIZES.uiSm,
-    color: THEME.text.secondary,
+    color: THEME.text.primary,
   },
   muted: {
     fontFamily: FONT_FACES.ui.regular,
@@ -771,13 +956,14 @@ const useStyles = makeStyles((THEME) => ({
   },
   modalHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   modalTitle: {
-    fontFamily: FONT_FACES.ui.regular,
-    fontSize: FONT_SIZES.uiLg,
+    fontFamily: FONT_FACES.display.medium,
+    fontSize: 28,
     color: THEME.text.primary,
   },
   fieldLabel: {
-    fontFamily: FONT_FACES.ui.regular,
+    fontFamily: FONT_FACES.ui.semibold,
     fontSize: FONT_SIZES.uiXs,
+    letterSpacing: 1,
     color: THEME.text.secondary,
   },
   sharePanel: {
@@ -789,7 +975,7 @@ const useStyles = makeStyles((THEME) => ({
     backgroundColor: THEME.bg.surface,
   },
   shareCode: {
-    fontFamily: FONT_FACES.ui.regular,
+    fontFamily: FONT_FACES.ui.semibold,
     fontSize: FONT_SIZES.uiLg,
     letterSpacing: 3,
     color: THEME.text.primary,
@@ -800,27 +986,23 @@ const useStyles = makeStyles((THEME) => ({
     paddingVertical: SPACING.sm,
     borderRadius: RADII.md,
     borderWidth: 1,
-    borderColor: THEME.border.subtle,
+    borderColor: THEME.border.strong,
     backgroundColor: THEME.bg.canvas,
     fontFamily: FONT_FACES.ui.regular,
     fontSize: FONT_SIZES.uiSm,
     color: THEME.text.primary,
   },
-  noteInput: { minHeight: MIN_TOUCH_TARGET * 2, textAlignVertical: 'top' },
-  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
+  noteInput: { minHeight: 96, textAlignVertical: 'top' },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.xs },
   chip: {
     minHeight: MIN_TOUCH_TARGET,
     justifyContent: 'center',
-    paddingHorizontal: SPACING.lg,
+    paddingHorizontal: SPACING.md,
     borderRadius: RADII.pill,
     borderWidth: 1,
     borderColor: THEME.border.subtle,
   },
-  chipActive: { backgroundColor: THEME.accent.primary, borderColor: THEME.accent.primary },
-  chipText: {
-    fontFamily: FONT_FACES.ui.regular,
-    fontSize: FONT_SIZES.uiSm,
-    color: THEME.text.primary,
-  },
-  chipTextActive: { color: THEME.bg.canvas },
+  chipActive: { borderColor: THEME.accent.primary, backgroundColor: THEME.accent.primary },
+  chipText: { fontFamily: FONT_FACES.ui.regular, fontSize: FONT_SIZES.uiXs, color: THEME.text.primary },
+  chipTextActive: { color: THEME.text.onAccent },
 }));

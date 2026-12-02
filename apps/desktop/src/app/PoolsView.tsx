@@ -1,9 +1,6 @@
-// FR-202 / FR-203 — Categorized prayer pools (desktop).
-//
-// Mirrors the mobile `PoolsScreen`: the user's owned + joined pools, and once a pool is opened its
-// captured items with the per-user actions FR-203 needs (`pray_count+1`, private E2EE note,
-// answered + testimony, archive). Pure presentation — every read/write goes through the headless
-// prayer store (AGENTS.md rule 1); no repository is constructed and no SQL is written here.
+// FR-202 / FR-203 — Categorized prayer pools (desktop) — redesigned with Active/Archived
+// filter, Undo toast, translucent dialogs, and 6-point states. Zero SQL (AGENTS.md rule 1).
+
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import type {
@@ -16,6 +13,8 @@ import type {
 } from '@breath-and-word/core';
 
 import { useCoreRuntime } from './CoreRuntime';
+import { Icon } from './shell/Icon';
+import { EmptyStateCard, ErrorStateCard, OfflineBanner, SkeletonCard, UndoToast } from './ui/ScreenState';
 import { useCoreStore } from './useCoreStore';
 
 const CATEGORIES: readonly PrayerCategory[] = [
@@ -39,13 +38,18 @@ const CATEGORY_LABELS: Record<PrayerCategory, string> = {
 };
 
 const FIELD =
-  'rounded-md border border-hairline bg-canvas px-md py-sm font-ui text-uiSm text-ink-primary outline-none focus:border-accent';
+  'rounded-md border border-hairline-strong bg-canvas px-md py-sm font-ui text-uiSm text-ink-primary outline-none focus:border-accent';
 const PRIMARY =
-  'rounded-pill bg-accent px-xl py-sm font-ui text-uiSm font-medium text-canvas transition hover:opacity-90 disabled:opacity-40';
+  'rounded-pill bg-accent px-xl py-sm font-ui text-uiSm font-medium text-ink-on-accent transition hover:opacity-90 disabled:opacity-40';
 const OUTLINE =
-  'rounded-pill border border-hairline px-lg py-sm font-ui text-uiSm text-ink-secondary transition hover:text-ink-primary disabled:opacity-40';
+  'rounded-pill border border-hairline bg-elevated px-lg py-sm font-ui text-uiSm text-ink-primary transition hover:border-accent disabled:opacity-40';
 const CARD = 'flex flex-col gap-sm rounded-lg border border-hairline bg-surface p-lg';
-const SECTION_LABEL = 'font-ui text-uiXs text-ink-secondary';
+const SECTION_LABEL = 'font-ui text-uiXs font-semibold uppercase tracking-wider text-ink-secondary';
+
+interface UndoAction {
+  readonly label: string;
+  readonly revert: () => Promise<void>;
+}
 
 function ChipRow<T extends string>({
   options,
@@ -69,8 +73,8 @@ function ChipRow<T extends string>({
             onClick={() => onSelect(option)}
             className={`rounded-pill border px-lg py-sm font-ui text-uiSm transition ${
               active
-                ? 'border-transparent bg-accent text-canvas'
-                : 'border-hairline text-ink-primary hover:text-ink-secondary'
+                ? 'border-transparent bg-accent text-ink-on-accent'
+                : 'border-hairline text-ink-primary hover:border-accent'
             }`}
           >
             {labelFor(option)}
@@ -97,31 +101,40 @@ export function PoolsView() {
     shareCodeStatus,
     shareCodeError,
   } = useCoreStore(runtime.stores.prayer);
+
   const [userId, setUserId] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [joinOpen, setJoinOpen] = useState(false);
   const [noteTarget, setNoteTarget] = useState<PrayerPoolItemView | null>(null);
-  // The code returned by the owner's most recent `rotateShareCode`; the synced `shareCode` column
-  // only catches up on the next PowerSync checkpoint, so this value keeps the UI honest meanwhile.
   const [freshShareCode, setFreshShareCode] = useState<string | null>(null);
+  const [itemFilter, setItemFilter] = useState<'active' | 'archived'>('active');
+  const [undoAction, setUndoAction] = useState<UndoAction | null>(null);
 
-  // Resolve the writing identity once: the signed-in account, else the device guest id (C4 §4.1).
   useEffect(() => {
     void runtime.repositories.identity.getOrCreateCurrentUserId().then(setUserId);
   }, [runtime]);
 
   useEffect(() => {
     setFreshShareCode(null);
+    setItemFilter('active');
   }, [activePoolId]);
 
-  useEffect(() => {
+  const reloadPools = useCallback(() => {
     if (userId !== null) void runtime.stores.prayer.getState().loadPools(userId);
   }, [runtime, userId]);
+
+  useEffect(() => {
+    reloadPools();
+  }, [reloadPools]);
 
   const activePool = useMemo(
     () => pools.find((pool) => pool.id === activePoolId) ?? null,
     [pools, activePoolId],
   );
+
+  const activeItems = useMemo(() => items.filter((it) => !it.isArchived), [items]);
+  const archivedItems = useMemo(() => items.filter((it) => it.isArchived), [items]);
+  const visibleItems = itemFilter === 'active' ? activeItems : archivedItems;
 
   const openPool = useCallback(
     (poolId: string) => {
@@ -131,9 +144,9 @@ export function PoolsView() {
   );
 
   const closePool = useCallback(() => {
-    // Returning to the list: nothing to fetch, the pools list is already loaded.
     runtime.stores.prayer.setState({ activePoolId: null, items: [], itemsStatus: 'idle' });
-  }, [runtime]);
+    reloadPools();
+  }, [runtime, reloadPools]);
 
   const createPool = useCallback(
     async (input: { title: string; category: PrayerCategory; visibility: PoolVisibility }) => {
@@ -171,7 +184,7 @@ export function PoolsView() {
     try {
       await navigator.clipboard.writeText(code);
     } catch {
-      // Clipboard access can be denied by the webview; the code stays selectable on screen.
+      // Clipboard may be denied; code stays selectable.
     }
   }, []);
 
@@ -179,10 +192,29 @@ export function PoolsView() {
     async (item: PrayerPoolItemView, action: 'pray' | 'archive' | 'answer') => {
       if (userId === null) return;
       const store = runtime.stores.prayer.getState();
-      if (action === 'pray') await store.recordPray(userId, item.itemId, item.poolId);
-      if (action === 'archive')
-        await store.setArchived(userId, item.itemId, item.poolId, !item.isArchived);
-      if (action === 'answer') await store.markAnswered(userId, item.itemId, item.poolId);
+      if (action === 'pray') {
+        const previousLastPrayedAt = item.lastPrayedAt;
+        await store.recordPray(userId, item.itemId, item.poolId);
+        setUndoAction({
+          label: `Prayed ${item.passageReference}`,
+          revert: () => store.undoPray(userId, item.itemId, item.poolId, previousLastPrayedAt),
+        });
+      } else if (action === 'archive') {
+        const nextArchived = !item.isArchived;
+        await store.setArchived(userId, item.itemId, item.poolId, nextArchived);
+        setUndoAction({
+          label: `${nextArchived ? 'Archived' : 'Restored'} ${item.passageReference}`,
+          revert: () => store.setArchived(userId, item.itemId, item.poolId, !nextArchived),
+        });
+      } else if (action === 'answer') {
+        const ok = await store.markAnswered(userId, item.itemId, item.poolId);
+        if (ok) {
+          setUndoAction({
+            label: `Marked ${item.passageReference} answered`,
+            revert: () => store.unmarkAnswered(userId, item.itemId, item.poolId),
+          });
+        }
+      }
     },
     [runtime, userId],
   );
@@ -199,16 +231,16 @@ export function PoolsView() {
   );
 
   return (
-    <section className="flex h-full flex-col gap-lg overflow-hidden">
-      <header className="flex items-center justify-between">
-        <h2 className="font-ui text-uiLg text-ink-primary">
+    <section className="mx-auto flex h-full max-w-4xl flex-col gap-md overflow-hidden py-sm">
+      <header className="flex flex-wrap items-center justify-between gap-md">
+        <h2 className="font-display text-4xl font-normal text-ink-primary">
           {activePool === null ? 'Prayer Pools' : activePool.title}
         </h2>
         {activePool === null ? (
           <div className="flex items-center gap-sm">
             {joinAvailable && (
               <button type="button" onClick={() => setJoinOpen(true)} className={OUTLINE}>
-                Join with a code
+                Join by code
               </button>
             )}
             <button type="button" onClick={() => setCreateOpen(true)} className={PRIMARY}>
@@ -216,32 +248,73 @@ export function PoolsView() {
             </button>
           </div>
         ) : (
-          <button type="button" onClick={closePool} className={OUTLINE}>
-            Back
-          </button>
+          <div className="flex items-center gap-sm">
+            <div
+              role="tablist"
+              aria-label="Filter pool items"
+              className="inline-flex rounded-pill border border-hairline bg-sunken p-xxs"
+            >
+              {(
+                [
+                  ['active', `Active (${activeItems.length})`],
+                  ['archived', `Archived (${archivedItems.length})`],
+                ] as const
+              ).map(([val, lbl]) => {
+                const active = itemFilter === val;
+                return (
+                  <button
+                    key={val}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setItemFilter(val)}
+                    className={`rounded-pill px-md py-xxs font-ui text-uiXs font-medium transition ${
+                      active ? 'bg-surface text-ink-primary shadow-sm' : 'text-ink-secondary'
+                    }`}
+                  >
+                    {lbl}
+                  </button>
+                );
+              })}
+            </div>
+            <button type="button" onClick={closePool} className={OUTLINE}>
+              All pools
+            </button>
+          </div>
         )}
       </header>
 
-      <div className="flex-1 overflow-y-auto">
-        <div className="flex flex-col gap-md">
+      <OfflineBanner />
+
+      <div className="flex-1 overflow-y-auto pr-xs">
+        <div className="flex flex-col gap-md pb-lg">
           {activePool === null ? (
             <>
-              {poolsStatus === 'loading' && (
-                <p className="font-ui text-uiSm text-ink-secondary">Loading pools…</p>
+              {poolsStatus === 'loading' ? (
+                <>
+                  <SkeletonCard lines={2} />
+                  <SkeletonCard lines={2} />
+                  <SkeletonCard lines={2} />
+                </>
+              ) : poolsError !== null ? (
+                <ErrorStateCard
+                  title="Couldn’t load pools"
+                  body={poolsError.userMessage}
+                  retryLabel="Retry"
+                  onRetry={reloadPools}
+                />
+              ) : pools.length === 0 ? (
+                <EmptyStateCard
+                  icon="pray"
+                  tone="wash"
+                  title="Begin a prayer pool"
+                  body="Gather passages for anxiety, guidance, or your church group. Personal notes stay encrypted on your device."
+                  actionLabel="Create your first pool"
+                  onAction={() => setCreateOpen(true)}
+                />
+              ) : (
+                pools.map((pool) => <PoolCard key={pool.id} pool={pool} onOpen={openPool} />)
               )}
-              {poolsError !== null && (
-                <p className="font-ui text-uiSm text-ink-red" role="alert">
-                  {poolsError.userMessage}
-                </p>
-              )}
-              {poolsStatus === 'ready' && pools.length === 0 && (
-                <p className="font-ui text-uiSm text-ink-secondary">
-                  No pools yet. Create one to begin gathering passages to pray.
-                </p>
-              )}
-              {pools.map((pool) => (
-                <PoolCard key={pool.id} pool={pool} onOpen={openPool} />
-              ))}
             </>
           ) : (
             <>
@@ -254,33 +327,57 @@ export function PoolsView() {
                   onCopy={(code) => void copyShareCode(code)}
                 />
               )}
-              {itemsStatus === 'loading' && (
-                <p className="font-ui text-uiSm text-ink-secondary">Loading passages…</p>
-              )}
-              {itemsError !== null && (
-                <p className="font-ui text-uiSm text-ink-red" role="alert">
-                  {itemsError.userMessage}
-                </p>
-              )}
-              {itemsStatus === 'ready' && items.length === 0 && (
-                <p className="font-ui text-uiSm text-ink-secondary">
-                  No passages captured yet. Use Capture in the reader to add one.
-                </p>
-              )}
-              {items.map((item) => (
-                <ItemCard
-                  key={item.itemId}
-                  item={item}
-                  onPray={() => void act(item, 'pray')}
-                  onAnswer={() => void act(item, 'answer')}
-                  onArchive={() => void act(item, 'archive')}
-                  onEditNote={() => setNoteTarget(item)}
+              {itemsStatus === 'loading' ? (
+                <>
+                  <SkeletonCard lines={3} />
+                  <SkeletonCard lines={3} />
+                </>
+              ) : itemsError !== null ? (
+                <ErrorStateCard
+                  title="Couldn’t load passages"
+                  body={itemsError.userMessage}
+                  retryLabel="Retry"
+                  onRetry={() => openPool(activePool.id)}
                 />
-              ))}
+              ) : visibleItems.length === 0 ? (
+                <EmptyStateCard
+                  icon="pray"
+                  tone="wash"
+                  title={itemFilter === 'active' ? 'No active passages yet' : 'No archived passages'}
+                  body={
+                    itemFilter === 'active'
+                      ? 'Select any verse in the Reader and choose Capture to gather it into this pool.'
+                      : 'Passages you archive rest here out of the active rotation.'
+                  }
+                />
+              ) : (
+                visibleItems.map((item) => (
+                  <ItemCard
+                    key={item.itemId}
+                    item={item}
+                    onPray={() => void act(item, 'pray')}
+                    onAnswer={() => void act(item, 'answer')}
+                    onArchive={() => void act(item, 'archive')}
+                    onEditNote={() => setNoteTarget(item)}
+                  />
+                ))
+              )}
             </>
           )}
         </div>
       </div>
+
+      {undoAction !== null && (
+        <UndoToast
+          label={undoAction.label}
+          onDismiss={() => setUndoAction(null)}
+          onUndo={() => {
+            const revert = undoAction.revert;
+            setUndoAction(null);
+            void revert();
+          }}
+        />
+      )}
 
       {createOpen && (
         <CreatePoolDialog
@@ -309,26 +406,26 @@ export function PoolsView() {
 }
 
 function PoolCard({ pool, onOpen }: { pool: PrayerPoolView; onOpen: (id: string) => void }) {
+  const shared = pool.visibility === 'SHARED';
   return (
     <button
       type="button"
       onClick={() => onOpen(pool.id)}
       className={`${CARD} items-start text-left transition hover:border-accent`}
     >
-      <span className="flex w-full items-center justify-between">
-        <span className="font-ui text-uiMd text-ink-primary">{pool.title}</span>
-        <span className="rounded-pill bg-elevated px-sm py-xxs font-ui text-uiXs text-ink-secondary">
-          {pool.visibility === 'SHARED' ? 'Shared' : 'Private'}
+      <span className="flex w-full items-center justify-between gap-sm">
+        <span className="font-ui text-uiMd font-semibold text-ink-primary">{pool.title}</span>
+        <span
+          className={`rounded-pill px-md py-xxs font-ui text-uiXs font-medium ${
+            shared ? 'bg-accent-wash text-accent-on-wash' : 'bg-elevated text-ink-secondary'
+          }`}
+        >
+          {shared ? `Shared · ${pool.memberCount}` : 'Private'}
         </span>
       </span>
       <span className="font-ui text-uiXs text-ink-secondary">
         {`${CATEGORY_LABELS[pool.category]} · ${pool.activeItemsCount} to pray · ${pool.answeredItemsCount} answered`}
       </span>
-      {pool.visibility === 'SHARED' && (
-        <span className="font-ui text-uiXs text-ink-secondary">
-          {`${pool.memberCount} member${pool.memberCount === 1 ? '' : 's'}`}
-        </span>
-      )}
     </button>
   );
 }
@@ -349,27 +446,50 @@ function ItemCard({
   const answered = item.answeredAt !== undefined;
   return (
     <article className={CARD}>
-      <div className="flex items-center justify-between">
-        <span className="font-ui text-uiMd text-ink-primary">{item.passageReference}</span>
-        <span className="font-ui text-uiXs text-ink-secondary">{`${item.prayCount}× prayed`}</span>
+      <div className="flex items-center justify-between gap-sm">
+        <span className="font-ui text-uiSm font-semibold text-ink-primary">
+          {item.passageReference}
+        </span>
+        <span
+          className={`rounded-pill px-md py-xxs font-ui text-uiXs font-medium ${
+            answered ? 'bg-accent-wash text-accent-on-wash' : 'bg-elevated text-ink-secondary'
+          }`}
+        >
+          {answered ? 'Answered' : `Prayed ${item.prayCount}×`}
+        </span>
       </div>
       <p className="font-scripture text-uiMd leading-relaxed text-ink-primary">{item.capturedText}</p>
       {item.userNotes !== undefined && item.userNotes.length > 0 && (
-        <p className="font-ui text-uiSm text-ink-secondary">{`Note: ${item.userNotes}`}</p>
+        <div className="flex items-center gap-xs font-ui text-uiXs text-ink-secondary">
+          <Icon name="lock" size={13} className="shrink-0 text-accent" />
+          <span>{item.userNotes}</span>
+        </div>
       )}
-      {answered && <p className="font-ui text-uiXs text-accent">Answered</p>}
-      <div className="mt-xs flex flex-wrap gap-sm">
-        <ActionChip label="Pray" onPress={onPray} />
+      <div className="mt-xs flex flex-wrap gap-xs">
+        <button
+          type="button"
+          onClick={onPray}
+          className="rounded-pill bg-accent px-lg py-xs font-ui text-uiXs font-semibold text-ink-on-accent transition hover:opacity-90"
+        >
+          Pray
+        </button>
         <ActionChip
-          label={item.userNotes === undefined ? 'Add note' : 'Edit note'}
+          label={item.userNotes === undefined || item.userNotes === '' ? 'Add note' : 'Edit note'}
           onPress={onEditNote}
         />
         <ActionChip
-          label={answered ? 'Answered' : 'Mark answered'}
+          label={answered ? 'Answered ✓' : 'Mark answered'}
           onPress={onAnswer}
           disabled={answered}
         />
-        <ActionChip label={item.isArchived ? 'Unarchive' : 'Archive'} onPress={onArchive} />
+        <button
+          type="button"
+          onClick={onArchive}
+          className="inline-flex items-center gap-xxs rounded-pill border border-hairline bg-surface px-md py-xs font-ui text-uiXs font-medium text-ink-secondary transition hover:border-accent hover:text-ink-primary"
+        >
+          <Icon name="archive" size={13} />
+          <span>{item.isArchived ? 'Restore' : 'Archive'}</span>
+        </button>
       </div>
     </article>
   );
@@ -396,11 +516,11 @@ function ShareCodePanel({
         <>
           <p
             aria-label={`Share code ${code}`}
-            className="select-all font-ui text-uiLg tracking-widest text-ink-primary"
+            className="select-all font-ui text-uiLg font-semibold tracking-widest text-ink-primary"
           >
             {code}
           </p>
-          <p className="font-ui text-uiSm text-ink-secondary">
+          <p className="font-ui text-uiXs text-ink-secondary">
             Anyone with this 8-character code can join and see this pool’s passages.
           </p>
           <div className="flex flex-wrap gap-sm">
@@ -414,10 +534,10 @@ function ShareCodePanel({
         </>
       ) : (
         <>
-          <p className="font-ui text-uiSm text-ink-secondary">
+          <p className="font-ui text-uiXs text-ink-secondary">
             Create a code so others can join this pool.
           </p>
-          <button type="button" onClick={onGenerate} disabled={busy} className={PRIMARY}>
+          <button type="button" onClick={onGenerate} disabled={busy} className={`self-start ${PRIMARY}`}>
             {busy ? 'Creating…' : 'Create share code'}
           </button>
         </>
@@ -441,7 +561,12 @@ function ActionChip({
   disabled?: boolean;
 }) {
   return (
-    <button type="button" onClick={onPress} disabled={disabled === true} className={OUTLINE}>
+    <button
+      type="button"
+      onClick={onPress}
+      disabled={disabled === true}
+      className="rounded-pill border border-hairline bg-surface px-md py-xs font-ui text-uiXs font-medium text-ink-primary transition hover:border-accent disabled:opacity-40"
+    >
       {label}
     </button>
   );
@@ -457,19 +582,23 @@ function CreatePoolDialog({
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState<PrayerCategory>('GUIDANCE');
   const [visibility, setVisibility] = useState<PoolVisibility>('PRIVATE');
-
   const canCreate = title.trim().length > 0;
 
   return (
     <div
-      className="fixed inset-0 z-20 flex items-center justify-center bg-elevated"
+      className="fixed inset-0 z-30 flex items-center justify-center p-lg backdrop-blur-sm"
+      style={{ backgroundColor: 'color-mix(in srgb, var(--bw-bg-canvas) 78%, transparent)' }}
       role="dialog"
       aria-modal="true"
       aria-label="New pool"
+      onClick={onClose}
     >
-      <div className="flex w-full max-w-lg flex-col gap-md rounded-lg border border-hairline bg-surface p-xl">
+      <div
+        className="flex w-full max-w-lg flex-col gap-md rounded-lg border border-hairline-strong bg-surface p-xl shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="flex items-center justify-between">
-          <h3 className="font-ui text-uiLg text-ink-primary">New pool</h3>
+          <h3 className="font-display text-3xl font-normal text-ink-primary">New pool</h3>
           <button type="button" onClick={onClose} className={OUTLINE}>
             Close
           </button>
@@ -526,20 +655,24 @@ function JoinPoolDialog({
   onJoin: (code: string) => void;
 }) {
   const [code, setCode] = useState('');
-
   const submitting = status === 'loading';
   const canSubmit = code.trim().length > 0 && !submitting;
 
   return (
     <div
-      className="fixed inset-0 z-20 flex items-center justify-center bg-elevated"
+      className="fixed inset-0 z-30 flex items-center justify-center p-lg backdrop-blur-sm"
+      style={{ backgroundColor: 'color-mix(in srgb, var(--bw-bg-canvas) 78%, transparent)' }}
       role="dialog"
       aria-modal="true"
       aria-label="Join a pool"
+      onClick={onClose}
     >
-      <div className="flex w-full max-w-lg flex-col gap-md rounded-lg border border-hairline bg-surface p-xl">
+      <div
+        className="flex w-full max-w-lg flex-col gap-md rounded-lg border border-hairline-strong bg-surface p-xl shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="flex items-center justify-between">
-          <h3 className="font-ui text-uiLg text-ink-primary">Join a pool</h3>
+          <h3 className="font-display text-3xl font-normal text-ink-primary">Join a pool</h3>
           <button type="button" onClick={onClose} className={OUTLINE}>
             Close
           </button>
@@ -592,14 +725,19 @@ function NoteDialog({
 
   return (
     <div
-      className="fixed inset-0 z-20 flex items-center justify-center bg-elevated"
+      className="fixed inset-0 z-30 flex items-center justify-center p-lg backdrop-blur-sm"
+      style={{ backgroundColor: 'color-mix(in srgb, var(--bw-bg-canvas) 78%, transparent)' }}
       role="dialog"
       aria-modal="true"
       aria-label="Private note"
+      onClick={onClose}
     >
-      <div className="flex w-full max-w-lg flex-col gap-md rounded-lg border border-hairline bg-surface p-xl">
+      <div
+        className="flex w-full max-w-lg flex-col gap-md rounded-lg border border-hairline-strong bg-surface p-xl shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="flex items-center justify-between">
-          <h3 className="font-ui text-uiLg text-ink-primary">Private note</h3>
+          <h3 className="font-display text-3xl font-normal text-ink-primary">Private note</h3>
           <button type="button" onClick={onClose} className={OUTLINE}>
             Close
           </button>
@@ -614,7 +752,7 @@ function NoteDialog({
           placeholder="What are you holding before God?"
         />
         {error !== null && (
-          <p role="alert" className="font-ui text-uiSm text-ink-primary">
+          <p role="alert" className="font-ui text-uiSm text-ink-red">
             {error}
           </p>
         )}

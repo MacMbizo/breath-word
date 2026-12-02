@@ -74,8 +74,12 @@ export interface PrayerStoreActions {
   setNote(userId: string, itemId: string, poolId: string, note: string): Promise<boolean>;
   /** FR-203 — record one prayer, then refresh the items and queue. */
   recordPray(userId: string, itemId: string, poolId: string): Promise<void>;
+  /** Revert the most recent local pray tap from an Undo action, then refresh. */
+  undoPray(userId: string, itemId: string, poolId: string, previousLastPrayedAt?: string): Promise<void>;
   /** FR-203 — mark answered (optional E2EE testimony), then refresh. */
   markAnswered(userId: string, itemId: string, poolId: string, testimony?: string): Promise<boolean>;
+  /** Revert marking an item answered from an Undo action, then refresh. */
+  unmarkAnswered(userId: string, itemId: string, poolId: string): Promise<void>;
   /** Archive / unarchive a card for the user, then refresh. */
   setArchived(userId: string, itemId: string, poolId: string, archived: boolean): Promise<void>;
   /** FR-203 — load the active pool's next session queue. */
@@ -231,6 +235,15 @@ export function createPrayerStore(
       }
     },
 
+    async undoPray(userId, itemId, poolId, previousLastPrayedAt) {
+      try {
+        await repository.undoPray(userId, itemId, poolId, previousLastPrayedAt);
+        await get().refreshItems(userId);
+      } catch (error) {
+        set({ itemsError: asAppError(error, PRAYER_FAILURE) });
+      }
+    },
+
     async markAnswered(userId, itemId, poolId, testimony) {
       try {
         await repository.markAnswered(userId, itemId, poolId, testimony);
@@ -239,6 +252,15 @@ export function createPrayerStore(
       } catch (error) {
         set({ itemsError: asAppError(error, PRAYER_FAILURE) });
         return false;
+      }
+    },
+
+    async unmarkAnswered(userId, itemId, poolId) {
+      try {
+        await repository.unmarkAnswered(userId, itemId, poolId);
+        await get().refreshItems(userId);
+      } catch (error) {
+        set({ itemsError: asAppError(error, PRAYER_FAILURE) });
       }
     },
 

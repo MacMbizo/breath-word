@@ -5,12 +5,12 @@
 // Android back behaves like any tabbed app. Screens under it pad their scroll content with
 // `useNavClearance()` so the pill never hides the last lines of a chapter.
 import { useEffect, useState } from 'react';
-import { Keyboard, Pressable, View } from 'react-native';
+import { Keyboard, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 
-import { MIN_TOUCH_TARGET, SPACING } from '@breath-and-word/tokens';
+import { FONT_SIZES, MIN_TOUCH_TARGET, SPACING } from '@breath-and-word/tokens';
 
 import { makeStyles, useTheme } from '../../theme/ThemeProvider';
 
@@ -35,10 +35,11 @@ export function useNavClearance(): number {
 
 export function FloatingNav({ state, navigateToTab }: BottomTabBarProps) {
   const styles = useStyles();
-  const { colors } = useTheme();
+  const { colors, prefs } = useTheme();
   const insets = useSafeAreaInsets();
   const [keyboardOpen, setKeyboardOpen] = useState(false);
   const focusMode = useFocusMode();
+  const pillStyle = prefs.navPillStyle;
 
   // The pill would sit on top of the keyboard and cover what the reader is typing: hide it.
   useEffect(() => {
@@ -60,6 +61,8 @@ export function FloatingNav({ state, navigateToTab }: BottomTabBarProps) {
           const tab = TABS[route.name];
           if (tab === undefined) return null;
           const focused = state.index === index;
+          const showLabel = pillStyle === 'labeled' || (pillStyle === 'expanded' && focused);
+          const color = focused ? colors.nav.activeIcon : colors.nav.icon;
           return (
             <Pressable
               key={route.key}
@@ -69,9 +72,23 @@ export function FloatingNav({ state, navigateToTab }: BottomTabBarProps) {
               onPress={() => {
                 if (!focused) navigateToTab(route.key);
               }}
-              style={[styles.item, focused && styles.itemActive]}
+              style={[
+                pillStyle === 'icon'
+                  ? styles.itemIconOnly
+                  : pillStyle === 'expanded'
+                    ? focused
+                      ? styles.itemExpandedActive
+                      : styles.itemExpandedIdle
+                    : styles.itemLabeled,
+                focused && styles.itemActive,
+              ]}
             >
-              <Icon name={tab.icon} color={focused ? colors.nav.activeIcon : colors.nav.icon} />
+              <Icon name={tab.icon} size={pillStyle === 'labeled' ? 18 : 22} color={color} />
+              {showLabel && (
+                <Text style={[styles.label, { color }]} numberOfLines={1}>
+                  {tab.label}
+                </Text>
+              )}
             </Pressable>
           );
         })}
@@ -84,6 +101,7 @@ const useStyles = makeStyles((c, theme) => ({
   dock: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   pill: {
     height: PILL_HEIGHT,
+    maxWidth: '94%',
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.xs,
@@ -98,12 +116,41 @@ const useStyles = makeStyles((c, theme) => ({
     shadowOffset: { width: 0, height: 10 },
     elevation: 10,
   },
-  item: {
+  itemIconOnly: {
     width: 56,
     height: Math.max(48, MIN_TOUCH_TARGET),
     borderRadius: 24,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  itemExpandedIdle: {
+    width: 48,
+    height: Math.max(48, MIN_TOUCH_TARGET),
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  itemExpandedActive: {
+    height: Math.max(48, MIN_TOUCH_TARGET),
+    paddingHorizontal: SPACING.md + 2,
+    borderRadius: 24,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: SPACING.xs + 1,
+  },
+  itemLabeled: {
+    height: Math.max(48, MIN_TOUCH_TARGET),
+    paddingHorizontal: SPACING.md,
+    borderRadius: 24,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: SPACING.xs + 1,
+  },
+  label: {
+    fontFamily: theme.fonts.ui.semibold,
+    fontSize: FONT_SIZES.uiXs,
   },
   itemActive: { backgroundColor: c.nav.activeBg },
 }));

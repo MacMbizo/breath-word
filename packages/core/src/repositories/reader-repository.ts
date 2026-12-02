@@ -100,6 +100,13 @@ export interface Chapter {
   readonly footnotes: Footnote[];
 }
 
+/** Lightweight verse preview used by the Passage Picker's verse grid & Live Peek. */
+export interface ChapterVersePreview {
+  readonly canonicalVerseId: number;
+  readonly verse: number;
+  readonly plainText: string;
+}
+
 export interface SearchQuery {
   readonly packId: string;
   /**
@@ -169,6 +176,33 @@ export class ReaderRepository {
       verses: verseRows.rows.map(toVerse),
       footnotes: footnoteRows.rows.map(toFootnote),
     };
+  }
+
+  /** Lightweight ordered verse numbers + plain text for the Verse Picker & Live Verse Peek. */
+  async listChapterVerses(
+    packId: string,
+    translationCode: string,
+    bookNumber: number,
+    chapter: number,
+  ): Promise<ChapterVersePreview[]> {
+    await this.assertPackAvailable(packId);
+    const { start, end } = chapterVerseRange(bookNumber, chapter);
+    const { rows } = await this.contentDb.query<{
+      canonical_verse_id: number;
+      verse: number;
+      plain_text: string;
+    }>(
+      `SELECT canonical_verse_id, verse, plain_text
+         FROM "${packId}".verses
+        WHERE translation_code = ? AND canonical_verse_id BETWEEN ? AND ?
+        ORDER BY verse ASC`,
+      [translationCode, start, end],
+    );
+    return rows.map((row) => ({
+      canonicalVerseId: row.canonical_verse_id,
+      verse: row.verse,
+      plainText: row.plain_text,
+    }));
   }
 
   /**

@@ -16,6 +16,7 @@ import {
   fromCanonicalVerseId,
   personalMarkName,
   personalMarksByVerse,
+  pushRecentPassage,
   SIGNAL_CATEGORY_ORDER,
   strongsOccurrenceRank,
   type Footnote,
@@ -31,6 +32,7 @@ import { INDUCTIVE_HIGHLIGHTS, SCRIPTURE_METRICS, inductiveCssVariable } from '@
 import { AudioMiniPlayer } from './AudioMiniPlayer';
 import { CapturePanel } from './CapturePanel';
 import { useCoreRuntime } from './CoreRuntime';
+import { PassagePopover } from './PassagePopover';
 import { Icon } from './shell/Icon';
 import { markTarget, PersonalMarkCard, PersonalMarkDialog, PersonalMarkList, PersonalSign, type MarkTarget } from './study/PersonalMarks';
 import { QuickLook } from './study/QuickLook';
@@ -52,8 +54,6 @@ const MEASURE = `${SCRIPTURE_METRICS.optimalMeasureCh.max}ch`;
 
 const BUTTON =
   'rounded-pill bg-elevated px-lg py-sm font-ui text-uiSm text-ink-primary transition hover:bg-sunken disabled:opacity-40';
-const PILL_SELECT =
-  'h-11 appearance-none rounded-pill border-0 bg-elevated px-lg font-ui text-uiSm font-semibold text-ink-primary outline-none transition hover:bg-sunken focus-visible:ring-2 focus-visible:ring-[var(--bw-accent-primary)]';
 const ROUND_BUTTON =
   'flex h-11 w-11 items-center justify-center rounded-pill text-ink-secondary transition hover:bg-sunken hover:text-ink-primary disabled:opacity-30';
 
@@ -66,6 +66,8 @@ export interface ReaderViewProps {
   readonly onPray?: (request: PrayRequest) => void;
   /** FR-502 — browse the collections (`null`) or one list ("Promises in Romans"). */
   readonly onBrowse?: (list: PassageListKind | null) => void;
+  /** Open the Library tab from the empty-state CTA when no Bible is installed. */
+  readonly onOpenLibrary?: () => void;
 }
 
 /** A passage handed from the reader to guided prayer (FR-504). */
@@ -76,7 +78,7 @@ export interface PrayRequest {
   readonly signal?: PrayerSignal;
 }
 
-export function ReaderView({ focusMode = false, onExitFocus, onPray, onBrowse }: ReaderViewProps = {}) {
+export function ReaderView({ focusMode = false, onExitFocus, onPray, onBrowse, onOpenLibrary }: ReaderViewProps = {}) {
   const { stores } = useCoreRuntime();
   const { location, chapter, status, error, books, translations, focusVerseId } = useCoreStore(stores.reader);
   const prefs = useCoreStoreSelector(stores.appearance, (state) => state.prefs);
@@ -88,6 +90,8 @@ export function ReaderView({ focusMode = false, onExitFocus, onPray, onBrowse }:
   const [activeFootnote, setActiveFootnote] = useState<Footnote | null>(null);
   /** FR-201 — whether the ≤2-tap capture panel is open over the reader. */
   const [captureOpen, setCaptureOpen] = useState(false);
+  /** Unified 3-column Passage Popover (Book · Chapter · Verse + Ctrl+K Quick Jump). */
+  const [passageOpen, setPassageOpen] = useState(false);
   /** FR-301..305 — the verse whose study tools are open in the side panel. */
   const [selectedVerseId, setSelectedVerseId] = useState<number | null>(null);
   /** FR-301 — the tapped English word whose study is open (its verse is `selectedVerseId`). */
@@ -162,10 +166,19 @@ export function ReaderView({ focusMode = false, onExitFocus, onPray, onBrowse }:
 
   const atFirstChapter = chapterNumber <= 1;
   const atLastChapter = chapterCount !== undefined && chapterNumber >= chapterCount;
-  const chapters =
-    chapterCount !== undefined
-      ? Array.from({ length: chapterCount }, (_, index) => index + 1)
-      : [chapterNumber];
+
+  // Global Ctrl+K / Cmd+K shortcut to open the 3-column Passage Popover.
+  useEffect(() => {
+    if (focusMode) return undefined;
+    function onKeyDown(event: KeyboardEvent) {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setPassageOpen(true);
+      }
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [focusMode]);
 
   // FR-101 — tap-to-open footnote sheet: markers in the text resolve to the chapter's note bodies.
   const footnotesById = useMemo(
@@ -559,23 +572,17 @@ export function ReaderView({ focusMode = false, onExitFocus, onPray, onBrowse }:
             <button type="button" disabled={atFirstChapter} onClick={() => openChapter(bookNumber, chapterNumber - 1)} className={ROUND_BUTTON} aria-label="Previous chapter">
               <Icon name="back" />
             </button>
-            <label className="sr-only" htmlFor="reader-book">Book</label>
-            <select id="reader-book" className={PILL_SELECT} value={bookNumber} onChange={(e) => openChapter(Number(e.target.value), 1)}>
-              {books.length === 0 && <option value={bookNumber}>{bookName(bookNumber)}</option>}
-              {books.map((book) => (
-                <option key={book.bookNumber} value={book.bookNumber}>
-                  {book.name}
-                </option>
-              ))}
-            </select>
-            <label className="sr-only" htmlFor="reader-chapter">Chapter</label>
-            <select id="reader-chapter" className={PILL_SELECT} value={chapterNumber} onChange={(e) => openChapter(bookNumber, Number(e.target.value))}>
-              {chapters.map((value) => (
-                <option key={value} value={value}>
-                  {value}
-                </option>
-              ))}
-            </select>
+            <button
+              type="button"
+              onClick={() => setPassageOpen(true)}
+              aria-label="Choose passage (Ctrl+K)"
+              className="flex h-11 items-center gap-sm rounded-pill border border-hairline bg-elevated px-lg font-ui text-uiSm font-semibold text-ink-primary transition hover:bg-sunken focus-visible:ring-2 focus-visible:ring-[var(--bw-accent-primary)]"
+            >
+              <span>{`${reference}${translationCode !== '' ? ` · ${translationCode}` : ''} ▾`}</span>
+              <span className="rounded-sm bg-surface px-xs py-[1px] font-ui text-[11px] font-medium text-ink-secondary">
+                Ctrl K
+              </span>
+            </button>
             <button type="button" disabled={atLastChapter} onClick={() => openChapter(bookNumber, chapterNumber + 1)} className={ROUND_BUTTON} aria-label="Next chapter">
               <Icon name="next" />
             </button>
@@ -585,11 +592,20 @@ export function ReaderView({ focusMode = false, onExitFocus, onPray, onBrowse }:
           </div>
 
           {noBibleInstalled && (
-            <div className="mx-auto mt-xxl flex flex-col gap-md" style={{ maxWidth: MEASURE }}>
+            <div className="mx-auto mt-xxl flex flex-col items-start gap-md" style={{ maxWidth: MEASURE }}>
               <h2 className="font-display text-[40px] font-semibold text-ink-primary">Let’s add a Bible</h2>
               <p className="font-scripture text-uiMd leading-relaxed text-ink-secondary">
                 Breath &amp; Word reads entirely on your device. Download a translation once from the Library and it stays with you, even offline.
               </p>
+              {onOpenLibrary !== undefined && (
+                <button
+                  type="button"
+                  onClick={onOpenLibrary}
+                  className="mt-xs rounded-pill bg-accent px-xl py-sm font-ui text-uiSm font-semibold text-ink-on-accent transition hover:opacity-90"
+                >
+                  Open the Library
+                </button>
+              )}
             </div>
           )}
           {!noBibleInstalled && chapter === null && status !== 'error' && (
@@ -704,6 +720,50 @@ export function ReaderView({ focusMode = false, onExitFocus, onPray, onBrowse }:
         onClose={() => setCaptureOpen(false)}
         chapter={chapter}
         reference={reference}
+      />
+      <PassagePopover
+        visible={passageOpen}
+        onClose={() => setPassageOpen(false)}
+        translations={translations}
+        packId={packId}
+        translationCode={translationCode}
+        books={books}
+        bookNumber={bookNumber}
+        chapter={chapterNumber}
+        onSelectTranslation={(t) => {
+          setActiveAlignment(null);
+          const next = { packId: t.packId, translationCode: t.translationCode, bookNumber, chapter: chapterNumber };
+          void stores.reader.getState().openChapter(next);
+          void stores.reader.getState().loadBooks(t.packId, t.translationCode);
+        }}
+        onSelectChapter={(b, c) => {
+          setPassageOpen(false);
+          openChapter(b, c);
+          void stores.appearance.getState().update({
+            recentPassages: pushRecentPassage(prefs.recentPassages, {
+              packId,
+              translationCode,
+              bookNumber: b,
+              chapter: c,
+            }),
+          });
+        }}
+        onSelectVerse={(b, c, canonicalVerseId) => {
+          setPassageOpen(false);
+          setActiveAlignment(null);
+          setSelectedVerseId(canonicalVerseId);
+          setPendingVerseId(canonicalVerseId);
+          void stores.reader.getState().openVerse({ packId, translationCode }, canonicalVerseId);
+          void stores.appearance.getState().update({
+            recentPassages: pushRecentPassage(prefs.recentPassages, {
+              packId,
+              translationCode,
+              bookNumber: b,
+              chapter: c,
+              verse: fromCanonicalVerseId(canonicalVerseId).verse,
+            }),
+          });
+        }}
       />
     </section>
   );

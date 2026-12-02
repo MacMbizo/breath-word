@@ -1,15 +1,9 @@
-// FR-203 — Prayer Rotation Deck (mobile).
-//
-// A 5-minute guided session over the active pool's rotation queue. The top card is
-// swipe-animated on the UI thread (Reanimated) and, once a swipe passes the threshold, its
-// `pray_count` is recorded and the next card is revealed; prayed cards therefore fall to the back
-// of the next queue because the repository orders by `last_prayed_at`. Answered cards let the user
-// capture a testimony. A Reduced Motion fallback (AGENTS.md rule 6) removes the card rotation and
-// settles instantly. All reads/writes go through the headless prayer store (AGENTS.md rule 1) —
-// no repository is constructed and no SQL is written here.
+// FR-203 — Prayer Rotation Deck & Peak-End Closing Sanctuary (mobile).
+// Preserves UI-thread Reanimated pan physics & Reduced Motion fallback (AGENTS.md rule 6).
+// Zero SQL here (AGENTS.md rule 1).
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Modal, Pressable, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { Modal, Pressable, ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
 
 import type { PrayerPoolView } from '@breath-and-word/core';
 import { FONT_FACES, FONT_SIZES, LINE_HEIGHTS, MIN_TOUCH_TARGET, MOTION_SPRINGS, RADII, SPACING } from '@breath-and-word/tokens';
@@ -25,48 +19,50 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-import { useCoreRuntime } from './CoreRuntime';
-import { useCoreStore } from './useCoreStore';
 import { makeStyles, useTheme } from '../theme/ThemeProvider';
+import { useCoreRuntime } from './CoreRuntime';
+import { useNavClearance } from './nav/FloatingNav';
+import { Icon } from './nav/Icon';
+import { EmptyStateCard, OfflineBanner, SkeletonCard } from './ui/ScreenState';
+import { useCoreStore } from './useCoreStore';
 
-
-/** FR-203 — the deck session length (5 minutes). */
 const SESSION_SECONDS = 5 * 60;
-/** Horizontal drag distance that commits a swipe. */
 const SWIPE_THRESHOLD = 110;
-/** Distance the card travels off-screen once a swipe commits. */
 const CARD_EXIT = 640;
-/** Max card tilt (degrees) at full drag. */
 const MAX_TILT_DEG = 12;
 
 type SwipeDirection = 'prayed' | 'skipped';
 
 export interface PromiseSession {
-  /** The kept promise to begin with; otherwise the least recently prayed. */
   readonly firstItemId?: string;
 }
 
-/** With `promises` the deck opens on every promise the user kept (FR-505) instead of one pool. */
+function formatDuration(seconds: number): string {
+  const mins = Math.floor(seconds / 60);
+  const secs = seconds % 60;
+  return `${mins}m ${secs}s`;
+}
+
 export function PrayerSessionScreen({ promises, onDone }: { promises?: PromiseSession; onDone?: () => void } = {}) {
   const styles = useStyles();
   const { colors: THEME } = useTheme();
+  const clearance = useNavClearance();
   const runtime = useCoreRuntime();
-  const { pools, rotationQueue } = useCoreStore(runtime.stores.prayer);
+  const { pools, poolsStatus, rotationQueue } = useCoreStore(runtime.stores.prayer);
+
   const [userId, setUserId] = useState<string | null>(null);
   const [poolId, setPoolId] = useState<string | null>(null);
-  /** `loading` until the queue is read, so a past session's cards never show. */
   const [phase, setPhase] = useState<'choose' | 'loading' | 'active'>(promises === undefined ? 'choose' : 'loading');
   const [index, setIndex] = useState(0);
-  /** Cards prayed or marked answered; skipped cards do not count. */
   const [prayed, setPrayed] = useState(0);
+  const [lastPrayedItemId, setLastPrayedItemId] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState(SESSION_SECONDS);
-  /** The card whose testimony sheet is open, identified by pool-item id. */
   const [answeringId, setAnsweringId] = useState<string | null>(null);
   const [testimony, setTestimony] = useState('');
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [testimonySaved, setTestimonySaved] = useState(false);
 
-  // Resolve the writing identity once so pools/captures are attributable to the account (C4 §4.1).
   useEffect(() => {
     void runtime.repositories.identity.getOrCreateCurrentUserId().then(setUserId);
   }, [runtime]);
@@ -76,7 +72,6 @@ export function PrayerSessionScreen({ promises, onDone }: { promises?: PromiseSe
     void runtime.stores.prayer.getState().loadPools(userId);
   }, [userId, runtime]);
 
-  // The 5-minute countdown; idle while paused or once the queue is exhausted.
   useEffect(() => {
     if (!running) return undefined;
     const timer = setInterval(() => {
@@ -87,8 +82,8 @@ export function PrayerSessionScreen({ promises, onDone }: { promises?: PromiseSe
 
   const current = phase === 'active' ? rotationQueue[index] : undefined;
   const finished = phase === 'active' && (current === undefined || secondsLeft === 0);
+  const emptyQueue = finished && rotationQueue.length === 0;
 
-  // Log once, when the time is up or the last card is done, with the time actually spent.
   useEffect(() => {
     if (!finished || !running) return;
     setRunning(false);
@@ -111,6 +106,8 @@ export function PrayerSessionScreen({ promises, onDone }: { promises?: PromiseSe
       else await Promise.all([prayer.openPool(userId, id), prayer.loadRotationQueue(userId, id)]);
       setIndex(0);
       setPrayed(0);
+      setLastPrayedItemId(null);
+      setTestimonySaved(false);
       setSecondsLeft(SESSION_SECONDS);
       setRunning(true);
       setPhase('active');
@@ -130,60 +127,114 @@ export function PrayerSessionScreen({ promises, onDone }: { promises?: PromiseSe
       if (direction === 'prayed' && userId !== null && item !== undefined) {
         void runtime.stores.prayer.getState().recordPray(userId, item.itemId, item.poolId);
         setPrayed((value) => value + 1);
+        setLastPrayedItemId(item.itemId);
       }
       setIndex((value) => value + 1);
     },
     [rotationQueue, index, userId, runtime],
   );
 
+  const answeringItem = useMemo(
+    () => rotationQueue.find((item) => item.itemId === answeringId) ?? null,
+    [rotationQueue, answeringId],
+  );
+
   const submitTestimony = useCallback(async () => {
-    const item = rotationQueue[index];
-    if (userId === null || item === undefined || item.itemId !== answeringId) {
-      return;
-    }
+    if (userId === null || answeringItem === null) return;
+    const wasActiveCard = current?.itemId === answeringItem.itemId && !finished;
     const note = testimony.trim();
     const saved = await runtime.stores.prayer
       .getState()
-      .markAnswered(userId, item.itemId, item.poolId, note === '' ? undefined : note);
+      .markAnswered(userId, answeringItem.itemId, answeringItem.poolId, note === '' ? undefined : note);
     setSaveError(saved ? null : (runtime.stores.prayer.getState().itemsError?.userMessage ?? null));
-    if (!saved) return; // keep the words on screen
+    if (!saved) return;
     setAnsweringId(null);
     setTestimony('');
-    setPrayed((value) => value + 1);
-    setIndex((value) => value + 1);
-  }, [rotationQueue, index, userId, answeringId, testimony, runtime]);
+    setTestimonySaved(true);
+    if (wasActiveCard) {
+      setPrayed((value) => value + 1);
+      setLastPrayedItemId(answeringItem.itemId);
+      setIndex((value) => value + 1);
+    }
+  }, [userId, answeringItem, current, finished, testimony, runtime]);
 
   const minutes = Math.floor(secondsLeft / 60);
   const seconds = secondsLeft % 60;
   const clock = `${minutes}:${seconds.toString().padStart(2, '0')}`;
+  const elapsedSeconds = Math.max(1, SESSION_SECONDS - secondsLeft);
+  const peakEndTargetId = lastPrayedItemId ?? rotationQueue[0]?.itemId ?? null;
+
+  const resetToPools = () => {
+    if (onDone !== undefined) {
+      onDone();
+      return;
+    }
+    setPoolId(null);
+    setPhase('choose');
+    setIndex(0);
+    setSecondsLeft(SESSION_SECONDS);
+  };
 
   return (
     <View style={styles.root}>
       <View style={styles.header}>
-        <Text style={styles.title}>{promiseSession ? 'Your promises' : 'Prayer Session'}</Text>
-        {phase === 'active' && (
-          <Text accessibilityLiveRegion="polite" style={styles.clock}>
-            {`${clock} · ${prayed} prayed`}
+        <View style={styles.headerMeta}>
+          <Text style={styles.microLabel}>
+            {promiseSession ? 'YOUR PROMISES' : '5-MINUTE SESSION'}
           </Text>
+          {phase === 'active' && !emptyQueue && (
+            <Text accessibilityLiveRegion="polite" style={styles.clock}>
+              {finished
+                ? `${formatDuration(elapsedSeconds)} · Complete`
+                : `${clock} remaining · Card ${Math.min(index + 1, rotationQueue.length)} of ${rotationQueue.length}`}
+            </Text>
+          )}
+        </View>
+        {phase === 'active' && !finished && (
+          <Pressable
+            onPress={() => setRunning((value) => !value)}
+            accessibilityRole="button"
+            style={styles.pauseBtn}
+          >
+            <Text style={styles.pauseBtnText}>{running ? 'Pause' : 'Resume'}</Text>
+          </Pressable>
         )}
       </View>
 
+      <OfflineBanner />
+
       {phase === 'choose' && (
-        <View style={styles.pickerWrap}>
-          <Text style={styles.muted}>Choose a pool to begin a 5-minute rotation.</Text>
-          {pools.length === 0 && (
-            <Text style={styles.muted}>Create a pool and capture a passage first.</Text>
+        <ScrollView contentContainerStyle={[styles.scrollContent, { paddingBottom: clearance }]}>
+          <Text accessibilityRole="header" style={styles.displayTitle}>
+            Sanctuary Deck
+          </Text>
+          <Text style={styles.muted}>Choose a pool to begin a 5-minute guided prayer rotation.</Text>
+          {poolsStatus === 'loading' ? (
+            <View style={styles.stack}>
+              <SkeletonCard lines={2} />
+              <SkeletonCard lines={2} />
+            </View>
+          ) : pools.length === 0 ? (
+            <EmptyStateCard
+              icon="pray"
+              tone="wash"
+              title="No prayer pools yet"
+              body="Create a pool and capture a passage from the Reader to begin a guided rotation."
+            />
+          ) : (
+            pools.map((pool) => <PoolButton key={pool.id} pool={pool} onPress={() => void begin(pool.id)} />)
           )}
-          {pools.map((pool) => (
-            <PoolButton key={pool.id} pool={pool} onPress={() => void begin(pool.id)} />
-          ))}
+        </ScrollView>
+      )}
+
+      {phase === 'loading' && (
+        <View style={styles.loadingWrap}>
+          <SkeletonCard lines={4} />
         </View>
       )}
 
-      {phase === 'loading' && <Text style={styles.muted}>Shuffling…</Text>}
-
       {!finished && current !== undefined && (
-        <View style={styles.deckWrap}>
+        <View style={[styles.deckWrap, { paddingBottom: clearance }]}>
           <DeckCard
             key={current.itemId}
             reference={current.passageReference}
@@ -191,44 +242,69 @@ export function PrayerSessionScreen({ promises, onDone }: { promises?: PromiseSe
             note={current.userNotes}
             prayCount={current.prayCount}
             onSwiped={advance}
-            onAnswer={() => setAnsweringId(current.itemId)}
+            onAnswer={() => {
+              setSaveError(null);
+              setAnsweringId(current.itemId);
+            }}
           />
         </View>
       )}
 
-      {finished && (
-        <View style={styles.summary}>
-          <Text style={styles.summaryTitle}>Session complete</Text>
-          <Text style={styles.muted}>
-            {`You prayed through ${prayed} ${prayed === 1 ? 'passage' : 'passages'}. There is nothing to catch up on — return whenever you are ready.`}
-          </Text>
-          <Pressable
-            onPress={() => {
-              if (onDone !== undefined) {
-                onDone();
-                return;
-              }
-              setPoolId(null);
-              setPhase('choose');
-              setIndex(0);
-              setSecondsLeft(SESSION_SECONDS);
-            }}
-            accessibilityRole="button"
-            style={styles.primaryButton}
-          >
-            <Text style={styles.primaryButtonText}>Done</Text>
-          </Pressable>
+      {emptyQueue && (
+        <View style={[styles.centerWrap, { paddingBottom: clearance }]}>
+          <EmptyStateCard
+            icon="pray"
+            tone="wash"
+            title="Nothing queued to pray"
+            body="Every passage in this collection is either archived or needs a captured verse first."
+            actionLabel={onDone !== undefined ? 'Return' : 'Choose another pool'}
+            onAction={resetToPools}
+          />
         </View>
       )}
 
-      {phase === 'active' && !finished && (
-        <Pressable
-          onPress={() => setRunning((value) => !value)}
-          accessibilityRole="button"
-          style={styles.secondaryButton}
-        >
-          <Text style={styles.secondaryButtonText}>{running ? 'Pause' : 'Resume'}</Text>
-        </Pressable>
+      {finished && !emptyQueue && (
+        <View style={[styles.sanctuaryWrap, { paddingBottom: clearance }]}>
+          <View style={styles.sanctuaryBadge}>
+            <Icon name="sparkle" size={26} color={THEME.accent.primary} />
+          </View>
+          <Text style={styles.sanctuaryEyebrow}>
+            {`${formatDuration(elapsedSeconds).toUpperCase()} · SANCTUARY COMPLETE`}
+          </Text>
+          <Text accessibilityRole="header" style={styles.sanctuaryTitle}>
+            {`${prayed} ${prayed === 1 ? 'promise' : 'promises'} prayed`}
+          </Text>
+          <Text style={styles.sanctuaryBody}>
+            Nothing to catch up on. Carry this stillness into the rest of your day.
+          </Text>
+          <View style={styles.sanctuaryActions}>
+            <Pressable
+              onPress={resetToPools}
+              accessibilityRole="button"
+              style={styles.primaryButton}
+            >
+              <Text style={styles.primaryButtonText}>
+                {onDone !== undefined ? 'Return to Today’s Promise' : 'Done'}
+              </Text>
+            </Pressable>
+            {peakEndTargetId !== null && !testimonySaved && (
+              <Pressable
+                onPress={() => {
+                  setSaveError(null);
+                  setAnsweringId(peakEndTargetId);
+                }}
+                accessibilityRole="button"
+                style={styles.testimonyBtn}
+              >
+                <Icon name="lock" size={14} color={THEME.text.primary} />
+                <Text style={styles.testimonyBtnText}>Record a testimony</Text>
+              </Pressable>
+            )}
+            {testimonySaved && (
+              <Text style={styles.savedNote}>Testimony encrypted and saved to your vault.</Text>
+            )}
+          </View>
+        </View>
       )}
 
       <Modal
@@ -241,8 +317,7 @@ export function PrayerSessionScreen({ promises, onDone }: { promises?: PromiseSe
           <View style={styles.modalSheet}>
             <Text style={styles.modalTitle}>Mark answered</Text>
             <Text style={styles.muted}>
-              Add a testimony to remember how God answered. It is stored encrypted in your private
-              vault.
+              Add a testimony to remember how God answered. It is stored encrypted in your private vault.
             </Text>
             <TextInput
               value={testimony}
@@ -253,7 +328,7 @@ export function PrayerSessionScreen({ promises, onDone }: { promises?: PromiseSe
               style={styles.noteInput}
             />
             {saveError !== null && (
-              <Text accessibilityRole="alert" style={styles.muted}>
+              <Text accessibilityRole="alert" style={styles.errorText}>
                 {saveError}
               </Text>
             )}
@@ -299,13 +374,9 @@ interface DeckCardProps {
   readonly onAnswer: () => void;
 }
 
-/**
- * One swipeable card. Each card owns its shared values so it mounts fresh and settles at rest;
- * on a committed swipe it animates off-screen, then hands the direction back to the parent on the
- * JS thread (which reveals the next card).
- */
 function DeckCard({ reference, text, note, prayCount, onSwiped, onAnswer }: DeckCardProps) {
   const styles = useStyles();
+  const { colors: THEME } = useTheme();
   const { width } = useWindowDimensions();
   const reduceMotion = useReducedMotion() === true;
   const translateX = useSharedValue(0);
@@ -344,12 +415,15 @@ function DeckCard({ reference, text, note, prayCount, onSwiped, onAnswer }: Deck
     [reduceMotion, onSwiped, translateX, translateY],
   );
 
-  /** The same exit as a swipe, for a tap or a screen reader. */
   const commit = (direction: SwipeDirection) => {
-    translateX.value = withTiming(direction === 'prayed' ? CARD_EXIT : -CARD_EXIT, { duration: reduceMotion ? 0 : 220 }, (done) => {
-      'worklet';
-      if (done) runOnJS(onSwiped)(direction);
-    });
+    translateX.value = withTiming(
+      direction === 'prayed' ? CARD_EXIT : -CARD_EXIT,
+      { duration: reduceMotion ? 0 : 220 },
+      (done) => {
+        'worklet';
+        if (done) runOnJS(onSwiped)(direction);
+      },
+    );
   };
 
   const animatedStyle = useAnimatedStyle(() => ({
@@ -370,131 +444,263 @@ function DeckCard({ reference, text, note, prayCount, onSwiped, onAnswer }: Deck
   }));
 
   return (
-    <GestureDetector gesture={gesture}>
-      <Animated.View style={[styles.card, animatedStyle]}>
-        <Text style={styles.cardReference}>{reference}</Text>
-        <Text style={styles.cardText} numberOfLines={6}>
-          {text}
-        </Text>
-        {note !== undefined && note !== '' && <Text style={styles.cardNote}>{note}</Text>}
-        <View style={styles.cardFooter}>
-          <Text style={styles.muted}>{`${prayCount}× prayed`}</Text>
+    <View style={styles.deckColumn}>
+      <GestureDetector gesture={gesture}>
+        <Animated.View style={[styles.card, animatedStyle]}>
+          <View style={styles.cardTop}>
+            <Text style={styles.cardReference}>{reference}</Text>
+            <Text style={styles.cardCount}>{`Prayed ${prayCount}×`}</Text>
+          </View>
+          <Text style={styles.cardText} numberOfLines={6}>
+            {text}
+          </Text>
+          {note !== undefined && note !== '' && (
+            <View style={styles.cardNoteBox}>
+              <Icon name="lock" size={13} color={THEME.accent.primary} />
+              <Text style={styles.cardNote}>{note}</Text>
+            </View>
+          )}
+        </Animated.View>
+      </GestureDetector>
+
+      <View style={styles.deckControls}>
+        <Pressable
+          onPress={() => commit('prayed')}
+          accessibilityRole="button"
+          accessibilityLabel="Amen, prayed"
+          style={styles.primaryButton}
+        >
+          <Text style={styles.primaryButtonText}>Amen, prayed →</Text>
+        </Pressable>
+        <View style={styles.deckSecondaryRow}>
+          <Pressable
+            onPress={() => commit('skipped')}
+            accessibilityRole="button"
+            accessibilityLabel="Skip for now"
+            style={[styles.secondaryButton, styles.halfBtn]}
+          >
+            <Text style={styles.secondaryButtonText}>Skip for now</Text>
+          </Pressable>
           <Pressable
             onPress={onAnswer}
             accessibilityRole="button"
             accessibilityLabel="Mark answered"
-            style={styles.answerButton}
+            style={[styles.secondaryButton, styles.halfBtn]}
           >
-            <Text style={styles.answerButtonText}>Answered</Text>
+            <Text style={styles.secondaryButtonText}>Mark answered</Text>
           </Pressable>
         </View>
-        <View style={styles.hintRow}>
-          <Pressable onPress={() => commit('skipped')} accessibilityRole="button" accessibilityLabel="Skip" style={styles.hintButton}>
-            <Text style={styles.hint}>‹ Skip</Text>
-          </Pressable>
-          <Pressable onPress={() => commit('prayed')} accessibilityRole="button" accessibilityLabel="Prayed" style={styles.hintButton}>
-            <Text style={styles.hint}>Prayed ›</Text>
-          </Pressable>
-        </View>
-      </Animated.View>
-    </GestureDetector>
+      </View>
+    </View>
   );
 }
 
 const useStyles = makeStyles((THEME) => ({
   root: {
     flex: 1,
-    gap: SPACING.lg,
-    padding: SPACING.xl,
     backgroundColor: THEME.bg.canvas,
   },
-  header: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
-  title: {
-    fontFamily: FONT_FACES.ui.regular,
-    fontSize: FONT_SIZES.uiLg,
-    color: THEME.text.primary,
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: SPACING.sm,
+    paddingHorizontal: SPACING.xl,
+    paddingTop: SPACING.xl,
+    paddingBottom: SPACING.md,
+  },
+  headerMeta: { flex: 1, gap: SPACING.xxs },
+  microLabel: {
+    fontFamily: FONT_FACES.ui.semibold,
+    fontSize: FONT_SIZES.uiXs,
+    letterSpacing: 1.1,
+    color: THEME.text.secondary,
   },
   clock: {
-    fontFamily: FONT_FACES.ui.regular,
-    fontSize: FONT_SIZES.uiSm,
-    color: THEME.text.secondary,
-  },
-  pickerWrap: { gap: SPACING.sm },
-  deckWrap: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  card: {
-    width: '100%',
-    maxWidth: 460,
-    gap: SPACING.md,
-    padding: SPACING.xl,
-    borderRadius: RADII.lg,
-    borderWidth: 1,
-    borderColor: THEME.border.subtle,
-    backgroundColor: THEME.bg.surface,
-  },
-  cardReference: {
-    fontFamily: FONT_FACES.ui.regular,
-    fontSize: FONT_SIZES.uiMd,
-    color: THEME.text.primary,
-  },
-  cardText: {
-    fontFamily: FONT_FACES.scripture.regular,
-    fontSize: FONT_SIZES.scriptureDefault,
-    lineHeight: FONT_SIZES.scriptureDefault * LINE_HEIGHTS.scripture,
-    color: THEME.text.primary,
-  },
-  cardNote: {
-    fontFamily: FONT_FACES.ui.regular,
-    fontSize: FONT_SIZES.uiSm,
-    lineHeight: FONT_SIZES.uiSm * LINE_HEIGHTS.ui,
-    color: THEME.text.secondary,
-  },
-  cardFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  hintRow: { flexDirection: 'row', justifyContent: 'space-between' },
-  hintButton: { minHeight: MIN_TOUCH_TARGET, minWidth: MIN_TOUCH_TARGET, justifyContent: 'center' },
-  hint: {
     fontFamily: FONT_FACES.ui.regular,
     fontSize: FONT_SIZES.uiXs,
     color: THEME.text.secondary,
   },
-  answerButton: {
+  pauseBtn: {
     minHeight: MIN_TOUCH_TARGET,
     justifyContent: 'center',
-    paddingHorizontal: SPACING.lg,
+    paddingHorizontal: SPACING.md,
     borderRadius: RADII.pill,
     borderWidth: 1,
     borderColor: THEME.border.subtle,
+    backgroundColor: THEME.bg.surface,
   },
-  answerButtonText: {
-    fontFamily: FONT_FACES.ui.regular,
+  pauseBtnText: {
+    fontFamily: FONT_FACES.ui.medium,
+    fontSize: FONT_SIZES.uiXs,
+    color: THEME.text.primary,
+  },
+  scrollContent: {
+    paddingHorizontal: SPACING.xl,
+    gap: SPACING.md,
+  },
+  displayTitle: {
+    fontFamily: FONT_FACES.display.medium,
+    fontSize: 34,
+    color: THEME.text.primary,
+  },
+  stack: { gap: SPACING.sm },
+  loadingWrap: { paddingHorizontal: SPACING.xl, paddingTop: SPACING.md },
+  centerWrap: { flex: 1, justifyContent: 'center', paddingHorizontal: SPACING.xl },
+  deckWrap: {
+    flex: 1,
+    justifyContent: 'center',
+    paddingHorizontal: SPACING.xl,
+  },
+  deckColumn: {
+    width: '100%',
+    maxWidth: 460,
+    alignSelf: 'center',
+    gap: SPACING.lg,
+  },
+  card: {
+    gap: SPACING.md,
+    padding: SPACING.xl,
+    borderRadius: RADII.lg,
+    borderWidth: 1,
+    borderColor: THEME.border.strong,
+    backgroundColor: THEME.bg.surface,
+  },
+  cardTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: SPACING.sm,
+  },
+  cardReference: {
+    fontFamily: FONT_FACES.ui.semibold,
     fontSize: FONT_SIZES.uiSm,
+    color: THEME.accent.primary,
+  },
+  cardCount: {
+    fontFamily: FONT_FACES.ui.regular,
+    fontSize: FONT_SIZES.uiXs,
     color: THEME.text.secondary,
   },
-  summary: { gap: SPACING.lg, alignItems: 'flex-start' },
-  summaryTitle: {
-    fontFamily: FONT_FACES.ui.regular,
-    fontSize: FONT_SIZES.uiMd,
+  cardText: {
+    fontFamily: FONT_FACES.scripture.regular,
+    fontSize: FONT_SIZES.scriptureDefault + 2,
+    lineHeight: (FONT_SIZES.scriptureDefault + 2) * LINE_HEIGHTS.scripture,
     color: THEME.text.primary,
+  },
+  cardNoteBox: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: SPACING.xs,
+    padding: SPACING.md,
+    borderRadius: RADII.md,
+    borderWidth: 1,
+    borderColor: THEME.border.subtle,
+    backgroundColor: THEME.bg.sunken,
+  },
+  cardNote: {
+    flex: 1,
+    fontFamily: FONT_FACES.ui.regular,
+    fontSize: FONT_SIZES.uiXs,
+    lineHeight: FONT_SIZES.uiXs * LINE_HEIGHTS.ui,
+    color: THEME.text.secondary,
+  },
+  deckControls: { gap: SPACING.sm },
+  deckSecondaryRow: { flexDirection: 'row', gap: SPACING.sm },
+  halfBtn: { flex: 1 },
+  sanctuaryWrap: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: SPACING.xl,
+    gap: SPACING.md,
+  },
+  sanctuaryBadge: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    borderWidth: 1,
+    borderColor: THEME.accent.primary,
+    backgroundColor: THEME.accent.wash,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sanctuaryEyebrow: {
+    fontFamily: FONT_FACES.ui.semibold,
+    fontSize: FONT_SIZES.uiXs,
+    letterSpacing: 1.1,
+    color: THEME.accent.primary,
+    textAlign: 'center',
+  },
+  sanctuaryTitle: {
+    fontFamily: FONT_FACES.display.medium,
+    fontSize: 38,
+    color: THEME.text.primary,
+    textAlign: 'center',
+  },
+  sanctuaryBody: {
+    fontFamily: FONT_FACES.scripture.regular,
+    fontSize: FONT_SIZES.uiMd,
+    lineHeight: FONT_SIZES.uiMd * LINE_HEIGHTS.scripture,
+    color: THEME.text.secondary,
+    textAlign: 'center',
+    maxWidth: 300,
+  },
+  sanctuaryActions: {
+    width: '100%',
+    maxWidth: 360,
+    gap: SPACING.sm,
+    marginTop: SPACING.sm,
+  },
+  testimonyBtn: {
+    minHeight: MIN_TOUCH_TARGET,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: SPACING.xs,
+    paddingHorizontal: SPACING.xl,
+    borderRadius: RADII.pill,
+    borderWidth: 1,
+    borderColor: THEME.border.strong,
+    backgroundColor: THEME.bg.surface,
+  },
+  testimonyBtnText: {
+    fontFamily: FONT_FACES.ui.medium,
+    fontSize: FONT_SIZES.uiSm,
+    color: THEME.text.primary,
+  },
+  savedNote: {
+    fontFamily: FONT_FACES.ui.regular,
+    fontSize: FONT_SIZES.uiXs,
+    color: THEME.accent.primary,
+    textAlign: 'center',
   },
   poolButton: {
     minHeight: MIN_TOUCH_TARGET,
     justifyContent: 'center',
     gap: SPACING.xxs,
-    paddingVertical: SPACING.sm,
+    paddingVertical: SPACING.md,
     paddingHorizontal: SPACING.lg,
-    borderRadius: RADII.md,
+    borderRadius: RADII.lg,
     borderWidth: 1,
     borderColor: THEME.border.subtle,
     backgroundColor: THEME.bg.surface,
   },
   poolButtonTitle: {
-    fontFamily: FONT_FACES.ui.regular,
+    fontFamily: FONT_FACES.ui.semibold,
     fontSize: FONT_SIZES.uiSm,
     color: THEME.text.primary,
   },
   muted: {
     fontFamily: FONT_FACES.ui.regular,
     fontSize: FONT_SIZES.uiSm,
+    lineHeight: FONT_SIZES.uiSm * LINE_HEIGHTS.ui,
     color: THEME.text.secondary,
+  },
+  errorText: {
+    fontFamily: FONT_FACES.ui.regular,
+    fontSize: FONT_SIZES.uiSm,
+    color: THEME.text.redLetter,
   },
   primaryButton: {
     minHeight: MIN_TOUCH_TARGET,
@@ -505,23 +711,24 @@ const useStyles = makeStyles((THEME) => ({
     backgroundColor: THEME.accent.primary,
   },
   primaryButtonText: {
-    fontFamily: FONT_FACES.ui.regular,
+    fontFamily: FONT_FACES.ui.semibold,
     fontSize: FONT_SIZES.uiSm,
-    color: THEME.bg.canvas,
+    color: THEME.text.onAccent,
   },
   secondaryButton: {
     minHeight: MIN_TOUCH_TARGET,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: SPACING.xl,
+    paddingHorizontal: SPACING.lg,
     borderRadius: RADII.pill,
     borderWidth: 1,
     borderColor: THEME.border.subtle,
+    backgroundColor: THEME.bg.elevated,
   },
   secondaryButtonText: {
-    fontFamily: FONT_FACES.ui.regular,
-    fontSize: FONT_SIZES.uiSm,
-    color: THEME.text.secondary,
+    fontFamily: FONT_FACES.ui.medium,
+    fontSize: FONT_SIZES.uiXs,
+    color: THEME.text.primary,
   },
   modalBackdrop: {
     flex: 1,
@@ -536,8 +743,8 @@ const useStyles = makeStyles((THEME) => ({
     backgroundColor: THEME.bg.surface,
   },
   modalTitle: {
-    fontFamily: FONT_FACES.ui.regular,
-    fontSize: FONT_SIZES.uiLg,
+    fontFamily: FONT_FACES.display.medium,
+    fontSize: 28,
     color: THEME.text.primary,
   },
   modalActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: SPACING.sm },
@@ -546,7 +753,8 @@ const useStyles = makeStyles((THEME) => ({
     padding: SPACING.md,
     borderRadius: RADII.md,
     borderWidth: 1,
-    borderColor: THEME.border.subtle,
+    borderColor: THEME.border.strong,
+    backgroundColor: THEME.bg.canvas,
     fontFamily: FONT_FACES.ui.regular,
     fontSize: FONT_SIZES.uiSm,
     color: THEME.text.primary,

@@ -1,6 +1,7 @@
 export * from './domain/types';
 export * from './domain/books';
 export * from './domain/bbcccvvv';
+export * from './domain/passage-reference';
 export * from './domain/story-years';
 export * from './domain/strongs';
 export * from './domain/verse-alignment';
@@ -22,6 +23,7 @@ export * from './auth';
 export * from './pools';
 export * from './content/pack-schema';
 export * from './content/pack-manifest';
+export * from './content/pack-metadata';
 export * from './content/local-device-schema';
 export * from './content/user-data-schema';
 export * from './repositories';

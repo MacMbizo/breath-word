@@ -16,7 +16,12 @@ export type IconName =
   | 'chevronRight'
   | 'close'
   | 'check'
-  | 'place';
+  | 'place'
+  | 'lock'
+  | 'archive'
+  | 'alert'
+  | 'wifiOff'
+  | 'sparkle';
 
 /** Open book · breath rings · quill · shelf with a leaning volume · lens · twin columns · arrows. */
 const GLYPHS: Record<IconName, readonly string[]> = {
@@ -35,6 +40,11 @@ const GLYPHS: Record<IconName, readonly string[]> = {
   close: ['M6 6l12 12M18 6 6 18'],
   check: ['M5 12.5l4.5 4.5L19 7.5'],
   place: ['M12 21s-6.5-6-6.5-11.2a6.5 6.5 0 0 1 13 0C18.5 15 12 21 12 21Z', 'M12 7.6a2.3 2.3 0 1 0 0 4.6a2.3 2.3 0 1 0 0-4.6Z'],
+  lock: ['M5.5 10.5h13a1.5 1.5 0 0 1 1.5 1.5v7.5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V12a1.5 1.5 0 0 1 1.5-1.5Z', 'M8 10.5V7.8a4 4 0 0 1 8 0v2.7'],
+  archive: ['M3.5 4.5h17a1 1 0 0 1 1 1V8a1 1 0 0 1-1 1h-17a1 1 0 0 1-1-1V5.5a1 1 0 0 1 1-1Z', 'M5 9v9.5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9', 'M9.5 13.5h5'],
+  alert: ['M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 1 0 0-17Z', 'M12 8v5', 'M12 16v.5'],
+  wifiOff: ['M4 9.2a11.5 11.5 0 0 1 16 0', 'M7.5 12.8a6.8 6.8 0 0 1 9 0', 'M12 17h.01', 'M4.5 4.5l15 15'],
+  sparkle: ['M12 3l2.1 6.9L21 12l-6.9 2.1L12 21l-2.1-6.9L3 12l6.9-2.1Z'],
 };
 
 /** Outer rings of the breath glyph are drawn lighter, like breath fading outward. */

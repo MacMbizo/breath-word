@@ -1,16 +1,27 @@
-// D1 §4.2 — Reading settings behind "Aa": theme (Parchment · Selah · Lamplight), Lamplight when the
-// device is dark, what a word tap opens, text size, and Focus Mode (FR-104).
+// D1 §4.2 — Reading settings behind "Aa": theme (Parchment · Selah · Lamplight · Curated),
+// Lamplight when dark, navigation pill style, book picker style, word tap view, text size, Focus Mode.
 import { Pressable, Switch, Text, View } from 'react-native';
 
-import { COLORS, FONT_SIZES, MIN_TOUCH_TARGET, RADII, SPACING, THEME_LABELS, THEME_NAMES, type ThemeName } from '@breath-and-word/tokens';
+import {
+  COLORS,
+  CURATED_SURFACE_THEMES,
+  FONT_SIZES,
+  MIN_TOUCH_TARGET,
+  RADII,
+  SPACING,
+  THEME_CHOICES,
+  THEME_CHOICE_LABELS,
+  type ThemeChoice,
+} from '@breath-and-word/tokens';
 
 import { makeStyles, useTheme } from '../../theme/ThemeProvider';
 import { Sheet } from '../ui/Sheet';
 
-const THEME_NOTES: Record<ThemeName, string> = {
+const THEME_NOTES: Record<ThemeChoice, string> = {
   parchment: 'Warm page',
   selah: 'Calm & airy',
   lamplight: 'For night',
+  curated: 'Mood by surface',
 };
 
 export function ReadingSettingsSheet({ visible, onClose, onFocusMode }: { visible: boolean; onClose: () => void; onFocusMode: () => void }) {
@@ -19,32 +30,39 @@ export function ReadingSettingsSheet({ visible, onClose, onFocusMode }: { visibl
   const { prefs, update, chosen, scriptureSize, colors } = theme;
   // "Lamplight when my device is dark" overrides the pick while the device is dark; picking another
   // theme then means "show me this now", so the override is switched off rather than ignoring the tap.
-  const overridden = theme.name !== chosen;
-  const pick = (name: ThemeName) =>
-    update(overridden && name !== theme.name ? { theme: name, followSystemDark: false } : { theme: name });
+  const overridden = chosen !== 'curated' && theme.name !== chosen;
+  const pick = (choice: ThemeChoice) =>
+    update(overridden && choice !== theme.name ? { theme: choice, followSystemDark: false } : { theme: choice });
 
   return (
     <Sheet visible={visible} title="Reading" onClose={onClose}>
       <View style={styles.section}>
         <Text style={styles.label}>Theme</Text>
         <View style={styles.themes} accessibilityRole="radiogroup">
-          {THEME_NAMES.map((name) => {
-            const swatch = COLORS[name];
-            const selected = theme.name === name;
+          {THEME_CHOICES.map((choice) => {
+            const selected = chosen === choice;
             return (
               <Pressable
-                key={name}
-                onPress={() => pick(name)}
+                key={choice}
+                onPress={() => pick(choice)}
                 accessibilityRole="radio"
                 accessibilityState={{ checked: selected }}
-                accessibilityLabel={`${THEME_LABELS[name]} theme, ${THEME_NOTES[name]}`}
+                accessibilityLabel={`${THEME_CHOICE_LABELS[choice]} theme, ${THEME_NOTES[choice]}`}
                 style={[styles.themeCard, selected && styles.themeCardSelected]}
               >
-                <View style={[styles.swatch, { backgroundColor: swatch.bg.canvas, borderColor: swatch.border.subtle }]}>
-                  <Text style={[styles.swatchNumeral, { color: swatch.accent.rubric }]}>3</Text>
-                </View>
-                <Text style={[styles.themeName, selected && { color: colors.accent.primary }]}>{THEME_LABELS[name]}</Text>
-                <Text style={styles.themeNote}>{THEME_NOTES[name]}</Text>
+                {choice === 'curated' ? (
+                  <View style={[styles.swatch, styles.swatchMix, { borderColor: COLORS.selah.border.subtle }]}>
+                    <View style={[styles.swatchStripe, { backgroundColor: COLORS[CURATED_SURFACE_THEMES.read].bg.canvas }]} />
+                    <View style={[styles.swatchStripe, { backgroundColor: COLORS[CURATED_SURFACE_THEMES.pray].bg.canvas }]} />
+                    <View style={[styles.swatchStripe, { backgroundColor: COLORS[CURATED_SURFACE_THEMES.sanctuary].bg.canvas }]} />
+                  </View>
+                ) : (
+                  <View style={[styles.swatch, { backgroundColor: COLORS[choice].bg.canvas, borderColor: COLORS[choice].border.subtle }]}>
+                    <Text style={[styles.swatchNumeral, { color: COLORS[choice].accent.rubric }]}>3</Text>
+                  </View>
+                )}
+                <Text style={[styles.themeName, selected && { color: colors.accent.primary }]}>{THEME_CHOICE_LABELS[choice]}</Text>
+                <Text style={styles.themeNote}>{THEME_NOTES[choice]}</Text>
               </Pressable>
             );
           })}
@@ -61,6 +79,64 @@ export function ReadingSettingsSheet({ visible, onClose, onFocusMode }: { visibl
             trackColor={{ true: colors.accent.primary, false: colors.border.strong }}
             thumbColor={colors.bg.surface}
           />
+        </View>
+      </View>
+
+      <View style={styles.section}>
+        <Text style={styles.label}>Navigation pill</Text>
+        <View style={styles.segmented} accessibilityRole="radiogroup">
+          {(
+            [
+              ['labeled', 'Labelled'],
+              ['expanded', 'Expanded'],
+              ['icon', 'Icons'],
+            ] as const
+          ).map(([value, label]) => {
+            const selected = prefs.navPillStyle === value;
+            return (
+              <Pressable
+                key={value}
+                onPress={() => update({ navPillStyle: value })}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: selected }}
+                style={[styles.segment, selected && styles.segmentSelected]}
+              >
+                <Text style={[styles.segmentText, selected && styles.segmentTextSelected]}>{label}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        <Text style={styles.rowDetail}>
+          {prefs.navPillStyle === 'labeled'
+            ? 'Every tab carries its label inside the bottom pill.'
+            : prefs.navPillStyle === 'expanded'
+              ? 'Only the active tab expands to show its label.'
+              : 'Quiet icons only.'}
+        </Text>
+      </View>
+
+      <View style={styles.section}>
+        <Text style={styles.label}>Book picker</Text>
+        <View style={styles.segmented} accessibilityRole="radiogroup">
+          {(
+            [
+              ['grid', 'Editorial grid'],
+              ['list', 'Calm list'],
+            ] as const
+          ).map(([value, label]) => {
+            const selected = prefs.bookPickerStyle === value;
+            return (
+              <Pressable
+                key={value}
+                onPress={() => update({ bookPickerStyle: value })}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: selected }}
+                style={[styles.segment, selected && styles.segmentSelected]}
+              >
+                <Text style={[styles.segmentText, selected && styles.segmentTextSelected]}>{label}</Text>
+              </Pressable>
+            );
+          })}
         </View>
       </View>
 
@@ -178,9 +254,10 @@ const useStyles = makeStyles((c, t) => ({
     textTransform: 'uppercase',
     color: c.text.secondary,
   },
-  themes: { flexDirection: 'row', gap: SPACING.sm },
+  themes: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
   themeCard: {
-    flex: 1,
+    width: '48%',
+    flexGrow: 1,
     gap: SPACING.xxs,
     padding: SPACING.sm,
     borderRadius: 16,
@@ -188,7 +265,9 @@ const useStyles = makeStyles((c, t) => ({
     borderColor: c.border.subtle,
   },
   themeCardSelected: { borderWidth: 2, borderColor: c.accent.primary },
-  swatch: { height: 56, borderRadius: 10, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  swatch: { height: 52, borderRadius: 10, borderWidth: 1, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  swatchMix: { flexDirection: 'row', alignItems: 'stretch', justifyContent: 'flex-start' },
+  swatchStripe: { flex: 1, height: '100%' },
   swatchNumeral: { fontFamily: t.fonts.display.semibold, fontSize: 28 },
   themeName: { fontFamily: t.fonts.ui.semibold, fontSize: FONT_SIZES.uiSm, color: c.text.primary, marginTop: SPACING.xxs },
   themeNote: { fontFamily: t.fonts.ui.regular, fontSize: 12, color: c.text.secondary },

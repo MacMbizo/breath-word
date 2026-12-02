@@ -76,11 +76,35 @@ describe('appearance store', () => {
   });
 });
 
-describe('last passage', () => {
+describe('last passage & navigation preferences', () => {
   it('round-trips a valid passage and rejects malformed ones', async () => {
     const passage = { packId: 'trans_kjv', translationCode: 'KJV', bookNumber: 43, chapter: 3 };
     expect((await repo.update({ lastPassage: passage })).lastPassage).toEqual(passage);
     expect(normalizeAppearance({ lastPassage: { ...passage, packId: 'DROP TABLE' } }).lastPassage).toBeNull();
     expect(normalizeAppearance({ lastPassage: { ...passage, bookNumber: 67 } }).lastPassage).toBeNull();
+  });
+
+  it('persists navPillStyle, bookPickerStyle, skipVersePicker, and recentPassages', async () => {
+    const recent = { packId: 'core_bsb', translationCode: 'BSB', bookNumber: 45, chapter: 8, verse: 28 };
+    const saved = await repo.update({
+      navPillStyle: 'expanded',
+      bookPickerStyle: 'list',
+      skipVersePicker: true,
+      recentPassages: [recent],
+    });
+    expect(saved.navPillStyle).toBe('expanded');
+    expect(saved.bookPickerStyle).toBe('list');
+    expect(saved.skipVersePicker).toBe(true);
+    expect(saved.recentPassages).toEqual([recent]);
+    expect((await repo.get()).recentPassages).toEqual([recent]);
+
+    const normalized = normalizeAppearance({
+      navPillStyle: 'invalid',
+      bookPickerStyle: 'cards',
+      recentPassages: [recent, { ...recent, bookNumber: 99 }],
+    });
+    expect(normalized.navPillStyle).toBe('labeled');
+    expect(normalized.bookPickerStyle).toBe('grid');
+    expect(normalized.recentPassages).toEqual([recent]);
   });
 });

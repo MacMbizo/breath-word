@@ -7,6 +7,8 @@
 import { createContext, useCallback, useContext, useMemo, useSyncExternalStore, type ReactNode } from 'react';
 import { StyleSheet, useColorScheme, type ImageStyle, type TextStyle, type ViewStyle } from 'react-native';
 
+import { usePathname } from 'expo-router';
+
 import {
   DEFAULT_APPEARANCE,
   type AppearancePreferences,
@@ -19,16 +21,43 @@ import {
   FONT_SIZES,
   LINE_HEIGHTS,
   isDarkTheme,
-  isThemeName,
+  isThemeChoice,
+  resolveThemeForSurface,
   type ColorTheme,
+  type ThemeChoice,
   type ThemeName,
+  type ThemeSurface,
 } from '@breath-and-word/tokens';
 
+/** Map an Expo Router pathname onto its Curated Mix surface mood. */
+export function surfaceForPathname(pathname: string): ThemeSurface {
+  if (
+    pathname.startsWith('/prayer-session') ||
+    pathname.startsWith('/breath') ||
+    pathname.startsWith('/prayer-engines')
+  ) {
+    return 'sanctuary';
+  }
+  if (
+    pathname.startsWith('/pray') ||
+    pathname.startsWith('/promises') ||
+    pathname.startsWith('/pools') ||
+    pathname.startsWith('/chain') ||
+    pathname.startsWith('/journal') ||
+    pathname.startsWith('/habits') ||
+    pathname.startsWith('/vault') ||
+    pathname.startsWith('/account')
+  ) {
+    return 'pray';
+  }
+  return 'read';
+}
+
 export interface AppTheme {
-  /** The theme in effect right now (after "Lamplight when dark"). */
+  /** The theme in effect right now (after Curated Mix and "Lamplight when dark"). */
   readonly name: ThemeName;
-  /** The theme the reader picked for daytime. */
-  readonly chosen: ThemeName;
+  /** The theme choice the reader picked (concrete theme or `'curated'`). */
+  readonly chosen: ThemeChoice;
   readonly colors: ColorTheme;
   readonly dark: boolean;
   readonly fonts: typeof FONT_FACES;
@@ -58,6 +87,8 @@ export function ThemeProvider({ store, children }: { store: AppearanceStore | nu
   const source = store ?? NO_STORE;
   const prefs = useSyncExternalStore(source.subscribe, () => source.getState().prefs, () => source.getState().prefs);
   const scheme = useColorScheme();
+  const pathname = usePathname();
+  const surface = surfaceForPathname(pathname ?? '');
   // Stable across preference changes, so effects that save a preference never re-trigger themselves.
   const update = useCallback(
     (patch: Partial<AppearancePreferences>) => {
@@ -67,8 +98,8 @@ export function ThemeProvider({ store, children }: { store: AppearanceStore | nu
   );
 
   const value = useMemo<AppTheme>(() => {
-    const chosen: ThemeName = isThemeName(prefs.theme) ? prefs.theme : DEFAULT_THEME;
-    const name: ThemeName = prefs.followSystemDark && scheme === 'dark' ? 'lamplight' : chosen;
+    const chosen: ThemeChoice = isThemeChoice(prefs.theme) ? prefs.theme : DEFAULT_THEME;
+    const name: ThemeName = resolveThemeForSurface(chosen, surface, prefs.followSystemDark, scheme === 'dark');
     const scriptureSize = scriptureSizeOf(prefs);
     return {
       name,
@@ -84,7 +115,7 @@ export function ThemeProvider({ store, children }: { store: AppearanceStore | nu
       update,
       key: `${name}:${scriptureSize}`,
     };
-  }, [prefs, scheme, update]);
+  }, [prefs, scheme, surface, update]);
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }

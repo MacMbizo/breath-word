@@ -3,6 +3,7 @@
 // only view state. The theme (Parchment · Selah · Lamplight) is applied by `useDesktopTheme`.
 import { useEffect, useState } from 'react';
 
+import type { ThemeSurface } from '@breath-and-word/tokens';
 import { motion, useReducedMotion } from 'framer-motion';
 
 
@@ -24,9 +25,17 @@ import { useDesktopTheme } from './shell/useDesktopTheme';
 import { TodayView } from './TodayView';
 import { VaultView } from './VaultView';
 
+function surfaceForTab(tab: Tab): ThemeSurface {
+  if (tab === 'breathe' || tab === 'deck' || tab === 'pray') return 'sanctuary';
+  if (tab === 'today' || tab === 'promises' || tab === 'pools' || tab === 'habits' || tab === 'vault' || tab === 'account') {
+    return 'pray';
+  }
+  return 'read';
+}
+
 export function App() {
-  const theme = useDesktopTheme();
   const [tab, setTab] = useState<Tab>('read');
+  const theme = useDesktopTheme(surfaceForTab(tab));
   const [focusMode, setFocusMode] = useState(false);
   /** FR-504 — a passage the reader asked to pray ("Pray this promise"); opens guided prayer on it. */
   const [prayRequest, setPrayRequest] = useState<PrayRequest | null>(null);
@@ -96,12 +105,18 @@ export function App() {
                 setPassageList(list);
                 setTab('collections');
               }}
+              onOpenLibrary={() => setTab('library')}
             />
           )}
           {tab === 'collections' && <CollectionsView list={passageList} onOpenList={setPassageList} onRead={() => setTab('read')} />}
           {tab === 'story' && <StoryView onRead={() => setTab('read')} onOpenLibrary={() => setTab('library')} />}
-          {tab === 'search' && <SearchView />}
-          {tab === 'compare' && <CompareView />}
+          {tab === 'search' && (
+            <SearchView
+              onRead={() => setTab('read')}
+              onOpenLibrary={() => setTab('library')}
+            />
+          )}
+          {tab === 'compare' && <CompareView onOpenLibrary={() => setTab('library')} />}
           {tab === 'library' && <LibraryView />}
           {tab === 'breathe' && <BreathRing />}
           {tab === 'pools' && <PoolsView />}

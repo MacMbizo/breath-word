@@ -2,7 +2,16 @@
 // A palette tweak that drops a pair below its threshold fails here, not in a user's eyes.
 import { describe, expect, it } from 'vitest';
 
-import { COLORS, THEME_NAMES, isThemeName, themeToCssVariables, type ColorTheme } from '../src';
+import {
+  COLORS,
+  THEME_CHOICES,
+  THEME_NAMES,
+  isThemeChoice,
+  isThemeName,
+  resolveThemeForSurface,
+  themeToCssVariables,
+  type ColorTheme,
+} from '../src';
 
 function luminance(hex: string): number {
   const channel = (i: number): number => {
@@ -67,5 +76,16 @@ describe('theme names', () => {
     expect(vars['--bw-nav-active-bg']).toBe(COLORS.lamplight.nav.activeBg);
     expect(vars['--bw-color-scheme']).toBe('dark');
     expect(themeToCssVariables('selah')['--bw-color-scheme']).toBe('light');
+  });
+
+  it('supports curated theme choices and surface resolution', () => {
+    expect(THEME_CHOICES).toEqual(['parchment', 'selah', 'lamplight', 'curated']);
+    expect(isThemeChoice('curated')).toBe(true);
+    expect(isThemeChoice('daylight')).toBe(false);
+    expect(resolveThemeForSurface('curated', 'read', false, false)).toBe('selah');
+    expect(resolveThemeForSurface('curated', 'pray', false, false)).toBe('parchment');
+    expect(resolveThemeForSurface('curated', 'sanctuary', false, false)).toBe('lamplight');
+    expect(resolveThemeForSurface('curated', 'read', true, true)).toBe('lamplight');
+    expect(resolveThemeForSurface('parchment', 'sanctuary', false, true)).toBe('parchment');
   });
 });

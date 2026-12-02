@@ -20,9 +20,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   bookName,
   computeVerseMarks,
+  fromCanonicalVerseId,
   personalMarkName,
   personalMarksByVerse,
   countSignalVerses,
+  pushRecentPassage,
   SIGNAL_CATEGORY_ORDER,
   strongsOccurrenceRank,
   type Footnote,
@@ -647,6 +649,28 @@ export function ReaderScreen({ start }: ReaderScreenProps = {}) {
         onSelectChapter={(b, c) => {
           setPassageOpen(false);
           openChapter(b, c);
+          theme.update({
+            recentPassages: pushRecentPassage(theme.prefs.recentPassages, {
+              packId,
+              translationCode,
+              bookNumber: b,
+              chapter: c,
+            }),
+          });
+        }}
+        onSelectVerse={(b, c, canonicalVerseId) => {
+          setPassageOpen(false);
+          setActiveWord(null);
+          void runtime.stores.reader.getState().openVerse({ packId, translationCode }, canonicalVerseId);
+          theme.update({
+            recentPassages: pushRecentPassage(theme.prefs.recentPassages, {
+              packId,
+              translationCode,
+              bookNumber: b,
+              chapter: c,
+              verse: fromCanonicalVerseId(canonicalVerseId).verse,
+            }),
+          });
         }}
         onCompare={() => {
           setPassageOpen(false);

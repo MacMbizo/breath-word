@@ -236,4 +236,14 @@ describe('FR-101 / FR-105 installed translations', () => {
     ]);
     expect(translations.every((t) => t.hasWordAlignments === false)).toBe(true);
   });
+
+  it('lists lightweight verse previews for the Verse Picker', async () => {
+    const previews = await reader.listChapterVerses('core_bsb', 'BSB', 19, 23);
+    expect(previews.map((p) => p.verse)).toEqual([1, 2]);
+    expect(previews[0]).toMatchObject({
+      canonicalVerseId: PSALM_23_1,
+      verse: 1,
+    });
+    expect(previews[0]?.plainText).toContain('shepherd');
+  });
 });

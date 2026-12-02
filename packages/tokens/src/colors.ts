@@ -112,11 +112,33 @@ export const COLORS: Record<ThemeName, ColorTheme> = {
 /** All themes in picker order (D1 §4.2). */
 export const THEME_NAMES: readonly ThemeName[] = ['parchment', 'selah', 'lamplight'];
 
+/**
+ * User-selectable theme choices, adding `'curated'` ("Curated Mix": Selah while reading,
+ * Parchment while praying, Lamplight in sanctuary flows).
+ */
+export type ThemeChoice = ThemeName | 'curated';
+
+/** Distinct visual moods mapped by `'curated'` mode. */
+export type ThemeSurface = 'read' | 'pray' | 'sanctuary';
+
+export const THEME_CHOICES: readonly ThemeChoice[] = ['parchment', 'selah', 'lamplight', 'curated'];
+
 /** Human-readable theme names for pickers. */
 export const THEME_LABELS: Record<ThemeName, string> = {
   parchment: 'Parchment',
   selah: 'Selah',
   lamplight: 'Lamplight',
+};
+
+export const THEME_CHOICE_LABELS: Record<ThemeChoice, string> = {
+  ...THEME_LABELS,
+  curated: 'Curated',
+};
+
+export const CURATED_SURFACE_THEMES: Record<ThemeSurface, ThemeName> = {
+  read: 'selah',
+  pray: 'parchment',
+  sanctuary: 'lamplight',
 };
 
 /** The theme new installs start in: the calm one. */
@@ -125,6 +147,23 @@ export const DEFAULT_THEME: ThemeName = 'selah';
 /** True for a stored value that names a current theme (older installs may hold retired names). */
 export function isThemeName(value: unknown): value is ThemeName {
   return typeof value === 'string' && (THEME_NAMES as readonly string[]).includes(value);
+}
+
+/** True for a stored theme choice (any concrete theme or `'curated'`). */
+export function isThemeChoice(value: unknown): value is ThemeChoice {
+  return typeof value === 'string' && (THEME_CHOICES as readonly string[]).includes(value);
+}
+
+/** Resolve a user's theme choice + surface + system dark-mode override into a concrete `ThemeName`. */
+export function resolveThemeForSurface(
+  choice: ThemeChoice,
+  surface: ThemeSurface,
+  followSystemDark: boolean,
+  systemDark: boolean,
+): ThemeName {
+  if (followSystemDark && systemDark) return 'lamplight';
+  if (choice === 'curated') return CURATED_SURFACE_THEMES[surface];
+  return choice;
 }
 
 export type InductiveSymbol = 'KEY_TERM' | 'GOD_REF' | 'TRANSITION' | 'PROMISE' | 'COMMAND';

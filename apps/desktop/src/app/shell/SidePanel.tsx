@@ -1,7 +1,15 @@
 // The desktop side panel (design round 2026-11-28, from "Vellum"): the "Breath & Word" wordmark,
-// grouped navigation, the passage controls (translation · compare · focus) and the theme picker.
-// Collapsible to an icon rail; the state persists in the device-local appearance store.
-import { COLORS, THEME_LABELS, THEME_NAMES } from '@breath-and-word/tokens';
+// grouped navigation, the passage controls (translation · compare · focus) and a collapsible
+// Appearance drawer (Parchment · Selah · Lamplight · Curated, Signals, and Book picker).
+import { useState } from 'react';
+
+import {
+  COLORS,
+  CURATED_SURFACE_THEMES,
+  THEME_CHOICES,
+  THEME_CHOICE_LABELS,
+  type ThemeChoice,
+} from '@breath-and-word/tokens';
 
 import { useCoreRuntime } from '../CoreRuntime';
 import { useCoreStoreSelector } from '../useCoreStore';
@@ -96,6 +104,7 @@ export function SidePanel({ tab, onSelect, onFocus, theme }: SidePanelProps) {
   const { stores } = useCoreRuntime();
   const translations = useCoreStoreSelector(stores.reader, (state) => state.translations);
   const location = useCoreStoreSelector(stores.reader, (state) => state.location);
+  const [appearanceOpen, setAppearanceOpen] = useState(false);
   const open = theme.prefs.leftPanelOpen;
   const activeGroup = GROUPS.find((group) => group.items.some((item) => item.tab === tab)) ?? GROUPS[0]!;
   const translationKey = location === null ? '' : `${location.packId}|${location.translationCode}`;
@@ -229,73 +238,130 @@ export function SidePanel({ tab, onSelect, onFocus, theme }: SidePanelProps) {
       )}
 
       <div className="mt-auto flex flex-col gap-sm border-t border-hairline pt-lg">
-        <span className={SECTION}>Theme</span>
-        <div className="grid grid-cols-3 gap-xs px-xs" role="radiogroup" aria-label="Theme">
-          {THEME_NAMES.map((name) => {
-            const swatch = COLORS[name];
-            const selected = theme.name === name;
-            return (
-              <button
-                key={name}
-                type="button"
-                role="radio"
-                aria-checked={selected}
-                onClick={() =>
-                  // While "Lamplight when my device is dark" overrides the pick, choosing another theme
-                  // means "show me this now", so the override is switched off rather than ignoring the click.
-                  theme.update(theme.name !== theme.chosen && name !== theme.name ? { theme: name, followSystemDark: false } : { theme: name })
-                }
-                className={`flex flex-col items-center gap-xxs rounded-md border p-xs font-ui text-[11px] transition ${
-                  selected ? 'border-accent font-semibold text-accent' : 'border-hairline text-ink-secondary hover:text-ink-primary'
-                }`}
-              >
-                <span
-                  aria-hidden="true"
-                  className="flex h-8 w-full items-center justify-center rounded-sm border font-display text-uiMd font-semibold [font-variant-numeric:lining-nums]"
-                  style={{ backgroundColor: swatch.bg.canvas, borderColor: swatch.border.subtle, color: swatch.accent.rubric }}
-                >
-                  3
-                </span>
-                {THEME_LABELS[name]}
-              </button>
-            );
-          })}
-        </div>
-        <label className="flex items-center justify-between gap-sm px-md font-ui text-uiXs text-ink-secondary">
-          Lamplight when my device is dark
-          <input
-            type="checkbox"
-            checked={theme.prefs.followSystemDark}
-            onChange={(event) => theme.update({ followSystemDark: event.target.checked })}
-            className="h-4 w-4 accent-[var(--bw-accent-primary)]"
-          />
-        </label>
-        <span className={SECTION}>Promises, commands, warnings</span>
-        <div className="mx-xs grid grid-cols-3 gap-xxs rounded-pill bg-sunken p-xxs" role="radiogroup" aria-label="How signals show on the page">
-          {(
-            [
-              ['quiet', 'Quiet'],
-              ['labelled', 'Labelled'],
-              ['off', 'Only mine'],
-            ] as const
-          ).map(([value, label]) => {
-            const selected = theme.prefs.signalsStyle === value;
-            return (
-              <button
-                key={value}
-                type="button"
-                role="radio"
-                aria-checked={selected}
-                onClick={() => theme.update({ signalsStyle: value })}
-                className={`rounded-pill py-xxs font-ui text-[11px] transition ${
-                  selected ? 'bg-surface font-semibold text-ink-primary shadow-sm' : 'text-ink-secondary hover:text-ink-primary'
-                }`}
-              >
-                {label}
-              </button>
-            );
-          })}
-        </div>
+        <button
+          type="button"
+          onClick={() => setAppearanceOpen((prev) => !prev)}
+          aria-expanded={appearanceOpen}
+          className="flex items-center justify-between rounded-pill bg-elevated px-md py-sm font-ui text-uiXs font-semibold uppercase tracking-[0.12em] text-ink-primary transition hover:bg-sunken"
+        >
+          <span>Appearance</span>
+          <span className="text-ink-secondary">{appearanceOpen ? '▾' : '▸'}</span>
+        </button>
+
+        {appearanceOpen && (
+          <div className="flex flex-col gap-sm pt-xs">
+            <span className={SECTION}>Theme</span>
+            <div className="grid grid-cols-2 gap-xs px-xs" role="radiogroup" aria-label="Theme">
+              {THEME_CHOICES.map((choice: ThemeChoice) => {
+                const selected = theme.chosen === choice;
+                const overridden = theme.chosen !== 'curated' && theme.name !== theme.chosen;
+                return (
+                  <button
+                    key={choice}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    onClick={() =>
+                      theme.update(
+                        overridden && choice !== theme.name
+                          ? { theme: choice, followSystemDark: false }
+                          : { theme: choice },
+                      )
+                    }
+                    className={`flex flex-col items-center gap-xxs rounded-md border p-xs font-ui text-[11px] transition ${
+                      selected ? 'border-accent font-semibold text-accent' : 'border-hairline text-ink-secondary hover:text-ink-primary'
+                    }`}
+                  >
+                    {choice === 'curated' ? (
+                      <span
+                        aria-hidden="true"
+                        className="flex h-7 w-full overflow-hidden rounded-sm border"
+                        style={{ borderColor: COLORS.selah.border.subtle }}
+                      >
+                        <span className="flex-1" style={{ backgroundColor: COLORS[CURATED_SURFACE_THEMES.read].bg.canvas }} />
+                        <span className="flex-1" style={{ backgroundColor: COLORS[CURATED_SURFACE_THEMES.pray].bg.canvas }} />
+                        <span className="flex-1" style={{ backgroundColor: COLORS[CURATED_SURFACE_THEMES.sanctuary].bg.canvas }} />
+                      </span>
+                    ) : (
+                      <span
+                        aria-hidden="true"
+                        className="flex h-7 w-full items-center justify-center rounded-sm border font-display text-uiMd font-semibold [font-variant-numeric:lining-nums]"
+                        style={{
+                          backgroundColor: COLORS[choice].bg.canvas,
+                          borderColor: COLORS[choice].border.subtle,
+                          color: COLORS[choice].accent.rubric,
+                        }}
+                      >
+                        3
+                      </span>
+                    )}
+                    {THEME_CHOICE_LABELS[choice]}
+                  </button>
+                );
+              })}
+            </div>
+            <label className="flex items-center justify-between gap-sm px-md font-ui text-uiXs text-ink-secondary">
+              Lamplight when my device is dark
+              <input
+                type="checkbox"
+                checked={theme.prefs.followSystemDark}
+                onChange={(event) => theme.update({ followSystemDark: event.target.checked })}
+                className="h-4 w-4 accent-[var(--bw-accent-primary)]"
+              />
+            </label>
+            <span className={SECTION}>Promises, commands, warnings</span>
+            <div className="mx-xs grid grid-cols-3 gap-xxs rounded-pill bg-sunken p-xxs" role="radiogroup" aria-label="How signals show on the page">
+              {(
+                [
+                  ['quiet', 'Quiet'],
+                  ['labelled', 'Labelled'],
+                  ['off', 'Only mine'],
+                ] as const
+              ).map(([value, label]) => {
+                const selected = theme.prefs.signalsStyle === value;
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    onClick={() => theme.update({ signalsStyle: value })}
+                    className={`rounded-pill py-xxs font-ui text-[11px] transition ${
+                      selected ? 'bg-surface font-semibold text-ink-primary shadow-sm' : 'text-ink-secondary hover:text-ink-primary'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+            <span className={SECTION}>Book picker</span>
+            <div className="mx-xs grid grid-cols-2 gap-xxs rounded-pill bg-sunken p-xxs" role="radiogroup" aria-label="Book picker style">
+              {(
+                [
+                  ['grid', 'Editorial'],
+                  ['list', 'Calm list'],
+                ] as const
+              ).map(([value, label]) => {
+                const selected = theme.prefs.bookPickerStyle === value;
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    onClick={() => theme.update({ bookPickerStyle: value })}
+                    className={`rounded-pill py-xxs font-ui text-[11px] transition ${
+                      selected ? 'bg-surface font-semibold text-ink-primary shadow-sm' : 'text-ink-secondary hover:text-ink-primary'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </div>
     </nav>
   );

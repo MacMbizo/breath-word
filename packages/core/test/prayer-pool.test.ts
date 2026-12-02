@@ -297,6 +297,47 @@ describe('PrayerPoolRepository per-user state & rotation (FR-203)', () => {
     const [poolView] = await repo.listPoolsForUser(OWNER);
     expect(poolView?.answeredItemsCount).toBe(1);
   });
+
+  it('reverts a pray tap and answered state cleanly for Undo', async () => {
+    const repo = makeRepo();
+    const pool = await repo.createPool({ ownerUserId: OWNER, title: 'Undo', category: 'GUIDANCE' });
+    const item = await repo.addItem({
+      poolId: pool.id,
+      createdByUserId: OWNER,
+      startVerseId: 45_008_028,
+      endVerseId: 45_008_028,
+      translationCode: 'BSB',
+      capturedText: 'God works all things together for good.',
+    });
+
+    await repo.recordPray(OWNER, item.itemId, pool.id);
+    const [afterFirst] = await repo.listItems(OWNER, pool.id);
+    expect(afterFirst?.prayCount).toBe(1);
+    const firstTimestamp = afterFirst?.lastPrayedAt;
+
+    await repo.recordPray(OWNER, item.itemId, pool.id);
+    expect((await repo.listItems(OWNER, pool.id))[0]?.prayCount).toBe(2);
+
+    await repo.undoPray(OWNER, item.itemId, pool.id, firstTimestamp);
+    const [afterUndoPray] = await repo.listItems(OWNER, pool.id);
+    expect(afterUndoPray?.prayCount).toBe(1);
+    expect(afterUndoPray?.lastPrayedAt).toBe(firstTimestamp);
+
+    // Reverting past zero clamps safely at 0.
+    await repo.undoPray(OWNER, item.itemId, pool.id);
+    await repo.undoPray(OWNER, item.itemId, pool.id);
+    const [afterZero] = await repo.listItems(OWNER, pool.id);
+    expect(afterZero?.prayCount).toBe(0);
+    expect(afterZero?.lastPrayedAt).toBeUndefined();
+
+    await repo.markAnswered(OWNER, item.itemId, pool.id);
+    expect((await repo.listItems(OWNER, pool.id))[0]?.answeredAt).toBeTruthy();
+
+    await repo.unmarkAnswered(OWNER, item.itemId, pool.id);
+    const [afterUnmark] = await repo.listItems(OWNER, pool.id);
+    expect(afterUnmark?.answeredAt).toBeUndefined();
+    expect((await repo.listPoolsForUser(OWNER))[0]?.activeItemsCount).toBe(1);
+  });
 });
 
 describe('PrayerPoolRepository E2EE private fields (FR-202 / FR-206)', () => {

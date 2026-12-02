@@ -4,7 +4,15 @@
 import { useEffect, useState } from 'react';
 
 import type { AppearancePreferences } from '@breath-and-word/core';
-import { DEFAULT_THEME, isDarkTheme, isThemeName, type ThemeName } from '@breath-and-word/tokens';
+import {
+  DEFAULT_THEME,
+  isDarkTheme,
+  isThemeChoice,
+  resolveThemeForSurface,
+  type ThemeChoice,
+  type ThemeName,
+  type ThemeSurface,
+} from '@breath-and-word/tokens';
 
 import { useCoreRuntime } from '../CoreRuntime';
 import { applyTheme } from '../theme';
@@ -14,7 +22,7 @@ const DARK_QUERY = '(prefers-color-scheme: dark)';
 
 export interface DesktopTheme {
   readonly name: ThemeName;
-  readonly chosen: ThemeName;
+  readonly chosen: ThemeChoice;
   readonly dark: boolean;
   readonly prefs: AppearancePreferences;
   readonly update: (patch: Partial<AppearancePreferences>) => void;
@@ -32,12 +40,12 @@ function useSystemDark(): boolean {
 }
 
 /** Call once (in the shell) to apply the theme; other components read the same store. */
-export function useDesktopTheme(): DesktopTheme {
+export function useDesktopTheme(surface: ThemeSurface = 'read'): DesktopTheme {
   const { stores } = useCoreRuntime();
   const prefs = useCoreStoreSelector(stores.appearance, (state) => state.prefs);
   const systemDark = useSystemDark();
-  const chosen: ThemeName = isThemeName(prefs.theme) ? prefs.theme : DEFAULT_THEME;
-  const name: ThemeName = prefs.followSystemDark && systemDark ? 'lamplight' : chosen;
+  const chosen: ThemeChoice = isThemeChoice(prefs.theme) ? prefs.theme : DEFAULT_THEME;
+  const name: ThemeName = resolveThemeForSurface(chosen, surface, prefs.followSystemDark, systemDark);
 
   useEffect(() => {
     applyTheme(name);

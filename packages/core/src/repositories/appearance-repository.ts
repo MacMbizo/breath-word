@@ -17,8 +17,18 @@ export const APPEARANCE_KEY = 'appearance';
 /** FR-301 — what tapping an aligned English word opens. */
 export type WordView = 'card' | 'interlinear';
 
+/** Mobile floating pill presentation (D1 §4.6). */
+export type NavPillStyle = 'labeled' | 'expanded' | 'icon';
+
+/** Passage picker book list layout (Editorial 3-col grid vs. Calm list). */
+export type BookPickerStyle = 'grid' | 'list';
+
+export interface RecentPassage extends LastPassage {
+  readonly verse?: number;
+}
+
 export interface AppearancePreferences {
-  /** Chosen theme name, or `null` for the app's default. */
+  /** Chosen theme name (or `'curated'`), or `null` for the app's default. */
   readonly theme: string | null;
   /** Switch to the dark theme while the device is in dark mode. */
   readonly followSystemDark: boolean;
@@ -33,6 +43,14 @@ export interface AppearancePreferences {
   readonly lastPassage: LastPassage | null;
   /** D1 §4.7 — how Scripture Signals are drawn on the page. */
   readonly signalsStyle: SignalsStyle;
+  /** Mobile bottom floating pill presentation. */
+  readonly navPillStyle: NavPillStyle;
+  /** Book picker layout inside PassageSheet / PassagePopover. */
+  readonly bookPickerStyle: BookPickerStyle;
+  /** When true, picking a chapter jumps straight to verse 1 instead of opening the verse grid. */
+  readonly skipVersePicker: boolean;
+  /** Most recently visited passages for 1-tap quick return (max 6). */
+  readonly recentPassages: readonly RecentPassage[];
 }
 
 export interface LastPassage {
@@ -53,6 +71,23 @@ function normalizeLastPassage(raw: unknown): LastPassage | null {
   return { packId, translationCode, bookNumber, chapter };
 }
 
+function normalizeRecentPassages(raw: unknown): RecentPassage[] {
+  if (!Array.isArray(raw)) return [];
+  const items: RecentPassage[] = [];
+  for (const entry of raw) {
+    const base = normalizeLastPassage(entry);
+    if (base === null) continue;
+    const rawVerse = (entry as Record<string, unknown>).verse;
+    if (typeof rawVerse === 'number' && Number.isInteger(rawVerse) && rawVerse >= 1 && rawVerse <= 176) {
+      items.push({ ...base, verse: rawVerse });
+    } else {
+      items.push(base);
+    }
+    if (items.length >= 6) break;
+  }
+  return items;
+}
+
 export const DEFAULT_APPEARANCE: AppearancePreferences = {
   theme: null,
   followSystemDark: true,
@@ -62,6 +97,10 @@ export const DEFAULT_APPEARANCE: AppearancePreferences = {
   studyPanelOpen: true,
   lastPassage: null,
   signalsStyle: 'quiet',
+  navPillStyle: 'labeled',
+  bookPickerStyle: 'grid',
+  skipVersePicker: false,
+  recentPassages: [],
 };
 
 /** Coerce anything read from storage (or passed by a caller) into valid preferences. */
@@ -79,6 +118,10 @@ export function normalizeAppearance(raw: unknown): AppearancePreferences {
     studyPanelOpen: bool('studyPanelOpen'),
     lastPassage: normalizeLastPassage(value.lastPassage),
     signalsStyle: value.signalsStyle === 'labelled' || value.signalsStyle === 'off' ? value.signalsStyle : 'quiet',
+    navPillStyle: value.navPillStyle === 'expanded' || value.navPillStyle === 'icon' ? value.navPillStyle : 'labeled',
+    bookPickerStyle: value.bookPickerStyle === 'list' ? 'list' : 'grid',
+    skipVersePicker: bool('skipVersePicker'),
+    recentPassages: normalizeRecentPassages(value.recentPassages),
   };
 }
 
