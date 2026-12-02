@@ -136,7 +136,7 @@ describe('buildStudySignalsPackDatabase', () => {
   it('builds a verified pack where every signal names its source', () => {
     const path = freshPath();
     const stats = buildStudySignalsPackDatabase(source(), path);
-    expect(stats).toEqual({ sourceCount: 2, headingCount: 7, signalCount: 4, collectionCount: 4, dailyPromiseCount: 0, splitCount: 0, contextCount: 0, readingCount: 0, circumstanceCount: 0 });
+    expect(stats).toEqual({ sourceCount: 2, headingCount: 7, signalCount: 4, collectionCount: 6, dailyPromiseCount: 0, splitCount: 0, contextCount: 0, readingCount: 0, circumstanceCount: 0 });
 
     const db = new DatabaseSync(path);
     try {
@@ -169,6 +169,7 @@ describe('buildStudySignalsPackDatabase', () => {
         { code: 'GUIDANCE', label: 'unsure of the way', pool_category: 'GUIDANCE', sort_order: 1 },
       ]);
       expect(db.prepare("SELECT title FROM signal_headings WHERE circumstance = 'GUIDANCE'").all()).toEqual([{ title: 'Direction' }]);
+      expect(db.prepare('SELECT heading_id, sort_order FROM signal_circumstance_headings').all()).toEqual([{ heading_id: direction, sort_order: 1 }]);
     } finally {
       db.close();
     }

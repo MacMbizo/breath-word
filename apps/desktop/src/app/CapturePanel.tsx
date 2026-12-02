@@ -7,7 +7,7 @@
 // constructed and no SQL here.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
-import type { Chapter, PrayerPoolView } from '@breath-and-word/core';
+import { findOrCreatePool, POOL_TITLE_MAX, type Chapter, type PrayerPoolView } from '@breath-and-word/core';
 
 import { useCoreRuntime } from './CoreRuntime';
 import { useCoreStore } from './useCoreStore';
@@ -33,6 +33,9 @@ export function CapturePanel({ visible, onClose, chapter, reference }: CapturePa
   const [userId, setUserId] = useState<string | null>(null);
   const [selectedPoolId, setSelectedPoolId] = useState<string | null>(null);
   const [range, setRange] = useState<{ start: number; end: number } | null>(null);
+  /** The user's own pool name while they are naming one; `null` = a listed pool is chosen. */
+  const [ownName, setOwnName] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
   const [capturing, setCapturing] = useState(false);
 
   const verses = useMemo(() => chapter?.verses ?? [], [chapter]);
@@ -54,6 +57,8 @@ export function CapturePanel({ visible, onClose, chapter, reference }: CapturePa
     if (visible) {
       setRange(null);
       setCapturing(false);
+      setOwnName(null);
+      setFailed(false);
     }
   }, [visible]);
 
@@ -63,6 +68,10 @@ export function CapturePanel({ visible, onClose, chapter, reference }: CapturePa
       setSelectedPoolId(pools[0]!.id);
     }
   }, [pools, selectedPoolId]);
+
+  // With no pools yet there is nothing to choose: go straight to naming one.
+  const naming = ownName !== null || (poolsStatus === 'ready' && pools.length === 0);
+  const typedName = (ownName ?? '').trim();
 
   const effectiveRange = useMemo(() => {
     if (range !== null) return range;
@@ -94,15 +103,18 @@ export function CapturePanel({ visible, onClose, chapter, reference }: CapturePa
   );
 
   const canSave =
-    userId !== null && selectedPoolId !== null && capturedVerses.length > 0 && chapter !== null && !capturing;
+    userId !== null && (naming ? typedName !== '' : selectedPoolId !== null) && capturedVerses.length > 0 && chapter !== null && !capturing;
 
   const save = useCallback(async () => {
-    if (!canSave || userId === null || selectedPoolId === null || chapter === null) return;
+    if (!canSave || userId === null || chapter === null) return;
     const first = capturedVerses[0]!;
     const last = capturedVerses[capturedVerses.length - 1]!;
     setCapturing(true);
-    await runtime.stores.prayer.getState().capture(userId, {
-      poolId: selectedPoolId,
+    setFailed(false);
+    const store = runtime.stores.prayer.getState();
+    const poolId = naming ? ((await findOrCreatePool(store, userId, pools, typedName))?.id ?? null) : selectedPoolId;
+    const item = poolId === null ? null : await store.capture(userId, {
+      poolId,
       createdByUserId: userId,
       startVerseId: first.canonicalVerseId,
       endVerseId: last.canonicalVerseId,
@@ -110,8 +122,12 @@ export function CapturePanel({ visible, onClose, chapter, reference }: CapturePa
       capturedText,
     });
     setCapturing(false);
+    if (item === null) {
+      setFailed(true);
+      return;
+    }
     onClose();
-  }, [canSave, userId, selectedPoolId, chapter, capturedVerses, capturedText, runtime, onClose]);
+  }, [canSave, userId, naming, typedName, pools, selectedPoolId, chapter, capturedVerses, capturedText, runtime, onClose]);
 
   if (!visible) return null;
 
@@ -172,7 +188,7 @@ export function CapturePanel({ visible, onClose, chapter, reference }: CapturePa
         )}
         {poolsStatus === 'ready' && pools.length === 0 && (
           <p className="font-ui text-uiSm text-ink-secondary">
-            Create a pool first, then capture passages into it.
+            Name your first prayer pool.
           </p>
         )}
         <div className="flex flex-wrap gap-sm">
@@ -180,11 +196,41 @@ export function CapturePanel({ visible, onClose, chapter, reference }: CapturePa
             <PoolChip
               key={pool.id}
               pool={pool}
-              active={pool.id === selectedPoolId}
-              onPress={() => setSelectedPoolId(pool.id)}
+              active={!naming && pool.id === selectedPoolId}
+              onPress={() => {
+                  setOwnName(null);
+                  setSelectedPoolId(pool.id);
+                }}
             />
           ))}
+          {pools.length > 0 && (
+            <button
+              type="button"
+              aria-pressed={naming}
+              onClick={() => setOwnName((name) => name ?? '')}
+              className={`rounded-pill border px-lg py-sm font-ui text-uiSm transition ${
+                naming ? 'border-transparent bg-accent text-canvas' : 'border-hairline text-ink-primary'
+              }`}
+            >
+              Name your own
+            </button>
+          )}
         </div>
+        {naming && (
+          <input
+            autoFocus
+            value={ownName ?? ''}
+            maxLength={POOL_TITLE_MAX}
+            onChange={(event) => setOwnName(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') void save();
+            }}
+            placeholder="My sister’s healing"
+            aria-label="Name of your prayer pool"
+            className="h-11 rounded-pill border border-hairline bg-canvas px-lg font-ui text-uiSm text-ink-primary outline-none focus:border-accent"
+          />
+        )}
+        {failed && <p className="font-ui text-uiSm text-ink-primary">That passage could not be kept. Please try again.</p>}
 
         <button type="button" onClick={() => void save()} disabled={!canSave} className={PRIMARY}>
           {capturing ? 'Saving…' : 'Capture'}

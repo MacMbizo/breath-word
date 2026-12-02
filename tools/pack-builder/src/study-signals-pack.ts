@@ -56,6 +56,8 @@ export interface SignalHeadingInput {
   sortOrder: number;
   /** Optional FR-503 circumstance chip, e.g. `AFRAID` (owner-reviewed mapping). */
   circumstance?: string | null;
+  /** The heading's place within its circumstance (the owner-reviewed order); absent = the source's order. */
+  circumstanceOrder?: number;
 }
 
 export interface VerseSignalInput {
@@ -255,6 +257,7 @@ export function buildStudySignalsPackDatabase(
       title: text(h.title, `${at}.title`),
       sortOrder: positiveInt(h.sortOrder, `${at}.sortOrder`),
       circumstance,
+      circumstanceOrder: circumstance === null ? null : (h.circumstanceOrder ?? null),
     };
   });
   headings.forEach((h, index) => {
@@ -430,6 +433,8 @@ export function buildStudySignalsPackDatabase(
     for (const c of contexts) insertContext.run(c.start, c.end, c.line, c.label, c.reach);
     const insertReading = db.prepare(`INSERT INTO signal_readings (start_verse_id, end_verse_id, reach, reading) VALUES (?, ?, ?, ?)`);
     for (const r of readings) insertReading.run(r.start, r.end, r.reach, r.reading);
+    const insertCircumstanceHeading = db.prepare('INSERT INTO signal_circumstance_headings (heading_id, sort_order) VALUES (?, ?)');
+    for (const h of headings) if (h.circumstanceOrder !== null) insertCircumstanceHeading.run(h.id, h.circumstanceOrder);
     const insertCircumstance = db.prepare(
       'INSERT INTO signal_circumstances (code, label, pool_category, sort_order) VALUES (?, ?, ?, ?)',
     );

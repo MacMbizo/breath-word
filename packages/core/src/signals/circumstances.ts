@@ -48,6 +48,29 @@ export function poolForCircumstance(
   return matches.find((pool) => pool.visibility === 'PRIVATE') ?? matches[0] ?? null;
 }
 
+/** The longest name the apps let a user give a pool. */
+export const POOL_TITLE_MAX = 60;
+
+/**
+ * FR-201 / FR-202 — the pool a user means by a name they typed: their private pool of that name, or a
+ * new one. The app's categories are only suggestions, so any name will do; a name that matches one
+ * ("Healing") takes that category. `null` = a blank name, or the store reported a failure.
+ */
+export async function findOrCreatePool(
+  store: Pick<KeepPromiseStore, 'createPool'>,
+  ownerUserId: string,
+  pools: readonly PrayerPoolView[],
+  name: string,
+): Promise<PrayerPoolView | null> {
+  const title = name.trim().replace(/\s+/g, ' ');
+  if (title === '') return null;
+  const wanted = title.toLocaleLowerCase();
+  const existing = pools.find((pool) => pool.visibility === 'PRIVATE' && pool.title.trim().toLocaleLowerCase() === wanted);
+  if (existing !== undefined) return existing;
+  const categories = Object.keys(PRAYER_CATEGORY_LABELS) as PrayerCategory[];
+  const category = categories.find((c) => PRAYER_CATEGORY_LABELS[c].toLocaleLowerCase() === wanted) ?? 'CUSTOM';
+  return store.createPool({ ownerUserId, title, category });
+}
 
 /** What Keep needs: a few of the prayer store's actions (so the helper stays easy to test). */
 export interface KeepPromiseStore {

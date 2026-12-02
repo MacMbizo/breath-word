@@ -8,4 +8,6 @@ export * from './account-store';
 export * from './study-store';
 export * from './audio-store';
 export * from './appearance-store';
+export * from './passage-text';
+export * from './passages-store';
 export * from './signals-store';

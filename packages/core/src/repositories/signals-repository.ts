@@ -192,16 +192,19 @@ export class SignalsRepository {
 
   /**
    * FR-503 — the promises under a circumstance's own headings (not their sub-headings, which may
-   * belong to another circumstance), in the source's order; a passage listed twice shows once.
+   * belong to another circumstance), headings in the owner-reviewed order (packs before 0.7.1: the
+   * source's order); a passage listed twice shows once.
    */
   async getCircumstancePromises(code: string): Promise<CircumstancePromise[]> {
     const pack = await this.requirePack();
+    const ordered = (await this.packTables(pack)).has('signal_circumstance_headings');
     const { rows } = await this.contentDb.query<SignalRow>(
       `SELECT ${SIGNAL_COLUMNS}
          FROM ${pack}.verse_signals v
          JOIN ${pack}.signal_headings h ON h.heading_id = v.heading_id
+         ${ordered ? `LEFT JOIN ${pack}.signal_circumstance_headings o ON o.heading_id = h.heading_id` : ''}
         WHERE h.circumstance = ? AND v.category = 'PROMISE'
-        ORDER BY v.signal_id ASC`,
+        ORDER BY ${ordered ? 'o.sort_order IS NULL, o.sort_order ASC, ' : ''}v.signal_id ASC`,
       [code],
     );
     const seen = new Set<string>();
@@ -245,6 +248,22 @@ export class SignalsRepository {
       [category, end, start],
     );
     return rows.map(mapSignalRow);
+  }
+
+  /** FR-502 — how many different passages of each category a book holds (the lengths of its lists). */
+  async getBookSignalCounts(book: number): Promise<Record<SignalCategory, number>> {
+    const pack = await this.requirePack();
+    const start = book * 1_000_000;
+    const { rows } = await this.contentDb.query<{ category: SignalCategory; n: number }>(
+      `SELECT category, COUNT(DISTINCT start_verse_id || '-' || end_verse_id) AS n
+         FROM ${pack}.verse_signals
+        WHERE start_verse_id <= ? AND end_verse_id >= ?
+        GROUP BY category`,
+      [start + 999_999, start],
+    );
+    const counts: Record<SignalCategory, number> = { PROMISE: 0, COMMAND: 0, WARNING: 0, WISDOM: 0 };
+    for (const row of rows) counts[row.category] = row.n;
+    return counts;
   }
 
   /** FR-502 — named collections (Beatitudes, Ten Commandments, the 613 …). */

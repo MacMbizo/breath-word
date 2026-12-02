@@ -2,8 +2,8 @@
 
 > **Read this first** when resuming work in a fresh session or on a new machine. It is a concise
 > orientation, **not** a replacement for the specs. Authoritative specs live in `docs/` — start at
-> `docs/G1-index.md`. The living changelog is `docs/G3-changelog.md` (currently `v1.0.62`); the
-> requirements register is `docs/G5-requirements-register.md` (currently `1.6.0`).
+> `docs/G1-index.md`. The living changelog is `docs/G3-changelog.md` (currently `v1.0.63`); the
+> requirements register is `docs/G5-requirements-register.md` (currently `1.7.0`).
 
 ---
 
@@ -54,7 +54,7 @@ breath-word/
 6. **UI & a11y:** tokens only (no hex), UI-thread animations with Reduced Motion fallbacks, Hebrew/Aramaic
    wrapped in `dir="rtl"` + `unicode-bidi: isolate` (mobile: RLI/LRI…PDI isolates + `writingDirection`).
 7. **Errors & gate:** every thrown error is a canonical C3 `AppError`.
-   **Gate: `pnpm turbo lint typecheck test` → must be 13/13** (core 332 tests, pack-builder 125, tokens 71).
+   **Gate: `pnpm turbo lint typecheck test` → must be 13/13** (core 338 tests, pack-builder 125, tokens 71).
 
 ## 4. Dev environment
 
@@ -67,7 +67,25 @@ breath-word/
 
 ## 5. Status snapshot (as of 2026-12-02)
 
-**Where the 2026-12-02 session stopped — FR-505 "Today's promise" and kept promises built:**
+**Where the 2026-12-02 session stopped — FR-502 Collections built, FR-503 approved:**
+- Desktop Read › Collections (`CollectionsView.tsx`); mobile `/collections` (`CollectionsScreen.tsx`), from the end of the
+  chapter pills and from "Go to a passage". Store `passages-store.ts`; the reader jumps with `openVerse` / `focusVerseId`.
+- "Name your own" pool in Keep and Capture (`findOrCreatePool`): the app's pools are suggestions (owner).
+- `study_signals` **0.7.1** is in `out/`. Full rebuild, from `tools/pack-builder` (`SG=sources/signals`):
+  `pnpm exec tsx src/parse-datasets.ts signals --clarke $SG/clarke_whatsaith.html --spurgeon $SG/spurgeon_checkbook.txt
+  --nave $SG/naves_bibledata.csv --verses sources/english/KJV.helloao-complete-json.json.gz --commandments
+  $SG/commandments_bibledata.csv --condition-pack out/trans_kjv-1.1.0.sqlite --condition-pack out/trans_web-1.1.0.sqlite
+  --contexts data/passage-contexts.json --overrides data/signal-parts-overrides.json --readings data/signal-readings.csv
+  --circumstances data/circumstances.json --content-version <v> --out $SG/study_signals.source.json`, then
+  `pnpm exec tsx src/build-pack.ts --source $SG/study_signals.source.json --out out`, then point its `downloadUrl` in
+  `out/manifest.json` at `http://127.0.0.1:8787`.
+- Verified on the phone: collections, the Romans list and filter, the jump to a verse, the "Name your own" field (nothing saved).
+  The final APK and pack 0.7.1 are installed there. Desktop dev data gained a "New in the city" pool from testing.
+- **Next:** `FR-508` Unfolding Story is not started (it needs Theographic events in `study_refs`; the source data is not in
+  `sources/` now); also open in Phase 4: `FR-506` personal signals, `FR-507` Truth Chain, the tap-to-fill blank in "A prayer
+  to begin", the `EXTRAS-SEL` packs, and the missing circumstances (`SIG-SRC` §4).
+
+**Earlier the same day — FR-505 "Today's promise" and kept promises built:**
 - Mobile: top of the Pray tab (`TodaysPromise.tsx`). Desktop: Pray › Today's promise (`TodayView.tsx`). Shared Keep sheet
   `KeepPromiseSheet.tsx` / `KeepPromiseDialog.tsx`. Session deck: `/prayer-session?source=promises&first=<itemId>`.
 - `study_signals` **0.6.1** is in `out/` (fixes the 31 December reflection). Phones and desktops on 0.6.0 show an Update in
@@ -78,16 +96,13 @@ breath-word/
   over wireless debugging by `adb reverse tcp:8787 tcp:8787` (re-run it after each reconnect, with `serve:packs` running).
 - Desktop dev data gained a "Promises" pool holding Psalm 16:8, from testing.
 - **Not built:** the optional OS reminder (needs a notification library on both apps; same gap as FR-107 / FR-304).
-- **Next:** the owner's four answers on the circumstance table, then `FR-502` collections and book lists, the tap-to-fill
-  blank in "A prayer to begin", and the `EXTRAS-SEL` packs.
 
 **Earlier (2026-11-30):**
 
 **Where the 2026-11-30 session stopped — FR-503 "Promises for when I'm…" built:**
 - `study_signals` **0.6.0** (in `out/`) carries `signal_circumstances` (25) from `data/circumstances.json`
-  (add `--circumstances data/circumstances.json` to the parse command). The table is still **draft**: the owner has not
-  answered the four questions in `docs/integrations/review/circumstances-draft.md`. Wording, pools or headings change by
-  editing the JSON and rebuilding (bump the content version); when approved set `"status": "approved"`.
+  (add `--circumstances data/circumstances.json` to the parse command). Approved by the
+  owner 2026-12-02. Wording, pools or headings change by editing the JSON and rebuilding (bump the content version).
 - Screens: mobile `/promises` (top of the Pray hub, `PromisesScreen.tsx`), desktop Pray › "Promises for when I'm…"
   (`PromisesView.tsx`). Chips → promises grouped under Clarke's headings in source order → **Pray this** (guided prayer
   with the signal shape) / **Keep** → **Keep in <pool>** (the circumstance's pool preselected: same category, or for

@@ -3,7 +3,9 @@ import { useEffect, useState } from 'react';
 
 import {
   circumstancePoolTitle,
+  findOrCreatePool,
   keepCircumstancePromise,
+  POOL_TITLE_MAX,
   poolForCircumstance,
   type PrayerPoolView,
   type SignalCircumstance,
@@ -41,6 +43,8 @@ export function KeepPromiseDialog({
   const { pools, poolsStatus } = useCoreStore(runtime.stores.prayer);
   /** `undefined` = not chosen yet (use the suggestion); `null` = a new pool. */
   const [chosen, setChosen] = useState<PrayerPoolView | null | undefined>(undefined);
+  /** The user's own pool name while they are naming one; `null` = a listed pool is chosen. */
+  const [ownName, setOwnName] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -60,15 +64,28 @@ export function KeepPromiseDialog({
   const suggested = poolForCircumstance(pools, circumstance);
   const target = chosen === undefined ? suggested : chosen;
   const newTitle = circumstancePoolTitle(circumstance);
+  const targetTitle = ownName !== null ? ownName.trim() : target === null ? newTitle : target.title;
+  const ready = userId !== null && !saving && targetTitle !== '';
+  const choose = (pool: PrayerPoolView | null) => {
+    setChosen(pool);
+    setOwnName(null);
+  };
 
   const keep = async () => {
-    if (userId === null || saving) return;
+    if (!ready || userId === null) return;
     setSaving(true);
     setFailed(false);
-    const pool = await keepCircumstancePromise(runtime.stores.prayer.getState(), {
+    const store = runtime.stores.prayer.getState();
+    const own = ownName === null ? null : await findOrCreatePool(store, userId, pools, ownName);
+    if (ownName !== null && own === null) {
+      setSaving(false);
+      setFailed(true);
+      return;
+    }
+    const pool = await keepCircumstancePromise(store, {
       userId,
       circumstance,
-      pool: target,
+      pool: own ?? target,
       promise,
       translationCode,
       text: promise.text ?? promise.passageReference,
@@ -103,7 +120,7 @@ export function KeepPromiseDialog({
         ) : (
           <div className="flex flex-wrap gap-sm" role="radiogroup" aria-label="Prayer pool">
             {suggested === null && (
-              <button type="button" role="radio" aria-checked={target === null} onClick={() => setChosen(null)} className={`${CHIP} ${target === null ? CHIP_ON : CHIP_OFF}`}>
+              <button type="button" role="radio" aria-checked={ownName === null && target === null} onClick={() => choose(null)} className={`${CHIP} ${ownName === null && target === null ? CHIP_ON : CHIP_OFF}`}>
                 {`New: ${newTitle}`}
               </button>
             )}
@@ -112,18 +129,41 @@ export function KeepPromiseDialog({
                 key={pool.id}
                 type="button"
                 role="radio"
-                aria-checked={target?.id === pool.id}
-                onClick={() => setChosen(pool)}
-                className={`${CHIP} ${target?.id === pool.id ? CHIP_ON : CHIP_OFF}`}
+                aria-checked={ownName === null && target?.id === pool.id}
+                onClick={() => choose(pool)}
+                className={`${CHIP} ${ownName === null && target?.id === pool.id ? CHIP_ON : CHIP_OFF}`}
               >
                 {pool.title}
               </button>
             ))}
+            <button
+              type="button"
+              role="radio"
+              aria-checked={ownName !== null}
+              onClick={() => setOwnName((name) => name ?? '')}
+              className={`${CHIP} ${ownName !== null ? CHIP_ON : CHIP_OFF}`}
+            >
+              Name your own
+            </button>
           </div>
         )}
+        {ownName !== null && (
+          <input
+            autoFocus
+            value={ownName}
+            maxLength={POOL_TITLE_MAX}
+            onChange={(event) => setOwnName(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') void keep();
+            }}
+            placeholder="My sister’s healing"
+            aria-label="Name of your prayer pool"
+            className="h-11 rounded-pill border border-hairline bg-canvas px-lg font-ui text-uiSm text-ink-primary outline-none focus:border-accent"
+          />
+        )}
         {failed && <p className="font-ui text-uiSm text-ink-primary">That promise could not be kept. Please try again.</p>}
-        <button type="button" onClick={() => void keep()} disabled={userId === null || saving} className={PRIMARY}>
-          {saving ? 'Keeping…' : `Keep in ${target === null ? newTitle : target.title}`}
+        <button type="button" onClick={() => void keep()} disabled={!ready} className={PRIMARY}>
+          {saving ? 'Keeping…' : targetTitle === '' ? 'Keep' : `Keep in ${targetTitle}`}
         </button>
       </div>
     </div>

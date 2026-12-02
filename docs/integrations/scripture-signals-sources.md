@@ -1,9 +1,9 @@
 # Scripture Signals — Content Sources (Phase 4)
 
 **Document ID:** `SIG-SRC`  
-**Version:** `0.4.0`  
+**Version:** `0.5.0`  
 **Status:** `Draft — sources verified, licence review in progress`  
-**Last Updated:** `2026-11-28`  
+**Last Updated:** `2026-12-02`  
 **Related Docs:** `A2` §4.5 (`FR-501`–`FR-508`), `B4` (Pack Type 5), `B5` §4.4, `D1` §4.7–4.8
 
 ## Purpose & Scope
@@ -56,6 +56,14 @@ Checked 2026-11-28 by opening each page.
 
 ### 4. Built so far
 
+- **Collections and circumstances (`study_signals` 0.7.1, 2026-12-02).** Two collections added: the seven "I AM" sayings
+  (John) and 40 "one another" commands, the New Testament verses whose KJV text has the phrase as a command to
+  believers (found by text search; each range checked to contain it; no added wording). Circumstances approved by the
+  owner: 24, with "far from home" folded into "lonely or feeling forsaken".
+- **Circumstances still missing (owner: add later).** Clarke has no heading for anger, depression, broken relationships or
+  work. Nave's (already in `sources/signals/`, public domain) has ANGER, DESPONDENCY, DISCOURAGEMENT, DESPAIR, FORGIVENESS,
+  RECONCILIATION, FRIENDSHIP, DIVORCE, EMPLOYER, EMPLOYEE, LABOR and WORK; promises would be picked from these by hand
+  and reviewed. Recent compilations are usually in copyright, so each needs its licence checked before use.
 - **Clarke promises (`study_signals` 0.1.0, 2026-11-28).** `parse-datasets signals --clarke <html>` →
   `pack-builder --source`. Result: 229 headings (4 parts → chapters → sections → sub-headings),
   1,642 promise entries giving 1,854 verse ranges, 0 unreadable citations. **Every reference resolves to a real

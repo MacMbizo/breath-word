@@ -9,10 +9,11 @@ import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { CircumstancePromise, DailyPromise, SignalCard, SignalCircumstance, VerseSignal } from '../domain/types';
 import { asAppError, isAppError, type AppError, type AppErrorFallback } from '../errors/AppError';
 import type { PrayerSignal } from '../prayer/prompt-templates';
-import type { PromiseRange } from '../signals/kept-promises';
 import { prayerSignalFromCard } from '../signals/parts-view';
 import type { ReaderRepository } from '../repositories/reader-repository';
 import type { SignalsRepository } from '../repositories/signals-repository';
+
+import { readPassageText, type PromiseTextSource } from './passage-text';
 
 const SIGNALS_FAILURE: AppErrorFallback = {
   code: 'DB_OPERATION_FAILED',
@@ -36,12 +37,6 @@ export interface OpenCircumstance {
   readonly promises: readonly CircumstancePromiseView[];
   /** The credit of each source the promises come from (shown under the list, FR-501). */
   readonly credits: readonly string[];
-}
-
-/** The translation the promise words are read from (the reader's current one). */
-export interface PromiseTextSource {
-  readonly packId: string;
-  readonly translationCode: string;
 }
 
 export interface SignalsState {
@@ -83,17 +78,6 @@ export function createSignalsStore(repository: SignalsRepository, reader?: Reade
   let cardRequest = 0;
   let circumstanceRequest = 0;
   let dailyRequest = 0;
-
-  const promiseText = async (promise: PromiseRange, text: PromiseTextSource | undefined): Promise<string | null> => {
-    if (reader === undefined || text === undefined) return null;
-    try {
-      const verses = await reader.getVerseRange(text.packId, text.translationCode, promise.startVerseId, promise.endVerseId);
-      // The KJV's paragraph marks (¶) are typesetting, not words to read or pray.
-      return verses.length === 0 ? null : verses.map((verse) => verse.plainText.replace(/¶\s*/g, '')).join(' ').trim();
-    } catch {
-      return null; // The list still shows the reference; the words are a convenience.
-    }
-  };
 
   return createStore<SignalsState>((set, get) => ({
     available: false,
@@ -141,7 +125,7 @@ export function createSignalsStore(repository: SignalsRepository, reader?: Reade
       const request = (dailyRequest += 1);
       try {
         const promise = await repository.getDailyPromise(date.getMonth() + 1, date.getDate());
-        const words = promise === null ? null : await promiseText(promise, text);
+        const words = promise === null ? null : await readPassageText(reader, promise, text);
         if (request !== dailyRequest) return;
         const dailyPromise = promise === null ? null : { ...promise, text: words, translationCode: text?.translationCode ?? null };
         set({ dailyPromise, dailyPromiseStatus: 'ready', error: null });
@@ -172,7 +156,7 @@ export function createSignalsStore(repository: SignalsRepository, reader?: Reade
           return;
         }
         const promises = await repository.getCircumstancePromises(code);
-        const views = await Promise.all(promises.map(async (p) => ({ ...p, text: await promiseText(p, text) })));
+        const views = await Promise.all(promises.map(async (p) => ({ ...p, text: await readPassageText(reader, p, text) })));
         const sources = await repository.getSources();
         const credits = [...new Set(promises.map((p) => p.sourceId))].flatMap((id) => {
           const credit = sources.get(id)?.attributionText;

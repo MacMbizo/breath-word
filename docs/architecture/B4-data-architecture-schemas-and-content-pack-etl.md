@@ -1,7 +1,7 @@
 # B4: Data Architecture, Schemas & Content Pack ETL
 
 **Document ID:** `B4`  
-**Version:** `1.1.1`  
+**Version:** `1.1.2`  
 **Status:** `Approved (Gate 1 Baseline)`  
 **Owner:** Founder / Architect  
 **Last Updated:** `2026-11-25`  
@@ -351,6 +351,11 @@ CREATE TABLE signal_circumstances (       -- FR-503 "Promises for when I'm…" (
 );
 -- A heading belongs to at most one circumstance. A circumstance lists the PROMISE signals of its own headings
 -- (not their sub-headings), each passage once. Packs before 0.6.0 have no circumstance table.
+
+CREATE TABLE signal_circumstance_headings ( -- a circumstance's headings in the owner-reviewed order (0.7.1+)
+    heading_id TEXT PRIMARY KEY REFERENCES signal_headings(heading_id),
+    sort_order INTEGER NOT NULL
+);
 
 CREATE TABLE signal_readings (            -- "For me" lines: rules draft them, ONLY owner-approved rows ship
     start_verse_id INTEGER NOT NULL,     -- (tools/pack-builder/data/signal-readings.csv, status = approved)
@@ -825,6 +830,7 @@ flowchart LR
 
 ## Change Log
 
+- `1.1.2` | `2026-12-02` | Claude | `study_signals` 0.7.1 adds `signal_circumstance_headings` (FR-503): headings keep the reviewed order, not the source's; older packs fall back to source order.
 - `1.1.1` | `2026-11-30` | Claude | `study_signals` 0.6.0 adds `signal_circumstances` (FR-503): code, label, FR-202 pool category, order; `signal_headings.circumstance` is filled from the owner-reviewed table.
 - `1.1.0` | `2026-11-28` | Claude | DRAFT Pack Type 5 `study_signals` (`FR-501`–`FR-507`): sources, headings, verse signals (references only), per-translation condition splits, collections, daily promises. FR-508 story tables to live in `study_refs` (ShareAlike).
 - `1.0.0` | `2026-11-24` | Athena | Complete Gate-1 production schema resolving all 6 audit blockers (PowerSync `id` PKs, shared pool privacy split, versification maps, footnotes, audio timestamps, word alignments, reading plans, local device cache, ETL manifest).

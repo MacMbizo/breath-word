@@ -8,6 +8,7 @@
 
 import { createStore, type StoreApi } from 'zustand/vanilla';
 
+import { fromCanonicalVerseId } from '../domain/bbcccvvv';
 import { alignChapterVerses, type AlignedVerseRow } from '../domain/verse-alignment';
 import { asAppError, type AppError, type AppErrorFallback } from '../errors/AppError';
 import type {
@@ -43,6 +44,8 @@ export interface ReaderStoreState {
   readonly chapter: Chapter | null;
   readonly status: AsyncStatus;
   readonly error: AppError | null;
+  /** FR-502 — a verse the reader should bring into view, then clear with `clearFocusVerse`. */
+  readonly focusVerseId: number | null;
   /** FR-101 — the navigable books of the active translation (canon-wide book picker). */
   readonly books: readonly BookSummary[];
   /** Installed translations (all attached TRANSLATION packs). */
@@ -63,6 +66,9 @@ export interface ReaderStoreState {
 export interface ReaderStoreActions {
   /** FR-101 — load a chapter into the store. */
   openChapter(location: ReaderLocation): Promise<void>;
+  /** FR-502 — open a verse's chapter (unless it is already open) and ask the reader to bring it into view. */
+  openVerse(translation: Pick<ReaderLocation, 'packId' | 'translationCode'>, canonicalVerseId: number): Promise<void>;
+  clearFocusVerse(): void;
   /** FR-101 / FR-105 — load the installed translations for the passage picker. */
   loadTranslations(): Promise<readonly TranslationSummary[]>;
   /** FR-101 — load the translation's navigable books for the book picker. */
@@ -86,6 +92,7 @@ const INITIAL_STATE: ReaderStoreState = {
   chapter: null,
   status: 'idle',
   error: null,
+  focusVerseId: null,
   books: [],
   translations: [],
   booksStatus: 'idle',
@@ -99,11 +106,14 @@ const INITIAL_STATE: ReaderStoreState = {
 };
 
 export function createReaderStore(reader: ReaderRepository): ReaderStore {
-  return createStore<ReaderStoreState & ReaderStoreActions>()((set) => ({
+  let chapterRequest = 0;
+
+  return createStore<ReaderStoreState & ReaderStoreActions>()((set, get) => ({
     ...INITIAL_STATE,
 
     async openChapter(location) {
-      set({ location, status: 'loading', error: null });
+      const request = (chapterRequest += 1);
+      set({ location, status: 'loading', error: null, focusVerseId: null });
       try {
         const chapter = await reader.getChapter(
           location.packId,
@@ -111,10 +121,33 @@ export function createReaderStore(reader: ReaderRepository): ReaderStore {
           location.bookNumber,
           location.chapter,
         );
-        set({ chapter, status: 'ready' });
+        if (request === chapterRequest) set({ chapter, status: 'ready' });
       } catch (error) {
-        set({ chapter: null, status: 'error', error: asAppError(error, READER_FAILURE) });
+        if (request === chapterRequest) set({ chapter: null, status: 'error', error: asAppError(error, READER_FAILURE) });
       }
+    },
+
+    async openVerse(translation, canonicalVerseId) {
+      const { book, chapter } = fromCanonicalVerseId(canonicalVerseId);
+      const { location, status } = get();
+      const sameTranslation = location?.packId === translation.packId && location.translationCode === translation.translationCode;
+      if (sameTranslation && location.bookNumber === book && location.chapter === chapter && status !== 'error') {
+        set({ focusVerseId: canonicalVerseId });
+        return;
+      }
+      const opening = get().openChapter({
+        packId: translation.packId,
+        translationCode: translation.translationCode,
+        bookNumber: book,
+        chapter,
+      });
+      set({ focusVerseId: canonicalVerseId });
+      if (!sameTranslation) await get().loadBooks(translation.packId, translation.translationCode);
+      await opening;
+    },
+
+    clearFocusVerse() {
+      set({ focusVerseId: null });
     },
 
     async loadTranslations() {

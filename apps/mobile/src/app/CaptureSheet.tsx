@@ -6,9 +6,9 @@
 // headless prayer store (AGENTS.md rule 1) — no repository is constructed and no SQL here.
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 
-import type { Chapter, PrayerPoolView } from '@breath-and-word/core';
+import { findOrCreatePool, POOL_TITLE_MAX, type Chapter, type PrayerPoolView } from '@breath-and-word/core';
 import { FONT_FACES, FONT_SIZES, LINE_HEIGHTS, MIN_TOUCH_TARGET, RADII, SPACING } from '@breath-and-word/tokens';
 
 import { useCoreRuntime } from './CoreRuntime';
@@ -32,6 +32,9 @@ export function CaptureSheet({ visible, onClose, chapter, reference }: CaptureSh
   const [userId, setUserId] = useState<string | null>(null);
   const [selectedPoolId, setSelectedPoolId] = useState<string | null>(null);
   const [range, setRange] = useState<{ start: number; end: number } | null>(null);
+  /** The user's own pool name while they are naming one; `null` = a listed pool is chosen. */
+  const [ownName, setOwnName] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
   const [capturing, setCapturing] = useState(false);
 
   const verses = useMemo(() => chapter?.verses ?? [], [chapter]);
@@ -53,6 +56,8 @@ export function CaptureSheet({ visible, onClose, chapter, reference }: CaptureSh
     if (visible) {
       setRange(null);
       setCapturing(false);
+      setOwnName(null);
+      setFailed(false);
     }
   }, [visible]);
 
@@ -62,6 +67,10 @@ export function CaptureSheet({ visible, onClose, chapter, reference }: CaptureSh
       setSelectedPoolId(pools[0]!.id);
     }
   }, [pools, selectedPoolId]);
+
+  // With no pools yet there is nothing to choose: go straight to naming one.
+  const naming = ownName !== null || (poolsStatus === 'ready' && pools.length === 0);
+  const typedName = (ownName ?? '').trim();
 
   const effectiveRange = useMemo(() => {
     if (range !== null) return range;
@@ -92,18 +101,21 @@ export function CaptureSheet({ visible, onClose, chapter, reference }: CaptureSh
 
   const canSave =
     userId !== null &&
-    selectedPoolId !== null &&
+    (naming ? typedName !== '' : selectedPoolId !== null) &&
     capturedVerses.length > 0 &&
     chapter !== null &&
     !capturing;
 
   const save = useCallback(async () => {
-    if (!canSave || userDefinitelyNull(userId, selectedPoolId, chapter)) return;
+    if (!canSave || userId === null || chapter === null) return;
     const first = capturedVerses[0]!;
     const last = capturedVerses[capturedVerses.length - 1]!;
     setCapturing(true);
-    await runtime.stores.prayer.getState().capture(userId, {
-      poolId: selectedPoolId,
+    setFailed(false);
+    const store = runtime.stores.prayer.getState();
+    const poolId = naming ? ((await findOrCreatePool(store, userId, pools, typedName))?.id ?? null) : selectedPoolId;
+    const item = poolId === null ? null : await store.capture(userId, {
+      poolId,
       createdByUserId: userId,
       startVerseId: first.canonicalVerseId,
       endVerseId: last.canonicalVerseId,
@@ -111,8 +123,12 @@ export function CaptureSheet({ visible, onClose, chapter, reference }: CaptureSh
       capturedText,
     });
     setCapturing(false);
+    if (item === null) {
+      setFailed(true);
+      return;
+    }
     onClose();
-  }, [canSave, userId, selectedPoolId, chapter, capturedVerses, capturedText, runtime, onClose]);
+  }, [canSave, userId, naming, typedName, pools, selectedPoolId, chapter, capturedVerses, capturedText, runtime, onClose]);
 
   const rangeLabel =
     effectiveRange === null
@@ -123,7 +139,7 @@ export function CaptureSheet({ visible, onClose, chapter, reference }: CaptureSh
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <View style={styles.modalBackdrop}>
+      <KeyboardAvoidingView behavior="padding" style={styles.modalBackdrop}>
         <View style={styles.modalSheet}>
           <View style={styles.modalHeader}>
             <Text style={styles.modalTitle}>{`Capture ${reference}`}</Text>
@@ -164,18 +180,46 @@ export function CaptureSheet({ visible, onClose, chapter, reference }: CaptureSh
           <Text style={styles.sectionLabel}>Pool</Text>
           {poolsStatus === 'loading' && <Text style={styles.muted}>Loading pools…</Text>}
           {poolsStatus === 'ready' && pools.length === 0 && (
-            <Text style={styles.muted}>Create a pool first, then capture passages into it.</Text>
+            <Text style={styles.muted}>Name your first prayer pool.</Text>
           )}
           <View style={styles.chipRow}>
             {pools.map((pool) => (
               <PoolChip
                 key={pool.id}
                 pool={pool}
-                active={pool.id === selectedPoolId}
-                onPress={() => setSelectedPoolId(pool.id)}
+                active={!naming && pool.id === selectedPoolId}
+                onPress={() => {
+                  setOwnName(null);
+                  setSelectedPoolId(pool.id);
+                }}
               />
             ))}
+            {pools.length > 0 && (
+              <Pressable
+                onPress={() => setOwnName((name) => name ?? '')}
+                accessibilityRole="button"
+                accessibilityState={{ selected: naming }}
+                style={[styles.chip, naming && styles.chipActive]}
+              >
+                <Text style={[styles.chipText, naming && styles.chipTextActive]}>Name your own</Text>
+              </Pressable>
+            )}
           </View>
+          {naming && (
+            <TextInput
+              autoFocus={ownName !== null}
+              value={ownName ?? ''}
+              maxLength={POOL_TITLE_MAX}
+              onChangeText={setOwnName}
+              onSubmitEditing={() => void save()}
+              placeholder="My sister’s healing"
+              placeholderTextColor={styles.muted.color}
+              accessibilityLabel="Name of your prayer pool"
+              returnKeyType="done"
+              style={styles.input}
+            />
+          )}
+          {failed && <Text style={styles.muted}>That passage could not be kept. Please try again.</Text>}
 
           <Pressable
             onPress={() => void save()}
@@ -187,7 +231,7 @@ export function CaptureSheet({ visible, onClose, chapter, reference }: CaptureSh
             <Text style={styles.primaryButtonText}>{capturing ? 'Saving…' : 'Capture'}</Text>
           </Pressable>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -214,16 +258,17 @@ function PoolChip({
   );
 }
 
-/** Narrowing helper: true unless all three values are non-null. */
-function userDefinitelyNull(
-  userId: string | null,
-  poolId: string | null,
-  chapter: Chapter | null,
-): boolean {
-  return userId === null || poolId === null || chapter === null;
-}
-
 const useStyles = makeStyles((THEME) => ({
+  input: {
+    minHeight: MIN_TOUCH_TARGET,
+    paddingHorizontal: SPACING.lg,
+    borderRadius: RADII.pill,
+    borderWidth: 1,
+    borderColor: THEME.border.subtle,
+    fontFamily: FONT_FACES.ui.regular,
+    fontSize: FONT_SIZES.uiSm,
+    color: THEME.text.primary,
+  },
   modalBackdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: THEME.bg.elevated },
   modalSheet: {
     maxHeight: '85%',

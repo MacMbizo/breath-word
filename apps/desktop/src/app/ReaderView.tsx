@@ -17,6 +17,7 @@ import {
   SIGNAL_CATEGORY_ORDER,
   strongsOccurrenceRank,
   type Footnote,
+  type PassageListKind,
   type PrayerSignal,
   type SignalCategory,
   type SymbolTag,
@@ -58,6 +59,8 @@ export interface ReaderViewProps {
   readonly onExitFocus?: () => void;
   /** FR-504 — "Pray this promise": the shell opens guided prayer on this passage. */
   readonly onPray?: (request: PrayRequest) => void;
+  /** FR-502 — browse the collections (`null`) or one list ("Promises in Romans"). */
+  readonly onBrowse?: (list: PassageListKind | null) => void;
 }
 
 /** A passage handed from the reader to guided prayer (FR-504). */
@@ -67,9 +70,9 @@ export interface PrayRequest {
   readonly signal: PrayerSignal;
 }
 
-export function ReaderView({ focusMode = false, onExitFocus, onPray }: ReaderViewProps = {}) {
+export function ReaderView({ focusMode = false, onExitFocus, onPray, onBrowse }: ReaderViewProps = {}) {
   const { stores } = useCoreRuntime();
-  const { location, chapter, status, error, books, translations } = useCoreStore(stores.reader);
+  const { location, chapter, status, error, books, translations, focusVerseId } = useCoreStore(stores.reader);
   const prefs = useCoreStoreSelector(stores.appearance, (state) => state.prefs);
   const [translationsReady, setTranslationsReady] = useState(false);
   /** FR-301 — the tapped word itself (for the quick look when the study panel is collapsed). */
@@ -218,6 +221,12 @@ export function ReaderView({ focusMode = false, onExitFocus, onPray }: ReaderVie
     () => computeVerseMarks(chapterSignals, verseIds, signalFocus !== null ? 'labelled' : prefs.signalsStyle, signalFocus ?? undefined),
     [chapterSignals, verseIds, prefs.signalsStyle, signalFocus],
   );
+  // FR-502 — how many passages of each category the whole book holds.
+  const bookList = useCoreStoreSelector(stores.passages, (state) => (state.bookNumber === bookNumber ? state.bookCounts : null));
+  const openBook = location?.bookNumber;
+  useEffect(() => {
+    if (openBook !== undefined) void stores.passages.getState().loadOverview(openBook);
+  }, [stores, openBook]);
   const signalCounts = useMemo(() => countSignalVerses(chapterSignals, verseIds), [chapterSignals, verseIds]);
   const showSignalPills = prefs.signalsStyle !== 'off' && SIGNAL_CATEGORY_ORDER.some((c) => signalCounts[c] > 0);
   const labelled = signalFocus !== null || prefs.signalsStyle === 'labelled';
@@ -253,6 +262,14 @@ export function ReaderView({ focusMode = false, onExitFocus, onPray }: ReaderVie
     },
     [bookNumber, chapterNumber, openChapter],
   );
+
+  // FR-502 — a passage chosen from a collection: select it and bring it into view.
+  useEffect(() => {
+    if (focusVerseId === null) return;
+    setSelectedVerseId(focusVerseId);
+    setPendingVerseId(focusVerseId);
+    stores.reader.getState().clearFocusVerse();
+  }, [stores, focusVerseId]);
 
   // Scroll a pending jump target, or the verse being narrated, into view (instant under Reduced Motion).
   const followVerseId = pendingVerseId ?? (isPlaying ? audioVerseId : null);
@@ -309,6 +326,17 @@ export function ReaderView({ focusMode = false, onExitFocus, onPray }: ReaderVie
                 </button>
               );
             })}
+            {onBrowse !== undefined && (
+              <button
+                type="button"
+                onClick={() => onBrowse(signalFocus === null ? null : { kind: 'book', bookNumber, category: signalFocus })}
+                className="rounded-pill px-sm py-xxs text-uiXs font-semibold text-accent transition hover:underline"
+              >
+                {signalFocus === null || bookList === null
+                  ? 'Collections'
+                  : `${SIGNAL_LABELS[signalFocus].many} in ${bookName(bookNumber)} · ${bookList[signalFocus]}`}
+              </button>
+            )}
           </div>
         )}
         {chapter.verses.map((verse) => {

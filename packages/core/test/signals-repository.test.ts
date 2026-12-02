@@ -11,8 +11,10 @@ import type { VerseSignal } from '../src/domain/types';
 import { isAppError } from '../src/errors/AppError';
 import type { ReaderRepository } from '../src/repositories/reader-repository';
 import { SignalsRepository } from '../src/repositories/signals-repository';
+import { createPassagesStore } from '../src/stores/passages-store';
 import { createSignalsStore } from '../src/stores/signals-store';
 import { computeVerseMarks, countSignalVerses } from '../src/signals/marks';
+import { filterPassages } from '../src/signals/passage-list';
 
 import { NodeContentDbAdapter } from './helpers/node-content-db';
 import { DatabaseSync } from './helpers/node-sqlite';
@@ -147,6 +149,31 @@ describe('SignalsRepository', () => {
     expect(await repo.getCircumstancePromises('AFRAID')).toEqual([]);
   });
 
+  it('lists a circumstance in its reviewed heading order when the pack has one', async () => {
+    const orderedPath = join(tmpRoot, 'ordered.sqlite');
+    const db = new DatabaseSync(orderedPath);
+    try {
+      db.exec(STUDY_SIGNALS_PACK_DDL);
+      db.exec(`
+        INSERT INTO signal_sources (source_id, title, compiler, edition, license, attribution_text) VALUES ('c', 't', 'c', 'e', 'PD', 'a');
+        INSERT INTO signal_headings (heading_id, source_id, title, sort_order, circumstance) VALUES ('c:1', 'c', 'First in the book', 1, 'LONELY'), ('c:2', 'c', 'First for the reader', 2, 'LONELY');
+        INSERT INTO verse_signals (category, start_verse_id, end_verse_id, source_id, heading_id, entry_seq, source_locator)
+          VALUES ('PROMISE', 5010018, 5010018, 'c', 'c:1', 1, ''), ('PROMISE', 5031006, 5031006, 'c', 'c:2', 2, '');
+        INSERT INTO signal_circumstances VALUES ('LONELY', 'lonely', 'CUSTOM', 1);
+        INSERT INTO signal_circumstance_headings VALUES ('c:2', 1), ('c:1', 2);`);
+    } finally {
+      db.close();
+    }
+    const orderedDb = new NodeContentDbAdapter();
+    try {
+      await orderedDb.attachPack('study_signals', orderedPath);
+      const promises = await new SignalsRepository({ contentDb: orderedDb }).getCircumstancePromises('LONELY');
+      expect(promises.map((p) => p.headingTitle)).toEqual(['First for the reader', 'First in the book']);
+    } finally {
+      orderedDb.close();
+    }
+  });
+
   it('lists a category across a book, collections, and the daily promise with its 29 Feb fallback', async () => {
     expect((await repo.getBookSignals(5, 'WARNING')).map((s) => s.passageReference)).toEqual(['Deuteronomy 28:15-68']);
     expect(await repo.getCollections()).toEqual([{ collectionId: 'beatitudes', title: 'The Beatitudes', sourceId: 'clarke', itemCount: 1 }]);
@@ -241,6 +268,46 @@ describe('SignalsRepository with a pack built before 0.5.0', () => {
     } finally {
       legacyDb.close();
     }
+  });
+});
+
+describe('createPassagesStore (FR-502)', () => {
+  const reader = {
+    getVerseRange: async (_pack: string, code: string, start: number) => [{ plainText: `¶ ${code} ${start}` }],
+  } as unknown as ReaderRepository;
+  const text = { packId: 'trans_kjv', translationCode: 'KJV' };
+
+  it('lists a book category once per passage, with a count that matches', async () => {
+    const store = createPassagesStore(repo, reader);
+    await store.getState().loadOverview(19);
+    await store.getState().openList({ kind: 'book', bookNumber: 19, category: 'PROMISE' }, text);
+    const { bookCounts, open } = store.getState();
+    expect(open?.title).toBe('Promises in Psalms');
+    expect(open?.entries).toHaveLength(1); // Psalm 37:23 is marked by Clarke and by Nave
+    expect(bookCounts).toEqual({ PROMISE: 1, COMMAND: 0, WARNING: 0, WISDOM: 0 });
+    expect(open?.entries[0]).toMatchObject({ passageReference: 'Psalms 37:23', heading: 'Direction', text: 'KJV 19037023' });
+    expect(open?.credits).toEqual(["From Samuel Clarke's Collection (1803)."]);
+  });
+
+  it('opens a named collection and filters it by reference, heading or words', async () => {
+    const store = createPassagesStore(repo, reader);
+    await store.getState().loadOverview();
+    expect(store.getState()).toMatchObject({ available: true, bookCounts: null });
+    expect(store.getState().collections.map((c) => c.title)).toEqual(['The Beatitudes']);
+    await store.getState().openList({ kind: 'collection', collectionId: 'beatitudes' }, text);
+    const entries = store.getState().open?.entries ?? [];
+    expect(entries.map((e) => e.startVerseId)).toEqual([40_005_003]);
+    expect(filterPassages(entries, 'matthew KJV')).toHaveLength(1);
+    expect(filterPassages(entries, 'matthew nowhere')).toHaveLength(0);
+    expect(filterPassages(entries, ' ')).toBe(entries);
+    await store.getState().openList({ kind: 'collection', collectionId: 'gone' }, text);
+    expect(store.getState().open).toBeNull();
+  });
+
+  it('treats a missing pack as unavailable, not an error', async () => {
+    const store = createPassagesStore(new SignalsRepository({ contentDb: new NodeContentDbAdapter() }));
+    await store.getState().loadOverview(45);
+    expect(store.getState()).toMatchObject({ available: false, status: 'ready', error: null });
   });
 });
 

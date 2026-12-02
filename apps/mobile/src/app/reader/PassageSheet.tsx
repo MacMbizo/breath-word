@@ -22,6 +22,8 @@ export interface PassageSheetProps {
   readonly onSelectTranslation: (t: TranslationSummary) => void;
   readonly onSelectChapter: (bookNumber: number, chapter: number) => void;
   readonly onCompare: () => void;
+  /** FR-502 — the Beatitudes, the "I AM" sayings and the other gathered passages. */
+  readonly onCollections: () => void;
 }
 
 export function PassageSheet(props: PassageSheetProps) {
@@ -69,6 +71,15 @@ export function PassageSheet(props: PassageSheetProps) {
                 </Pressable>
               </View>
             </View>
+          )}
+          {books.length > 0 && (
+            <Pressable onPress={props.onCollections} accessibilityRole="button" style={styles.collections}>
+              <View style={styles.collectionsText}>
+                <Text style={styles.collectionsTitle}>Collections</Text>
+                <Text style={styles.muted}>The Beatitudes, the “I AM” sayings, promises by book</Text>
+              </View>
+              <Icon name="chevronRight" size={18} color={colors.text.secondary} />
+            </Pressable>
           )}
           {books.length === 0 && <Text style={styles.muted}>Install a Bible from the Library to browse the books.</Text>}
           {testaments.map((group) => (
@@ -149,6 +160,17 @@ const useStyles = makeStyles((c, t) => ({
     paddingHorizontal: SPACING.md,
   },
   compareText: { fontFamily: t.fonts.ui.semibold, fontSize: FONT_SIZES.uiSm, color: c.accent.primary },
+  collections: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.md,
+    paddingHorizontal: SPACING.lg,
+    paddingVertical: SPACING.md,
+    borderRadius: 18,
+    backgroundColor: c.bg.sunken,
+  },
+  collectionsText: { flex: 1, gap: 2 },
+  collectionsTitle: { fontFamily: t.fonts.ui.semibold, fontSize: FONT_SIZES.uiSm, color: c.text.primary },
   back: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs, minHeight: MIN_TOUCH_TARGET },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
   cell: {

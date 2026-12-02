@@ -208,6 +208,23 @@ describe('createReaderStore (FR-101..103)', () => {
     expect(state.chapter?.verses.map((verse) => verse.canonicalVerseId)).toEqual([PSALM_23_1, 19_023_002]);
   });
 
+  it('opens a verse from a list: its chapter loads once and the reader is asked to show it (FR-502)', async () => {
+    const { stores } = await buildReaderRuntime();
+    const bsb = { packId: 'core_bsb', translationCode: 'BSB' };
+    await stores.reader.getState().openVerse(bsb, 19_023_002);
+    expect(stores.reader.getState()).toMatchObject({ status: 'ready', focusVerseId: 19_023_002, booksStatus: 'ready' });
+    const chapter = stores.reader.getState().chapter;
+    expect(chapter?.verses.map((verse) => verse.canonicalVerseId)).toContain(19_023_002);
+
+    stores.reader.getState().clearFocusVerse();
+    await stores.reader.getState().openVerse(bsb, PSALM_23_1);
+    expect(stores.reader.getState().focusVerseId).toBe(PSALM_23_1);
+    expect(stores.reader.getState().chapter).toBe(chapter); // already open: not loaded again
+
+    await stores.reader.getState().openChapter({ ...bsb, bookNumber: 19, chapter: 24 });
+    expect(stores.reader.getState().focusVerseId).toBeNull();
+  });
+
   it('lists the translation’s navigable books for canon-wide navigation (FR-101)', async () => {
     const { stores } = await buildReaderRuntime();
 

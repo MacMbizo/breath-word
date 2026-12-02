@@ -34,6 +34,7 @@ import { createAppearanceStore, type AppearanceStore } from '../stores/appearanc
 import { createPackStore, type PackStore } from '../stores/pack-store';
 import { createPrayerStore, type PrayerStore } from '../stores/prayer-store';
 import { createReaderStore, type ReaderStore } from '../stores/reader-store';
+import { createPassagesStore, type PassagesStore } from '../stores/passages-store';
 import { createSignalsStore, type SignalsStore } from '../stores/signals-store';
 import { createStudyStore, type StudyStore } from '../stores/study-store';
 import { createSyncStore, type SyncStore } from '../stores/sync-store';
@@ -99,6 +100,8 @@ export interface CoreStores {
   readonly audio: AudioStore;
   /** FR-501–FR-505 — Scripture Signals for the open chapter, the tapped verse's cards, daily promise. */
   readonly signals: SignalsStore;
+  /** FR-502 — named collections and book-wide lists ("Promises in Romans"). */
+  readonly passages: PassagesStore;
 }
 
 /** The wired core, ready for the UI to consume. */
@@ -239,6 +242,7 @@ export function initCoreRuntime(options: InitCoreRuntimeOptions): CoreRuntime {
       emitter: events,
     }),
     signals: createSignalsStore(repositories.signals, repositories.reader),
+    passages: createPassagesStore(repositories.signals, repositories.reader),
   };
 
   return { adapters, repositories, stores, noteSearch, events };

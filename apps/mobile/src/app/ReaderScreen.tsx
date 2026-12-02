@@ -10,10 +10,11 @@
 //
 // The reader reopens where it was last (device-local `lastPassage`), falls back to an installed
 // translation, and shows a gentle way to the Library when no Bible is installed yet.
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
 
 import { useRouter } from 'expo-router';
+import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
@@ -36,6 +37,7 @@ import { makeStyles, useTheme } from '../theme/ThemeProvider';
 
 import { AudioMiniPlayer } from './AudioMiniPlayer';
 import { CaptureSheet } from './CaptureSheet';
+import { passageListHref } from './CollectionsScreen';
 import { useCoreRuntime } from './CoreRuntime';
 import { setFocusMode, useFocusMode } from './nav/chrome';
 import { useNavClearance } from './nav/FloatingNav';
@@ -54,6 +56,8 @@ const FIRST_BOOK = 43;
 const FIRST_CHAPTER = 1;
 /** Preferred default translation pack when several are installed. */
 const PREFERRED_PACK = 'core_bsb';
+/** A verse opened from a list lands this far below the top of the page. */
+const ARRIVAL_OFFSET = 96;
 
 /** Where the reader opens; any field left out comes from the last passage or the defaults. */
 export interface ReaderStart {
@@ -83,7 +87,7 @@ export function ReaderScreen({ start }: ReaderScreenProps = {}) {
   const userId = useCurrentUserId();
   const clearance = useNavClearance();
   const focusMode = useFocusMode();
-  const { location, chapter, status, error, books, translations } = useCoreStore(runtime.stores.reader);
+  const { location, chapter, status, error, books, translations, focusVerseId } = useCoreStore(runtime.stores.reader);
   // Select only the slices the page draws: a word lookup's loading flags must not re-render
   // every verse of the chapter.
   const highlights = useCoreStoreSelector(runtime.stores.study, (state) => state.highlights);
@@ -140,6 +144,8 @@ export function ReaderScreen({ start }: ReaderScreenProps = {}) {
   useEffect(() => {
     if (target === null || appliedStart.current === startKey) return;
     appliedStart.current = startKey;
+    // Coming back to a passage already open (or opened from a list, FR-502) keeps it.
+    if (startKey === '{}' && runtime.stores.reader.getState().location !== null) return;
     void runtime.stores.reader.getState().openChapter(target);
     void runtime.stores.reader.getState().loadBooks(target.packId, target.translationCode);
   }, [runtime, target, startKey]);
@@ -215,6 +221,45 @@ export function ReaderScreen({ start }: ReaderScreenProps = {}) {
     () => computeVerseMarks(chapterSignals, verseIds, signalFocus !== null ? 'labelled' : signalsStyle, signalFocus ?? undefined),
     [chapterSignals, verseIds, signalsStyle, signalFocus],
   );
+  // FR-502 — how many passages of each category the whole book holds.
+  const bookList = useCoreStoreSelector(runtime.stores.passages, (state) => (state.bookNumber === bookNumber ? state.bookCounts : null));
+  const openBook = location?.bookNumber;
+  useEffect(() => {
+    if (openBook !== undefined) void runtime.stores.passages.getState().loadOverview(openBook);
+  }, [runtime, openBook]);
+
+  // FR-502 — bring a passage chosen from a list into view: its row reports where it was laid out.
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const rowTops = useRef(new Map<number, number>());
+  const reduceMotion = useReducedMotion() === true;
+  const [arrivedVerseId, setArrivedVerseId] = useState<number | null>(null);
+  const shownChapter = chapter === null ? null : `${chapter.bookNumber}:${chapter.chapter}`;
+  useLayoutEffect(() => {
+    rowTops.current.clear();
+    setArrivedVerseId(null);
+    scrollRef.current?.scrollTo({ y: 0, animated: false }); // a new chapter starts at its beginning
+  }, [shownChapter]);
+  const showFocusVerse = useCallback(() => {
+    const wanted = runtime.stores.reader.getState().focusVerseId;
+    const top = wanted === null ? undefined : rowTops.current.get(wanted);
+    if (wanted === null || top === undefined) return;
+    scrollRef.current?.scrollTo({ y: Math.max(0, top - ARRIVAL_OFFSET), animated: !reduceMotion });
+    setArrivedVerseId(wanted);
+    runtime.stores.reader.getState().clearFocusVerse();
+  }, [runtime, reduceMotion]);
+  const onRowLayout = useCallback(
+    (canonicalVerseId: number, top: number) => {
+      rowTops.current.set(canonicalVerseId, top);
+      if (runtime.stores.reader.getState().focusVerseId === canonicalVerseId) showFocusVerse();
+    },
+    [runtime, showFocusVerse],
+  );
+  useEffect(() => {
+    if (focusVerseId === null) return;
+    if (status === 'ready' && chapter !== null && !chapter.verses.some((v) => v.canonicalVerseId === focusVerseId)) {
+      runtime.stores.reader.getState().clearFocusVerse(); // this translation does not have the verse
+    } else showFocusVerse();
+  }, [runtime, focusVerseId, status, chapter, showFocusVerse]);
   const signalCounts = useMemo(() => countSignalVerses(chapterSignals, verseIds), [chapterSignals, verseIds]);
   const showSignalPills = signalsStyle !== 'off' && SIGNAL_CATEGORY_ORDER.some((c) => signalCounts[c] > 0);
 
@@ -329,7 +374,7 @@ export function ReaderScreen({ start }: ReaderScreenProps = {}) {
         </View>
       )}
 
-      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: focusMode ? insets.bottom + SPACING.xxxl : clearance + 76 }]}>
+      <ScrollView ref={scrollRef} contentContainerStyle={[styles.content, { paddingBottom: focusMode ? insets.bottom + SPACING.xxxl : clearance + 76 }]}>
         {noBibleInstalled && (
           <View style={styles.empty}>
             <Text style={styles.emptyTitle}>Let’s add a Bible</Text>
@@ -397,6 +442,18 @@ export function ReaderScreen({ start }: ReaderScreenProps = {}) {
                     </Pressable>
                   );
                 })}
+                <Pressable
+                  onPress={() => router.push(signalFocus === null ? '/collections' : passageListHref({ kind: 'book', bookNumber, category: signalFocus }))}
+                  accessibilityRole="button"
+                  hitSlop={4}
+                  style={styles.browse}
+                >
+                  <Text style={styles.browseText}>
+                    {signalFocus === null || bookList === null
+                      ? 'Collections'
+                      : `${SIGNAL_LABELS[signalFocus].many} in ${bookName(bookNumber)} · ${bookList[signalFocus]}`}
+                  </Text>
+                </Pressable>
               </View>
             )}
 
@@ -410,6 +467,8 @@ export function ReaderScreen({ start }: ReaderScreenProps = {}) {
                 verse={verse}
                 symbols={symbolsByVerse.get(verse.canonicalVerseId)}
                 narrated={narratedVerseId === verse.canonicalVerseId}
+                arrived={arrivedVerseId === verse.canonicalVerseId}
+                onRowLayout={onRowLayout}
                 focusMode={focusMode}
                 alignments={wordAlignments.get(verse.canonicalVerseId)}
                 activeAlignmentId={activeWord?.alignment.canonicalVerseId === verse.canonicalVerseId ? activeWord.alignment.id : undefined}
@@ -510,6 +569,10 @@ export function ReaderScreen({ start }: ReaderScreenProps = {}) {
           setPassageOpen(false);
           router.push('/compare');
         }}
+        onCollections={() => {
+          setPassageOpen(false);
+          router.push('/collections');
+        }}
       />
 
       <ReadingSettingsSheet visible={settingsOpen} onClose={() => setSettingsOpen(false)} onFocusMode={() => setFocusMode(true)} />
@@ -544,6 +607,9 @@ interface VerseRowProps {
   readonly verse: Verse;
   readonly symbols: readonly SymbolTag[] | undefined;
   readonly narrated: boolean;
+  /** Just opened from a list (FR-502): outlined so the eye finds it. */
+  readonly arrived: boolean;
+  readonly onRowLayout: (canonicalVerseId: number, top: number) => void;
   readonly focusMode: boolean;
   readonly alignments: readonly VerseWordAlignment[] | undefined;
   readonly activeAlignmentId: number | undefined;
@@ -562,6 +628,8 @@ const VerseRow = memo(function VerseRow({
   verse,
   symbols,
   narrated,
+  arrived,
+  onRowLayout,
   focusMode,
   alignments,
   activeAlignmentId,
@@ -579,7 +647,10 @@ const VerseRow = memo(function VerseRow({
       ? withAlpha(colors.signal[firstSign.toLowerCase() as 'promise' | 'command' | 'warning' | 'wisdom'], dark ? 0.14 : 0.09)
       : undefined;
   return (
-    <View style={[styles.verseRow, signWash !== undefined && [styles.verseRowWashed, { backgroundColor: signWash }], dimmed && styles.verseDimmed]}>
+    <View
+      onLayout={(event) => onRowLayout(verse.canonicalVerseId, event.nativeEvent.layout.y)}
+      style={[styles.verseRow, signWash !== undefined && [styles.verseRowWashed, { backgroundColor: signWash }], dimmed && styles.verseDimmed, arrived && styles.verseArrived]}
+    >
       {!focusMode && (
         <Pressable
           disabled={signs === undefined}
@@ -681,6 +752,8 @@ const useStyles = makeStyles((c, t) => ({
   // FR-501 — a narrow gutter for the signs; the text keeps its full measure beside it.
   verseRow: { flexDirection: 'row', alignItems: 'flex-start', marginLeft: -(SPACING.lg + 4) },
   verseRowWashed: { borderRadius: 12, paddingVertical: SPACING.xxs },
+  // An outline takes no room, so the text does not shift when it appears.
+  verseArrived: { borderRadius: 12, outlineWidth: 1.5, outlineStyle: 'solid', outlineColor: c.accent.primary },
   verseDimmed: { opacity: 0.38 },
   signGutter: { width: SPACING.lg + 4, paddingTop: 5, alignItems: 'center', gap: 2 },
   verseText: { flex: 1 },
@@ -695,6 +768,8 @@ const useStyles = makeStyles((c, t) => ({
     borderWidth: 1,
     borderColor: c.border.strong,
   },
+  browse: { minHeight: 36, justifyContent: 'center', paddingHorizontal: SPACING.sm },
+  browseText: { fontFamily: t.fonts.ui.semibold, fontSize: FONT_SIZES.uiXs + 1, color: c.accent.primary },
   signalPillActive: { backgroundColor: c.bg.elevated, borderColor: c.text.secondary },
   signalPillText: { fontFamily: t.fonts.ui.semibold, fontSize: FONT_SIZES.uiXs + 1, color: c.text.secondary },
   signalPillTextActive: { color: c.text.primary },

@@ -318,6 +318,11 @@ CREATE TABLE signal_circumstances (
     sort_order INTEGER NOT NULL
 );
 
+CREATE TABLE signal_circumstance_headings (
+    heading_id TEXT PRIMARY KEY REFERENCES signal_headings(heading_id),
+    sort_order INTEGER NOT NULL
+);
+
 CREATE TABLE signal_readings (
     start_verse_id INTEGER NOT NULL,
     end_verse_id INTEGER NOT NULL,

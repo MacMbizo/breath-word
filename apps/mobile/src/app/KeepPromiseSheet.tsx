@@ -1,10 +1,12 @@
 // FR-201 / FR-503 / FR-505 — keep a promise in a prayer pool in two taps: Keep → Keep in <pool>.
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Modal, Pressable, Text, TextInput, View } from 'react-native';
 
 import {
   circumstancePoolTitle,
+  findOrCreatePool,
   keepCircumstancePromise,
+  POOL_TITLE_MAX,
   poolForCircumstance,
   type PrayerPoolView,
   type SignalCircumstance,
@@ -43,6 +45,8 @@ export function KeepPromiseSheet({
   const [userId, setUserId] = useState<string | null>(null);
   /** `undefined` = not chosen yet (use the suggestion); `null` = a new pool. */
   const [chosen, setChosen] = useState<PrayerPoolView | null | undefined>(undefined);
+  /** The user's own pool name while they are naming one; `null` = a listed pool is chosen. */
+  const [ownName, setOwnName] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -57,16 +61,28 @@ export function KeepPromiseSheet({
   const suggested = poolForCircumstance(pools, circumstance);
   const target = chosen === undefined ? suggested : chosen;
   const newTitle = circumstancePoolTitle(circumstance);
-  const targetTitle = target === null ? newTitle : target.title;
+  const targetTitle = ownName !== null ? ownName.trim() : target === null ? newTitle : target.title;
+  const ready = userId !== null && !saving && targetTitle !== '';
+  const choose = (pool: PrayerPoolView | null) => {
+    setChosen(pool);
+    setOwnName(null);
+  };
 
   const keep = async () => {
-    if (userId === null || saving) return;
+    if (!ready || userId === null) return;
     setSaving(true);
     setFailed(false);
-    const pool = await keepCircumstancePromise(runtime.stores.prayer.getState(), {
+    const store = runtime.stores.prayer.getState();
+    const own = ownName === null ? null : await findOrCreatePool(store, userId, pools, ownName);
+    if (ownName !== null && own === null) {
+      setSaving(false);
+      setFailed(true);
+      return;
+    }
+    const pool = await keepCircumstancePromise(store, {
       userId,
       circumstance,
-      pool: target,
+      pool: own ?? target,
       promise,
       translationCode,
       text: promise.text ?? promise.passageReference,
@@ -78,6 +94,7 @@ export function KeepPromiseSheet({
 
   return (
     <Modal visible animationType="slide" transparent onRequestClose={onClose}>
+      <KeyboardAvoidingView behavior="padding" style={styles.fill}>
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close" />
       <View style={styles.sheet}>
         <View style={styles.sheetHeader}>
@@ -92,23 +109,39 @@ export function KeepPromiseSheet({
         ) : (
           <View style={styles.chips}>
             {suggested === null && (
-              <PoolChip label={`New: ${newTitle}`} on={target === null} onPress={() => setChosen(null)} />
+              <PoolChip label={`New: ${newTitle}`} on={ownName === null && target === null} onPress={() => choose(null)} />
             )}
             {writable.map((pool) => (
-              <PoolChip key={pool.id} label={pool.title} on={target?.id === pool.id} onPress={() => setChosen(pool)} />
+              <PoolChip key={pool.id} label={pool.title} on={ownName === null && target?.id === pool.id} onPress={() => choose(pool)} />
             ))}
+            <PoolChip label="Name your own" on={ownName !== null} onPress={() => setOwnName((name) => name ?? '')} />
           </View>
+        )}
+        {ownName !== null && (
+          <TextInput
+            autoFocus
+            value={ownName}
+            maxLength={POOL_TITLE_MAX}
+            onChangeText={setOwnName}
+            onSubmitEditing={() => void keep()}
+            placeholder="My sister’s healing"
+            placeholderTextColor={styles.muted.color}
+            accessibilityLabel="Name of your prayer pool"
+            returnKeyType="done"
+            style={styles.input}
+          />
         )}
         {failed && <Text style={styles.error}>That promise could not be kept. Please try again.</Text>}
         <Pressable
           onPress={() => void keep()}
-          disabled={userId === null || saving}
+          disabled={!ready}
           accessibilityRole="button"
-          style={[styles.primary, (userId === null || saving) && styles.disabled]}
+          style={[styles.primary, !ready && styles.disabled]}
         >
-          <Text style={styles.primaryText}>{saving ? 'Keeping…' : `Keep in ${targetTitle}`}</Text>
+          <Text style={styles.primaryText}>{saving ? 'Keeping…' : targetTitle === '' ? 'Keep' : `Keep in ${targetTitle}`}</Text>
         </Pressable>
       </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -123,6 +156,18 @@ function PoolChip({ label, on, onPress }: { label: string; on: boolean; onPress:
 }
 
 const useStyles = makeStyles((c, t) => ({
+  fill: { flex: 1 },
+  input: {
+    minHeight: MIN_TOUCH_TARGET,
+    paddingHorizontal: SPACING.lg,
+    borderRadius: RADII.pill,
+    borderWidth: 1,
+    borderColor: c.border.subtle,
+    backgroundColor: c.bg.canvas,
+    fontFamily: t.fonts.ui.regular,
+    fontSize: FONT_SIZES.uiSm,
+    color: c.text.primary,
+  },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
   chip: {
     minHeight: MIN_TOUCH_TARGET,

@@ -5,8 +5,11 @@ import { useEffect, useState } from 'react';
 
 import { motion, useReducedMotion } from 'framer-motion';
 
+import type { PassageListKind } from '@breath-and-word/core';
+
 import { AccountView } from './AccountView';
 import { BreathRing } from './BreathRing';
+import { CollectionsView } from './CollectionsView';
 import { CompareView } from './CompareView';
 import { EngineView } from './EngineView';
 import { HabitsView } from './HabitsView';
@@ -29,6 +32,8 @@ export function App() {
   const [prayRequest, setPrayRequest] = useState<PrayRequest | null>(null);
   /** FR-505 — set while the prayer session runs over the kept promises rather than one pool. */
   const [promiseSession, setPromiseSession] = useState<PromiseSession | null>(null);
+  /** FR-502 — the open passage list in Collections (`null` = the overview). */
+  const [passageList, setPassageList] = useState<PassageListKind | null>(null);
   const reduceMotion = useReducedMotion();
 
   // FR-104 — Escape is the subtle exit gesture from Focus Mode (the discoverable control
@@ -64,6 +69,7 @@ export function App() {
         onSelect={(next) => {
           if (next !== 'pray') setPrayRequest(null);
           setPromiseSession(null);
+          setPassageList(null);
           setTab(next);
         }}
         onFocus={() => {
@@ -86,8 +92,13 @@ export function App() {
                 setPrayRequest(request);
                 setTab('pray');
               }}
+              onBrowse={(list) => {
+                setPassageList(list);
+                setTab('collections');
+              }}
             />
           )}
+          {tab === 'collections' && <CollectionsView list={passageList} onOpenList={setPassageList} onRead={() => setTab('read')} />}
           {tab === 'search' && <SearchView />}
           {tab === 'compare' && <CompareView />}
           {tab === 'library' && <LibraryView />}

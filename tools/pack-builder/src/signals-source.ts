@@ -43,6 +43,17 @@ export const STUDY_SIGNALS_ATTRIBUTION =
   "Faith's Checkbook (1888; public domain), text digitized by the Christian Classics Ethereal Library (ccel.org). " +
   'Named collections are passages defined by Scripture.';
 
+/** The New Testament's "one another" commands to believers, found by searching the KJV text; [start, end?]. */
+const ONE_ANOTHER: readonly (readonly [book: number, chapter: number, verse: number, endVerse?: number])[] = [
+  [43, 13, 14], [43, 13, 34, 35], [43, 15, 12], [43, 15, 17],
+  [45, 12, 10], [45, 12, 16], [45, 13, 8], [45, 14, 13], [45, 15, 7], [45, 16, 16],
+  [46, 11, 33], [46, 12, 25], [46, 16, 20], [47, 13, 12],
+  [48, 5, 13], [48, 5, 26], [48, 6, 2], [49, 4, 2], [49, 4, 32], [49, 5, 21],
+  [51, 3, 9], [51, 3, 13], [51, 3, 16], [52, 4, 18], [52, 5, 11], [58, 3, 13], [58, 10, 24, 25],
+  [59, 4, 11], [59, 5, 16], [60, 1, 22], [60, 3, 8], [60, 4, 9], [60, 4, 10], [60, 5, 5], [60, 5, 14],
+  [62, 3, 11], [62, 3, 23], [62, 4, 7], [62, 4, 11], [63, 1, 5],
+];
+
 const v = (book: number, chapter: number, verse: number): number => book * 1_000_000 + chapter * 1_000 + verse;
 
 /** Passages the text itself defines (FR-502), credited to Scripture; the list is owner-reviewed. */
@@ -81,6 +92,31 @@ export function scriptureCollections(): NonNullable<StudySignalsPackSource['coll
       sourceId: SCRIPTURE_SOURCE_ID,
       sortOrder: 4,
       items: [{ startVerseId: v(48, 5, 22), endVerseId: v(48, 5, 23), label: 'Galatians 5' }],
+    },
+    {
+      collectionId: 'i_am_sayings',
+      title: 'The “I AM” Sayings of Jesus',
+      sourceId: SCRIPTURE_SOURCE_ID,
+      sortOrder: 5,
+      items: [
+        { startVerseId: v(43, 6, 35), endVerseId: v(43, 6, 35), label: 'The bread of life' },
+        { startVerseId: v(43, 8, 12), endVerseId: v(43, 8, 12), label: 'The light of the world' },
+        { startVerseId: v(43, 10, 7), endVerseId: v(43, 10, 9), label: 'The door' },
+        { startVerseId: v(43, 10, 11), endVerseId: v(43, 10, 11), label: 'The good shepherd' },
+        { startVerseId: v(43, 11, 25), endVerseId: v(43, 11, 26), label: 'The resurrection, and the life' },
+        { startVerseId: v(43, 14, 6), endVerseId: v(43, 14, 6), label: 'The way, the truth, and the life' },
+        { startVerseId: v(43, 15, 1), endVerseId: v(43, 15, 5), label: 'The true vine' },
+      ],
+    },
+    {
+      collectionId: 'one_another',
+      title: 'The “One Another” Commands',
+      sourceId: SCRIPTURE_SOURCE_ID,
+      sortOrder: 6,
+      items: ONE_ANOTHER.map(([book, chapter, verse, endVerse]) => ({
+        startVerseId: v(book, chapter, verse),
+        endVerseId: v(book, chapter, endVerse ?? verse),
+      })),
     },
   ];
 }

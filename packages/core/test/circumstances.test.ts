@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { PrayerPoolView } from '../src/domain/types';
-import { circumstanceHeading, circumstancePoolTitle, keepCircumstancePromise, poolForCircumstance } from '../src/signals/circumstances';
+import { circumstanceHeading, circumstancePoolTitle, findOrCreatePool, keepCircumstancePromise, poolForCircumstance } from '../src/signals/circumstances';
 
 function pool(id: string, title: string, category: PrayerPoolView['category'], extra: Partial<PrayerPoolView> = {}): PrayerPoolView {
   return {
@@ -76,6 +76,18 @@ describe('keepCircumstancePromise', () => {
     const kept = await keepCircumstancePromise(store, { userId: 'u1', circumstance: afraid, pool: pool('mine', 'My worries', 'ANXIETY'), promise, translationCode: 'KJV', text: 'Fear thou not' });
     expect(kept?.id).toBe('mine');
     expect(calls).toEqual(['capture mine Fear thou not']);
+  });
+
+  it('finds or creates the pool a user names themselves', async () => {
+    const { calls, store } = fakeStore();
+    const mine = pool('mine', "My sister's healing", 'CUSTOM');
+    const church = pool('church', 'Youth group', 'CUSTOM', { visibility: 'SHARED', userRole: 'MEMBER' });
+    expect((await findOrCreatePool(store, 'u1', [mine], "  my  sister's healing "))?.id).toBe('mine');
+    expect(await findOrCreatePool(store, 'u1', [mine], '   ')).toBeNull();
+    expect(calls).toEqual([]);
+    await findOrCreatePool(store, 'u1', [mine, church], 'Youth group'); // never silently shared
+    await findOrCreatePool(store, 'u1', [mine], 'healing');
+    expect(calls).toEqual(['create Youth group CUSTOM', 'create healing HEALING']);
   });
 
   it('starts the circumstance pool when the user has none', async () => {

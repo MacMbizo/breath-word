@@ -1,7 +1,7 @@
 # D1: Design System & Motion Tokens (`packages/tokens`)
 
 **Document ID:** `D1`  
-**Version:** `1.3.0`  
+**Version:** `1.3.1`  
 **Status:** `Approved`  
 **Owner:** Founder / Design  
 **Last Updated:** `2026-11-28`  
@@ -115,6 +115,9 @@ Reading settings gain **Signals style: Quiet (A) · Labelled (B: every signed ve
 **Long ranges (owner, 2026-11-29):** sources such as Nave sometimes list a long passage (e.g. Deut 28:15–68).
 In **Quiet** style only the first verse of a range longer than 3 verses gets the sign; the card shows the whole range.
 Labelled style and the focus pills show every verse.
+**Collections (`FR-502`):** the pill row ends in a quiet link: "Collections", or with a category focused "Promises in Romans · 60".
+The Collections page lists the open book's categories, then the named collections; choosing a passage opens the reader on that verse.
+**Pools (owner, 2026-12-02):** the app's pool names are only suggestions; wherever a verse is kept, "Name your own" sits beside them.
 Prayer surfaces: "Promises for when I'm…" (board E) and Today's promise + promises you kept (board F).
 
 | Category | Sign (meaningful, not generic) | Selah | Parchment | Lamplight |
@@ -194,6 +197,7 @@ Not adopted / must change before build:
 
 ## Change Log
 
+- `1.3.1` | `2026-12-02` | Claude | §4.7: Collections entry points and "Name your own" pools.
 - `1.3.0` | `2026-11-28` | Claude | §4.8 adopts the Antigravity editorial mockup v2 (stored in `docs/design/mockups/`) as the Phase 4 visual reference, with four corrections (invented attributions, untyped links, sourced chronology, tokens only).
 - `1.2.0` | `2026-11-28` | Claude | §4.7 Scripture Signals: quiet margin signs, labelled card and focus pills as three depths of one system; Signals style setting; category signs and mockup colours.
 - `1.1.0` | `2026-11-28` | Claude | Design round 2026-11-28: three themes (Parchment · Selah · Lamplight) with shared colour roles (accent = interactive, rubric = chapter numeral and "&", wash = tapped word, nav = pill), contrast test, Cormorant display face, Noto Serif Hebrew replaces SBL Hebrew, fonts bundled, layout principles (pill nav, floating study card, collapsible panels).
