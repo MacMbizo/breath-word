@@ -347,3 +347,31 @@ export function mergeReadings(existing: readonly ReadingRow[], drafts: readonly 
   }
   return [...byKey.values()];
 }
+
+// ---------------------------------------------------------------------------
+// First lines for "A prayer to begin" (`data/opening-lines.csv`, owner decision 2026-12-02): written by
+// Claude or the owner for one passage each; only approved rows ship.
+
+export interface OpeningRow {
+  startVerseId: number;
+  endVerseId: number;
+  reference: string;
+  status: 'approved' | 'draft';
+  opening: string;
+}
+
+const OPENING_HEADER = 'start_verse_id,end_verse_id,reference,status,opening';
+
+export function parseOpeningsCsv(csv: string): OpeningRow[] {
+  const firstLine = (csv.charCodeAt(0) === 0xfeff ? csv.slice(1) : csv).split(/\r?\n/, 1)[0] ?? '';
+  if (firstLine.trim() !== OPENING_HEADER) throw new Error(`opening-lines: the header must be "${OPENING_HEADER}".`);
+  return parseCsv(csv).map((r, i) => {
+    const where = `opening-lines row ${i + 2}`;
+    const { status } = r;
+    const opening = (r.opening ?? '').trim();
+    if (status !== 'approved' && status !== 'draft') throw new Error(`${where}: status "${status}" must be approved or draft.`);
+    // The app goes straight on with "I bring You …", so the line must be whole sentences.
+    if (!/[.?!]["'”’]?$/.test(opening)) throw new Error(`${where}: the opening must end a sentence.`);
+    return { startVerseId: Number(r.start_verse_id), endVerseId: Number(r.end_verse_id), reference: r.reference ?? '', status, opening };
+  });
+}

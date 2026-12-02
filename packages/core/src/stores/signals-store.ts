@@ -208,7 +208,7 @@ export function createSignalsStore(repository: SignalsRepository, reader?: Reade
           // Fall through: the category alone still shapes the prayer.
         }
       }
-      return { category: 'PROMISE' };
+      return { category: 'PROMISE', ...(promise.text ? { verse: promise.text } : {}) };
     },
   }));
 }

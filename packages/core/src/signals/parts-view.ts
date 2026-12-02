@@ -100,7 +100,7 @@ export function parsePrayerSignal(json: string | undefined): PrayerSignal | unde
     return undefined;
   }
   if (typeof value !== 'object' || value === null) return undefined;
-  const v = value as { category?: unknown; parts?: unknown; reading?: unknown; focus?: unknown };
+  const v = value as { category?: unknown; parts?: unknown; reading?: unknown; opening?: unknown; verse?: unknown; focus?: unknown };
   if (typeof v.category !== 'string' || !CATEGORIES.includes(v.category)) return undefined;
   const category = v.category as SignalCard['category'];
   const parts = Array.isArray(v.parts)
@@ -118,16 +118,21 @@ export function parsePrayerSignal(json: string | undefined): PrayerSignal | unde
     category,
     ...(parts.length >= 2 ? { parts: parts.map((p) => ({ party: p.party, role: p.role, label: p.label, text: p.text })) } : {}),
     ...(typeof v.reading === 'string' && v.reading.trim() !== '' ? { reading: v.reading } : {}),
+    ...(typeof v.opening === 'string' && v.opening.trim() !== '' ? { opening: v.opening } : {}),
+    ...(typeof v.verse === 'string' && v.verse.trim() !== '' ? { verse: v.verse } : {}),
   };
   return withPrayerFocus(signal, typeof v.focus === 'string' ? v.focus : undefined);
 }
 
-/** What "Pray this promise" carries from a card: its kind, its labelled parts and the reading. */
+/** What "Pray this promise" carries from a card: its kind, its words, its labelled parts and what was written for it. */
 export function prayerSignalFromCard(card: SignalCard, verseText: string, translationCode: string): PrayerSignal {
   const parts = signalPartsView(card, verseText, translationCode);
+  const verse = withoutPilcrow(verseText);
   return {
     category: card.category,
     ...(parts.length > 0 ? { parts: parts.map((p) => ({ party: p.party, role: p.role, label: p.label, text: p.text })) } : {}),
     ...(card.reading !== null ? { reading: card.reading.reading } : {}),
+    ...(card.opening !== null ? { opening: card.opening } : {}),
+    ...(verse !== '' ? { verse } : {}),
   };
 }

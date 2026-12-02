@@ -121,7 +121,7 @@ export function PersonalMarkCard({
       </div>
       <p className="font-scripture text-uiMd leading-relaxed text-ink-primary">{text}</p>
       <PersonalMarkList marks={marks} onEdit={onEdit} onAdd={onAdd} />
-      <button type="button" onClick={() => onPray(reference, text, kind === undefined ? undefined : { category: kind })} className={PRIMARY}>
+      <button type="button" onClick={() => onPray(reference, text, kind === undefined ? undefined : { category: kind, verse: text })} className={PRIMARY}>
         {kind === 'PROMISE' ? 'Pray this promise' : 'Pray this'}
       </button>
       <button type="button" onClick={onLinks} className={SECONDARY}>

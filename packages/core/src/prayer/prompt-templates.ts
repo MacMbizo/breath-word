@@ -31,6 +31,10 @@ export interface PrayerSignal {
   readonly parts?: readonly PrayerSignalPart[];
   /** The approved "For me" line ("God promises to…"), turned into the prayer's first words. */
   readonly reading?: string;
+  /** The owner-approved first line of the opening prayer, written for this passage. It comes before any rule. */
+  readonly opening?: string;
+  /** The passage in the reader's translation: quoted in the opening prayer when nothing was written for it. */
+  readonly verse?: string;
   /**
    * What the reader brings to this prayer, in their own words ("my son's exams"). It fills the blank in
    * the opening prayer on this device and is never stored; a generated prompt uses it only when
@@ -54,11 +58,8 @@ export const PRAYER_FOCUS_MAX = 60;
 
 /** The signal with the reader's words in the blank; empty words (or the default) leave it as it was written. */
 export function withPrayerFocus(signal: PrayerSignal, words: string | undefined): PrayerSignal {
-  const rest: PrayerSignal = {
-    category: signal.category,
-    ...(signal.parts === undefined ? {} : { parts: signal.parts }),
-    ...(signal.reading === undefined ? {} : { reading: signal.reading }),
-  };
+  const rest: { -readonly [K in keyof PrayerSignal]: PrayerSignal[K] } = { ...signal };
+  delete rest.focus;
   const focus = (words ?? '')
     .replace(/\s+/g, ' ')
     .trim()
@@ -275,12 +276,34 @@ const SIGNAL_SECTIONS: Record<PromptFramework, (ctx: SignalContext) => PrayerPro
   ],
 };
 
-const SIGNAL_OPENING: Record<SignalCategory, (reference: string) => string> = {
-  PROMISE: (ref) => `Faithful Father, You have spoken a promise in ${ref}, and You keep every word You speak.`,
-  COMMAND: (ref) => `Lord, You have shown me Your way in ${ref}. I want to walk in it.`,
-  WARNING: (ref) => `Holy Father, You warn me in ${ref} because You love me.`,
-  WISDOM: (ref) => `Father of lights, You give wisdom in ${ref} to all who ask.`,
+/** The opening for a passage with no line of its own: it prays the passage's own words, quoted exactly. */
+const SIGNAL_OPENING: Record<SignalCategory, (reference: string, quote: string | null) => string> = {
+  PROMISE: (ref, quote) =>
+    quote === null
+      ? `Faithful Father, You have spoken a promise in ${ref}, and You keep every word You speak.`
+      : `Faithful Father, Your word says in ${ref}: ${quote}`,
+  COMMAND: (ref, quote) =>
+    quote === null ? `Lord, You have shown me Your way in ${ref}. I want to walk in it.` : `Lord, You show me Your way in ${ref}: ${quote} I want to walk in it.`,
+  WARNING: (ref, quote) =>
+    quote === null ? `Holy Father, You warn me in ${ref} because You love me.` : `Holy Father, because You love me, You warn me in ${ref}: ${quote}`,
+  WISDOM: (ref, quote) =>
+    quote === null ? `Father of lights, You give wisdom in ${ref} to all who ask.` : `Father of lights, You give wisdom to all who ask, and Your word says in ${ref}: ${quote}`,
 };
+
+const VERSE_QUOTE_MAX = 220;
+
+/** The passage in quotation marks; a long one stops at a pause in the sentence, never inside a phrase if it can. */
+function verseQuote(verse: string | undefined): string | null {
+  const whole = (verse ?? '').replace(/\s+/g, ' ').trim().replace(/[“”"]/g, "'");
+  if (whole === '') return null;
+  if (whole.length <= VERSE_QUOTE_MAX) {
+    const body = whole.replace(/[,;:]$/, '');
+    return `"${body}${/[.?!…]['’)]*$/.test(body) ? '' : '.'}"`;
+  }
+  const head = whole.slice(0, VERSE_QUOTE_MAX);
+  const pause = Math.max(...[...head.matchAll(/[.,;:?!](?=\s)/g)].map((m) => m.index), 0);
+  return `"${head.slice(0, pause > 60 ? pause : head.lastIndexOf(' '))}…"`;
+}
 
 /** What follows "I bring You [this day]". */
 const SIGNAL_CLOSING: Record<SignalCategory, string> = {
@@ -319,8 +342,10 @@ function readingAsAddress(reading: string): string | null {
   return `Lord, ${addressed}`;
 }
 
-/** The words before the blank: what God has said, turned to Him. */
+/** The words before the blank: the line written for this passage, else its reading turned to God, else its own words. */
 function signalAddress(signal: PrayerSignal, reference: string): string {
+  const opening = signal.opening?.trim() ?? '';
+  if (opening !== '') return opening;
   const reading = signal.reading?.trim() ?? '';
   if (reading !== '') {
     const address = readingAsAddress(reading);
@@ -341,8 +366,8 @@ function signalAddress(signal: PrayerSignal, reference: string): string {
     }
     return p.role === 'WHEN' ? `When ${quote}` : `You ask of ${askedOf(p.label)}: ${quote}`;
   });
-  const middle = said.length < 2 ? '' : ` ${said.join(' ')}`;
-  return `${SIGNAL_OPENING[signal.category](reference)}${middle}`;
+  if (said.length >= 2) return `Faithful Father, I come to You with ${reference}. ${said.join(' ')}`;
+  return SIGNAL_OPENING[signal.category](reference, verseQuote(signal.verse));
 }
 
 /** The opening prayer around its blank, so the apps can make the blank something to tap. */

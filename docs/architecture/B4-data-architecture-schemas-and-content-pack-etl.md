@@ -1,7 +1,7 @@
 # B4: Data Architecture, Schemas & Content Pack ETL
 
 **Document ID:** `B4`  
-**Version:** `1.1.5`  
+**Version:** `1.1.6`  
 **Status:** `Approved (Gate 1 Baseline)`  
 **Owner:** Founder / Architect  
 **Last Updated:** `2026-12-02`  
@@ -386,6 +386,12 @@ CREATE TABLE signal_readings (            -- "For me" lines: rules draft them, O
     end_verse_id INTEGER NOT NULL,
     reach TEXT NOT NULL CHECK (reach IN ('DIRECT','SHARED','TRUTH')),
     reading TEXT NOT NULL,               -- modern English, first person; shown as "not Scripture text"
+    PRIMARY KEY (start_verse_id, end_verse_id)
+);
+CREATE TABLE signal_openings (            -- since 0.8.0: first lines for "A prayer to begin"; ONLY owner-approved rows ship
+    start_verse_id INTEGER NOT NULL,     -- (tools/pack-builder/data/opening-lines.csv, status = approved)
+    end_verse_id INTEGER NOT NULL,
+    opening TEXT NOT NULL,
     PRIMARY KEY (start_verse_id, end_verse_id)
 );
 -- Packs before 0.5.0 carry `signal_conditions (signal_id, translation_code, condition_verse_id,
@@ -870,6 +876,7 @@ flowchart LR
 
 ## Change Log
 
+- `1.1.6` | `2026-12-02` | Claude | `signal_openings` in the `study_signals` pack (FR-504).
 - `1.1.5` | `2026-12-02` | Claude | §4.3: synced table `personal_signals` (FR-506).
 - `1.1.4` | `2026-12-02` | Claude | `study_refs` 1.1.0: `story_sequence` holds the whole Bible, gains the `RETELLING` kind and drops `parallels_json`.
 - `1.1.3` | `2026-12-02` | Claude | `study_refs` 1.0.0 adds `story_eras` and `story_sequence` (FR-508).

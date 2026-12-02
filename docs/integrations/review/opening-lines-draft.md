@@ -1,6 +1,7 @@
 # First lines for "A prayer to begin": draft for owner review
 
-**Status:** draft, 2026-12-02. Written by Claude in session. Nothing here ships until the owner approves it.
+**Status:** all 24 approved by the owner 2026-12-02; they ship in `study_signals` 0.8.0 from `tools/pack-builder/data/opening-lines.csv`.
+Still open: the different ending for the two Job verses (below). They use the shared ending until the owner decides.
 
 These 24 verses have an approved "For me" reading that does not open with God, so the app cannot turn it into a prayer by
 itself. Until these lines are approved, each prayer starts "Gracious Father, I come to You with …".
@@ -46,8 +47,3 @@ Lord, or the Lord Jesus), so the ending fits; Job's friends are not quoted as Go
   [this day]. Keep me close to You."
 - **12 (Ezekiel 20:20):** believers differ on keeping the Sabbath, so the line does not say how.
 - **21 (2 Timothy 2:12):** the warning ("if I deny Him, He will deny me") becomes a request to be kept from denying Him.
-
-## After approval
-
-Add an `address` column to `tools/pack-builder/data/signal-readings.csv`, carry it through the `study_signals` pack, and let
-`openingPrayer` use it before its own rule. This needs a new pack version, which phones and desktops then update in Library.

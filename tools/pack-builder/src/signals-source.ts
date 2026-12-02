@@ -15,6 +15,7 @@ import {
   contextFor,
   draftReading,
   mergeReadings,
+  parseOpeningsCsv,
   parseReadingsCsv,
   type ClassifiedPart,
   type PartOverride,
@@ -471,6 +472,8 @@ export interface SignalsSourceFiles {
   overridesJson?: string;
   /** The owner's "For me" readings (`data/signal-readings.csv`); only approved rows ship. */
   readingsCsv?: string;
+  /** First lines for "A prayer to begin" (`data/opening-lines.csv`); only approved rows ship. */
+  openingsCsv?: string;
   /** FR-503 circumstance table (`data/circumstances.json`). */
   circumstancesJson?: string;
   clarkeHtml: string;
@@ -533,6 +536,12 @@ export function studySignalsSourceFromFiles(
       ...source,
       readings: approved.map((r) => ({ startVerseId: r.startVerseId, endVerseId: r.endVerseId, reach: r.reach, reading: r.reading })),
     };
+  }
+  if (files.openingsCsv !== undefined) {
+    const openings = parseOpeningsCsv(readFileSync(files.openingsCsv, 'utf8'))
+      .filter((o) => o.status === 'approved')
+      .map((o) => ({ startVerseId: o.startVerseId, endVerseId: o.endVerseId, opening: o.opening }));
+    source = { ...source, openings };
   }
   let circumstanceStatus: string | null = null;
   if (files.circumstancesJson !== undefined) {

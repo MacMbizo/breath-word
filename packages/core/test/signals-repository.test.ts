@@ -69,6 +69,7 @@ beforeAll(() => {
       `INSERT INTO signal_readings (start_verse_id, end_verse_id, reach, reading)
        VALUES (20003006, 20003006, 'DIRECT', 'God promises to direct my paths, as I acknowledge Him in all my ways.')`,
     ).run();
+    db.prepare("INSERT INTO signal_openings (start_verse_id, end_verse_id, opening) VALUES (20003006, 20003006, 'Lord, direct my paths.')").run();
 
     db.prepare(
       `INSERT INTO signal_circumstances (code, label, pool_category, sort_order)
@@ -349,9 +350,9 @@ describe('createSignalsStore', () => {
     await store.getState().loadDailyPromise(new Date(2027, 1, 28), { packId: 'trans_kjv', translationCode: 'KJV' });
     const daily = store.getState().dailyPromise;
     expect(daily).toMatchObject({ title: 'A FEBRUARY PROMISE', text: 'KJV 19023001', translationCode: 'KJV' });
-    expect(await store.getState().prayerSignalForDaily(daily!)).toEqual({ category: 'PROMISE' });
+    expect(await store.getState().prayerSignalForDaily(daily!)).toEqual({ category: 'PROMISE', verse: 'KJV 19023001' });
     const marked = { ...daily!, startVerseId: 20_003_006, endVerseId: 20_003_006 };
-    expect((await store.getState().prayerSignalForDaily(marked)).reading).toContain('God promises to direct my paths');
+    expect(await store.getState().prayerSignalForDaily(marked)).toMatchObject({ opening: 'Lord, direct my paths.', reading: expect.stringContaining('God promises to direct my paths') });
 
     await store.getState().loadDailyPromise(new Date(2027, 2, 1));
     expect(store.getState()).toMatchObject({ dailyPromise: null, dailyPromiseStatus: 'ready', error: null });

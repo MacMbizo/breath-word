@@ -165,6 +165,7 @@ const USAGE = `Usage:
                             [--commandments <BibleData-Commandments.csv>] [--condition-pack <trans.sqlite>…]
                             [--contexts <passage-contexts.json>] [--overrides <signal-parts-overrides.json>]
                             [--readings <signal-readings.csv>  (read, then updated in place with new drafts)]
+                            [--openings <opening-lines.csv>]
                             [--circumstances <circumstances.json>  (FR-503 "Promises for when I'm…")]
                             --out <source.json> [--content-version <v>]
 `;
@@ -229,6 +230,7 @@ export function main(argv: readonly string[]): void {
         ...(one('--contexts') !== undefined ? { contextsJson: one('--contexts')! } : {}),
         ...(one('--overrides') !== undefined ? { overridesJson: one('--overrides')! } : {}),
         ...(readingsPath !== undefined && existsSync(readingsPath) ? { readingsCsv: readingsPath } : {}),
+        ...(one('--openings') !== undefined ? { openingsCsv: one('--openings')! } : {}),
         ...(one('--circumstances') !== undefined ? { circumstancesJson: one('--circumstances')! } : {}),
       },
       contentVersion,
@@ -240,6 +242,7 @@ export function main(argv: readonly string[]): void {
         `${source.collections?.length ?? 0} collections, ${source.dailyPromises?.length ?? 0} daily promises -> ${out}\n`,
     );
     for (const miss of unresolved) process.stdout.write(`  check: ${miss}\n`);
+    if (source.openings !== undefined) process.stdout.write(`parse-datasets: ${source.openings.length} approved opening lines (FR-504)\n`);
     if (circumstanceStatus !== null) {
       process.stdout.write(
         `parse-datasets: ${source.circumstances?.length ?? 0} circumstances (FR-503)` +

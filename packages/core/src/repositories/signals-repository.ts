@@ -137,6 +137,7 @@ export class SignalsRepository {
         parts: await this.getParts(pack, tables, row.signal_id, translationCode),
         context: tables.has('passage_contexts') ? await this.getContext(pack, row.start_verse_id) : null,
         reading: tables.has('signal_readings') ? await this.getReading(pack, row.start_verse_id, row.end_verse_id) : null,
+        opening: tables.has('signal_openings') ? await this.getOpening(pack, row.start_verse_id, row.end_verse_id) : null,
       });
     }
     return cards;
@@ -438,6 +439,14 @@ export class SignalsRepository {
     );
     const row = rows[0];
     return row === undefined ? null : { reading: row.reading, reach: row.reach as SignalReach };
+  }
+
+  private async getOpening(pack: string, startVerseId: number, endVerseId: number): Promise<string | null> {
+    const { rows } = await this.contentDb.query<{ opening: string }>(
+      `SELECT opening FROM ${pack}.signal_openings WHERE start_verse_id = ? AND end_verse_id = ?`,
+      [startVerseId, endVerseId],
+    );
+    return rows[0]?.opening ?? null;
   }
 
   private async headingIndex(pack: string): Promise<Map<string, HeadingRow>> {

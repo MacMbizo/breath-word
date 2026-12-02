@@ -354,6 +354,13 @@ CREATE TABLE signal_readings (
     PRIMARY KEY (start_verse_id, end_verse_id)
 );
 
+CREATE TABLE signal_openings (
+    start_verse_id INTEGER NOT NULL,
+    end_verse_id INTEGER NOT NULL,
+    opening TEXT NOT NULL,
+    PRIMARY KEY (start_verse_id, end_verse_id)
+);
+
 CREATE TABLE signal_collections (
     collection_id TEXT PRIMARY KEY,
     title TEXT NOT NULL,

@@ -128,7 +128,7 @@ export function PersonalMarkCard({
           {text}
         </Text>
         <PersonalMarkList marks={marks} onEdit={onEdit} onAdd={onAdd} />
-        <Pressable onPress={() => onPray(reference, text, kind === undefined ? undefined : { category: kind })} accessibilityRole="button" style={styles.primary}>
+        <Pressable onPress={() => onPray(reference, text, kind === undefined ? undefined : { category: kind, verse: text })} accessibilityRole="button" style={styles.primary}>
           <Text style={styles.primaryText}>{kind === 'PROMISE' ? 'Pray this promise' : 'Pray this'}</Text>
         </Pressable>
         <Pressable onPress={onLinks} accessibilityRole="button" style={styles.secondary}>

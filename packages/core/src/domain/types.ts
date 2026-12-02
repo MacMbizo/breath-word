@@ -537,6 +537,8 @@ export interface SignalCard extends VerseSignal {
   parts: SignalPart[];
   context: SignalContext | null;
   reading: SignalReading | null;
+  /** The owner-approved first line of "A prayer to begin" for this passage. */
+  opening: string | null;
 }
 
 /** A heading in a source's own outline (Clarke's topics, Nave's groups). */

@@ -17,6 +17,7 @@ import {
   contextFor,
   draftReading,
   mergeReadings,
+  parseOpeningsCsv,
   parseReadingsCsv,
   readingsCsv,
   type PassageContextInput,
@@ -136,7 +137,7 @@ describe('buildStudySignalsPackDatabase', () => {
   it('builds a verified pack where every signal names its source', () => {
     const path = freshPath();
     const stats = buildStudySignalsPackDatabase(source(), path);
-    expect(stats).toEqual({ sourceCount: 2, headingCount: 7, signalCount: 4, collectionCount: 6, dailyPromiseCount: 0, splitCount: 0, contextCount: 0, readingCount: 0, circumstanceCount: 0 });
+    expect(stats).toEqual({ sourceCount: 2, headingCount: 7, signalCount: 4, collectionCount: 6, dailyPromiseCount: 0, splitCount: 0, contextCount: 0, readingCount: 0, openingCount: 0, circumstanceCount: 0 });
 
     const db = new DatabaseSync(path);
     try {
@@ -463,10 +464,13 @@ describe('splitCondition (your part / his promise)', () => {
       ...base,
       passageContexts: [{ startVerseId: 20_001_001, endVerseId: 20_009_018, contextLine: 'A father, to his son', humanLabel: 'You', reach: 'DIRECT' }],
       readings: [{ startVerseId: 20_003_006, endVerseId: 20_003_006, reach: 'DIRECT', reading: 'God promises to direct my paths, as I acknowledge Him in all my ways.' }],
+      openings: [{ startVerseId: 20_003_006, endVerseId: 20_003_006, opening: 'Lord, direct my paths.' }],
     };
     const path = freshPath();
     const stats = buildStudySignalsPackDatabase(source, path);
-    expect([stats.splitCount, stats.contextCount, stats.readingCount]).toEqual([1, 1, 1]);
+    expect([stats.splitCount, stats.contextCount, stats.readingCount, stats.openingCount]).toEqual([1, 1, 1, 1]);
+    const stray = { ...source, openings: [{ startVerseId: 1_001_001, endVerseId: 1_001_001, opening: 'Lord.' }] };
+    expectRejected(() => buildStudySignalsPackDatabase(stray, freshPath()), /no signal has the range/);
     const db = new DatabaseSync(path, { readOnly: true });
     try {
       expect(db.prepare('SELECT seq, end_char, party, role FROM signal_parts ORDER BY seq').all()).toEqual([
@@ -476,6 +480,15 @@ describe('splitCondition (your part / his promise)', () => {
     } finally {
       db.close();
     }
+  });
+
+  it('reads the first lines of the opening prayers', () => {
+    const header = 'start_verse_id,end_verse_id,reference,status,opening\n';
+    expect(parseOpeningsCsv(`${header}59001005,59001005,James 1:5,draft,"Father, I ask."\n`)).toEqual([
+      { startVerseId: 59_001_005, endVerseId: 59_001_005, reference: 'James 1:5', status: 'draft', opening: 'Father, I ask.' },
+    ]);
+    expect(() => parseOpeningsCsv(`${header}1,1,x,maybe,Lord.\n`)).toThrow(/approved or draft/);
+    expect(() => parseOpeningsCsv(`${header}1,1,x,draft,Lord\n`)).toThrow(/end a sentence/);
   });
 
   it('rejects a role that does not belong to its party', () => {

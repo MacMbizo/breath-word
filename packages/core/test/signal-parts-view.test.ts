@@ -28,6 +28,7 @@ function card(over: Partial<SignalCard> = {}): SignalCard {
     ],
     context: { contextLine: 'God, to Solomon, by night, after the temple was dedicated', humanLabel: 'His people', reach: 'SHARED' },
     reading: { reading: 'God promises to hear from heaven…', reach: 'SHARED' },
+    opening: 'Lord, You hear us.',
     ...over,
   };
 }
@@ -63,7 +64,8 @@ describe('signalPartsView', () => {
     const signal = prayerSignalFromCard(card(), CHRON, 'KJV');
     expect(signal.parts?.map((p) => p.label)).toEqual(['His people', 'God']);
     expect(signal.reading).toBe('God promises to hear from heaven…');
-    expect(prayerSignalFromCard(card({ reading: null }), CHRON, 'BSB')).toEqual({ category: 'PROMISE' });
+    expect(signal.opening).toBe('Lord, You hear us.');
+    expect(prayerSignalFromCard(card({ reading: null, opening: null }), `¶ ${CHRON}`, 'BSB')).toEqual({ category: 'PROMISE', verse: CHRON });
   });
 });
 
@@ -77,7 +79,7 @@ describe('parsePrayerSignal', () => {
     expect(parsePrayerSignal(undefined)).toBeUndefined();
     expect(parsePrayerSignal('not json')).toBeUndefined();
     expect(parsePrayerSignal('{"category":"BLESSING"}')).toBeUndefined();
-    const bad = JSON.stringify({ category: 'PROMISE', parts: [{ party: 'ANGEL', role: 'DO', label: 'x', text: 'y' }], reading: 7 });
+    const bad = JSON.stringify({ category: 'PROMISE', parts: [{ party: 'ANGEL', role: 'DO', label: 'x', text: 'y' }], reading: 7, opening: 7, verse: ' ' });
     expect(parsePrayerSignal(bad)).toEqual({ category: 'PROMISE' });
   });
 });

@@ -99,6 +99,13 @@ export interface SignalReadingInput {
   reading: string;
 }
 
+/** An owner-approved first line for "A prayer to begin" (only approved lines reach the pack). */
+export interface SignalOpeningInput {
+  startVerseId: number;
+  endVerseId: number;
+  opening: string;
+}
+
 /** FR-503 — one "Promises for when I'm…" choice and the FR-202 pool category a kept promise goes into. */
 export interface SignalCircumstanceInput {
   /** e.g. `AFRAID`; headings name it in their `circumstance`. */
@@ -141,6 +148,7 @@ export interface StudySignalsPackSource {
   dailyPromises?: DailyPromiseInput[];
   passageContexts?: PassageContextRow[];
   readings?: SignalReadingInput[];
+  openings?: SignalOpeningInput[];
 }
 
 export interface StudySignalsPackBuildStats {
@@ -153,6 +161,7 @@ export interface StudySignalsPackBuildStats {
   splitCount: number;
   contextCount: number;
   readingCount: number;
+  openingCount: number;
   circumstanceCount: number;
 }
 
@@ -378,6 +387,18 @@ export function buildStudySignalsPackDatabase(
     readingKeys.add(key);
     return { ...v, reach: reach(r.reach, `${at}.reach`), reading: text(r.reading, `${at}.reading`) };
   });
+  // An opening whose range matches no mark would never be shown, so a mistyped range stops the build.
+  const signalRanges = new Set(signals.map((s) => `${s.start}-${s.end}`));
+  const openingKeys = new Set<string>();
+  const openings = array<SignalOpeningInput>(source.openings ?? [], 'openings').map((o, index) => {
+    const at = `openings[${index}]`;
+    const v = range(o.startVerseId, o.endVerseId, at);
+    const key = `${v.start}-${v.end}`;
+    if (openingKeys.has(key)) throw packSourceInvalid(`${at}: range ${key} is duplicated.`);
+    if (!signalRanges.has(key)) throw packSourceInvalid(`${at}: no signal has the range ${key}.`);
+    openingKeys.add(key);
+    return { ...v, opening: text(o.opening, `${at}.opening`) };
+  });
 
   rmSync(sqlitePath, { force: true });
   const db = new DatabaseSync(sqlitePath);
@@ -433,6 +454,8 @@ export function buildStudySignalsPackDatabase(
     for (const c of contexts) insertContext.run(c.start, c.end, c.line, c.label, c.reach);
     const insertReading = db.prepare(`INSERT INTO signal_readings (start_verse_id, end_verse_id, reach, reading) VALUES (?, ?, ?, ?)`);
     for (const r of readings) insertReading.run(r.start, r.end, r.reach, r.reading);
+    const insertOpening = db.prepare(`INSERT INTO signal_openings (start_verse_id, end_verse_id, opening) VALUES (?, ?, ?)`);
+    for (const o of openings) insertOpening.run(o.start, o.end, o.opening);
     const insertCircumstanceHeading = db.prepare('INSERT INTO signal_circumstance_headings (heading_id, sort_order) VALUES (?, ?)');
     for (const h of headings) if (h.circumstanceOrder !== null) insertCircumstanceHeading.run(h.id, h.circumstanceOrder);
     const insertCircumstance = db.prepare(
@@ -480,6 +503,7 @@ export function buildStudySignalsPackDatabase(
       splitCount,
       contextCount: contexts.length,
       readingCount: readings.length,
+      openingCount: openings.length,
       circumstanceCount: circumstances.length,
     };
   } catch (error) {

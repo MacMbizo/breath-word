@@ -204,6 +204,24 @@ describe('FR-504 signal prayers', () => {
     expect(openingPrayer({ category: 'PROMISE', reading }, 'Job 22:23').before).toBe(`${address} I bring You `);
   });
 
+  it('opens with the line written for the passage before any rule', () => {
+    const signal = { category: 'PROMISE', parts, reading: 'God promises to guide me.', verse: 'A verse.', opening: 'Father, You give wisdom.' } as const;
+    expect(openingPrayer(signal, 'James 1:5').before).toBe('Father, You give wisdom. I bring You ');
+    expect(openingPrayer(withPrayerFocus(signal, 'my work'), 'James 1:5')).toMatchObject({ before: 'Father, You give wisdom. I bring You ', focus: 'my work' });
+  });
+
+  it('prays the words of a passage that has no line of its own', () => {
+    const before = (category: 'PROMISE' | 'COMMAND' | 'WARNING' | 'WISDOM', verse: string) => openingPrayer({ category, verse }, 'John 1:1').before;
+    expect(before('PROMISE', 'Casting all your care upon him; for he careth for you.')).toBe(
+      'Faithful Father, Your word says in John 1:1: "Casting all your care upon him; for he careth for you." I bring You ',
+    );
+    expect(before('PROMISE', 'He said, “Come to me,')).toContain(`"He said, 'Come to me."`);
+    expect(before('COMMAND', 'Love one another:')).toBe('Lord, You show me Your way in John 1:1: "Love one another." I want to walk in it. I bring You ');
+    const long = before('WARNING', `${'a word or two, '.repeat(12)}and then the rest ${'runs on '.repeat(20)}`);
+    expect(long).toMatch(/a word or two…" I bring You $/);
+    expect(before('WISDOM', 'x '.repeat(300))).toMatch(/x…" I bring You $/);
+  });
+
   it('fills the blank with what the reader brings, and keeps it out of generated prompts without consent', () => {
     const signal = withPrayerFocus({ category: 'PROMISE', parts }, "  my son's\n exams. ");
     expect(signal.focus).toBe("my son's exams");

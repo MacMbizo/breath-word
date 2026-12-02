@@ -2,8 +2,8 @@
 
 > **Read this first** when resuming work in a fresh session or on a new machine. It is a concise
 > orientation, **not** a replacement for the specs. Authoritative specs live in `docs/` — start at
-> `docs/G1-index.md`. The living changelog is `docs/G3-changelog.md` (currently `v1.0.68`); the
-> requirements register is `docs/G5-requirements-register.md` (currently `1.12.0`).
+> `docs/G1-index.md`. The living changelog is `docs/G3-changelog.md` (currently `v1.0.69`); the
+> requirements register is `docs/G5-requirements-register.md` (currently `1.12.1`).
 
 ---
 
@@ -54,7 +54,7 @@ breath-word/
 6. **UI & a11y:** tokens only (no hex), UI-thread animations with Reduced Motion fallbacks, Hebrew/Aramaic
    wrapped in `dir="rtl"` + `unicode-bidi: isolate` (mobile: RLI/LRI…PDI isolates + `writingDirection`).
 7. **Errors & gate:** every thrown error is a canonical C3 `AppError`.
-   **Gate: `pnpm turbo lint typecheck test` → must be 13/13** (core 380 tests, pack-builder 129, tokens 71).
+   **Gate: `pnpm turbo lint typecheck test` → must be 13/13** (core 382 tests, pack-builder 130, tokens 71).
 
 ## 4. Dev environment
 
@@ -70,9 +70,12 @@ breath-word/
 **Latest — the blank in "A prayer to begin" (FR-504, 2026-12-02):**
 - Core `openingPrayer`, `withPrayerFocus`, `PRAYER_FOCUS_CHOICES` (`prompt-templates.ts`); `OpeningPrayer.tsx` on both apps, used by the
   signal card and by guided prayer. Verified on desktop and the phone; the phone has this build.
-- A "For me" reading is turned to God only when it opens with "God"; 24 of the 62 therefore begin with the plain line "Gracious
-  Father, I come to You with …". Warmer first lines for those 24
-  are drafted in `docs/integrations/review/opening-lines-draft.md`, waiting for the owner (only approved lines ship).
+- First words of the prayer, in order: the approved line (`tools/pack-builder/data/opening-lines.csv`, pack table `signal_openings`),
+  the "For me" reading when it opens with God, the passage's own words (`verseQuote`). Only `approved` rows ship.
+- **Waiting for the owner:** 161 more lines (`docs/integrations/review/opening-lines-draft-2.md`), and whether Job 22:23 and 36:11 end
+  "I bring You [this day]. Keep me close to You." Approve = set `status` in the CSV, then rebuild the pack with a new version.
+- `study_signals` **0.8.0** is in `out/` and on the phone. The desktop app still needs the update from its Library. The rebuild
+  command below now also takes `--openings data/opening-lines.csv`. This last change was not looked at on desktop.
 - Mobile: a sheet with a text field inside a card needs `keyboardShouldPersistTaps="handled"` on every ScrollView around it.
 
 **Earlier the same day — FR-507 Truth Chain done:**
@@ -116,7 +119,7 @@ breath-word/
   --nave $SG/naves_bibledata.csv --verses sources/english/KJV.helloao-complete-json.json.gz --commandments
   $SG/commandments_bibledata.csv --condition-pack out/trans_kjv-1.1.0.sqlite --condition-pack out/trans_web-1.1.0.sqlite
   --contexts data/passage-contexts.json --overrides data/signal-parts-overrides.json --readings data/signal-readings.csv
-  --circumstances data/circumstances.json --content-version <v> --out $SG/study_signals.source.json`, then
+  --openings data/opening-lines.csv --circumstances data/circumstances.json --content-version <v> --out $SG/study_signals.source.json`, then
   `pnpm exec tsx src/build-pack.ts --source $SG/study_signals.source.json --out out`, then point its `downloadUrl` in
   `out/manifest.json` at `http://127.0.0.1:8787`.
 - Verified on the phone: collections, the Romans list and filter, the jump to a verse, the "Name your own" field (nothing saved).
