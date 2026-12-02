@@ -550,7 +550,7 @@ export function ReaderScreen({ start }: ReaderScreenProps = {}) {
       </ScrollView>
 
       {!focusMode && chapter !== null && (
-        <View style={[styles.floating, { bottom: floatingBottom }]} pointerEvents="box-none">
+        <View style={[styles.floating, { top: insets.top + SPACING.sm, bottom: floatingBottom }]} pointerEvents="box-none">
           {signalCards !== null && signalCards.length > 0 ? (
             <SignalCard
               cards={signalCards}
@@ -874,7 +874,8 @@ const useStyles = makeStyles((c, t) => ({
   chapterButtonNext: { backgroundColor: c.accent.primary },
   chapterButtonNextText: { fontFamily: t.fonts.ui.semibold, fontSize: FONT_SIZES.uiSm, color: c.text.onAccent },
   hidden: { opacity: 0 },
-  floating: { position: 'absolute', left: SPACING.md, right: SPACING.md },
+  // Reaches from the status bar to the nav, so a tall card shrinks and scrolls instead of running off the top.
+  floating: { position: 'absolute', left: SPACING.md, right: SPACING.md, justifyContent: 'flex-end' },
   muted: { fontFamily: t.fonts.ui.regular, fontSize: FONT_SIZES.uiSm, color: c.text.secondary },
   link: { fontFamily: t.fonts.ui.semibold, fontSize: FONT_SIZES.uiSm, color: c.accent.primary },
   notice: { gap: SPACING.sm, padding: SPACING.lg, borderRadius: 16, backgroundColor: c.bg.sunken, marginTop: SPACING.lg },

@@ -120,13 +120,15 @@ export function PersonalMarkCard({
           <Icon name="close" size={18} color={colors.text.secondary} />
         </Pressable>
       </View>
-      <Text style={styles.verse} numberOfLines={5}>
-        {text}
-      </Text>
-      <PersonalMarkList marks={marks} onEdit={onEdit} onAdd={onAdd} />
-      <Pressable onPress={() => onPray(reference, text, kind === undefined ? undefined : { category: kind })} accessibilityRole="button" style={styles.primary}>
-        <Text style={styles.primaryText}>{kind === 'PROMISE' ? 'Pray this promise' : 'Pray this'}</Text>
-      </Pressable>
+      <ScrollView style={styles.body} contentContainerStyle={styles.bodyContent} bounces={false}>
+        <Text style={styles.verse} numberOfLines={5}>
+          {text}
+        </Text>
+        <PersonalMarkList marks={marks} onEdit={onEdit} onAdd={onAdd} />
+        <Pressable onPress={() => onPray(reference, text, kind === undefined ? undefined : { category: kind })} accessibilityRole="button" style={styles.primary}>
+          <Text style={styles.primaryText}>{kind === 'PROMISE' ? 'Pray this promise' : 'Pray this'}</Text>
+        </Pressable>
+      </ScrollView>
     </View>
   );
 }
@@ -350,7 +352,10 @@ const useStyles = makeStyles((c, t) => ({
   rowLocked: { fontFamily: t.fonts.ui.regular, fontSize: FONT_SIZES.uiSm, color: c.text.secondary },
   add: { minHeight: MIN_TOUCH_TARGET, alignItems: 'center', justifyContent: 'center' },
   addText: { fontFamily: t.fonts.ui.semibold, fontSize: FONT_SIZES.uiSm, color: c.accent.primary },
+  body: { flexGrow: 0, flexShrink: 1 },
+  bodyContent: { gap: SPACING.md },
   card: {
+    flexShrink: 1,
     gap: SPACING.md,
     padding: SPACING.lg + 2,
     borderRadius: 24,

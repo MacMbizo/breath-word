@@ -74,7 +74,7 @@ export function SignalCard({ cards, passageText, translationCode, onPray, onKeep
       </View>
 
       {cards.length > 1 && (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipRow} contentContainerStyle={styles.chips}>
           {cards.map((c, i) => (
             <Pressable
               key={c.signalId}
@@ -92,73 +92,76 @@ export function SignalCard({ cards, passageText, translationCode, onPray, onKeep
         </ScrollView>
       )}
 
-      {heading !== null && heading !== undefined && <Text style={styles.heading}>{heading}</Text>}
+      <ScrollView key={card.signalId} style={styles.body} contentContainerStyle={styles.bodyContent} bounces={false}>
+        {heading !== null && heading !== undefined && <Text style={styles.heading}>{heading}</Text>}
 
-      {parts.length > 0 ? (
-        <View style={styles.section}>
-          <Text style={styles.partLabel}>IT SAYS</Text>
-          {parts.map((part, i) => (
-            <View key={i} style={styles.ledgerRow}>
-              <View style={styles.ledgerParty}>
-                <Text style={[styles.partyName, { color: part.party === 'GOD' ? godColor : colors.signal.command }]}>{part.label}</Text>
-                {part.roleLabel !== '' && <Text style={styles.roleLabel}>{part.roleLabel}</Text>}
+        {parts.length > 0 ? (
+          <View style={styles.section}>
+            <Text style={styles.partLabel}>IT SAYS</Text>
+            {parts.map((part, i) => (
+              <View key={i} style={styles.ledgerRow}>
+                <View style={styles.ledgerParty}>
+                  <Text style={[styles.partyName, { color: part.party === 'GOD' ? godColor : colors.signal.command }]}>{part.label}</Text>
+                  {part.roleLabel !== '' && <Text style={styles.roleLabel}>{part.roleLabel}</Text>}
+                </View>
+                <View style={styles.ledgerBody}>
+                  <Text style={styles.verse}>{part.text}</Text>
+                  {part.chips.length > 0 && (
+                    <View style={styles.partChips}>
+                      {part.chips.map((chip) => (
+                        <Text key={chip} style={[styles.partChip, { borderColor: part.party === 'GOD' ? godColor : colors.signal.command }]}>
+                          {chip}
+                        </Text>
+                      ))}
+                    </View>
+                  )}
+                </View>
               </View>
-              <View style={styles.ledgerBody}>
-                <Text style={styles.verse}>{part.text}</Text>
-                {part.chips.length > 0 && (
-                  <View style={styles.partChips}>
-                    {part.chips.map((chip) => (
-                      <Text key={chip} style={[styles.partChip, { borderColor: part.party === 'GOD' ? godColor : colors.signal.command }]}>
-                        {chip}
-                      </Text>
-                    ))}
-                  </View>
-                )}
-              </View>
-            </View>
-          ))}
-        </View>
-      ) : (
-        text !== '' && <Text style={styles.verse}>{text}</Text>
-      )}
-
-      {card.context !== null && (
-        <View style={styles.section}>
-          <Text style={styles.partLabel}>{parts.length > 0 ? 'THEN' : 'SPOKEN'}</Text>
-          <Text style={styles.contextLine}>{card.context.contextLine}</Text>
-        </View>
-      )}
-
-      {card.reading !== null && (
-        <View style={styles.forMe}>
-          <View style={styles.forMeTop}>
-            <Text style={[styles.partLabel, { color: colors.accent.primary }]}>FOR ME</Text>
-            <Text style={styles.reachText}>{REACH_LABELS[card.reading.reach]}</Text>
+            ))}
           </View>
-          <Text style={styles.forMeText}>{card.reading.reading}</Text>
-          <Text style={styles.note}>{SIGNAL_READING_NOTE}</Text>
+        ) : (
+          text !== '' && <Text style={styles.verse}>{text}</Text>
+        )}
+
+        {card.context !== null && (
+          <View style={styles.section}>
+            <Text style={styles.partLabel}>{parts.length > 0 ? 'THEN' : 'SPOKEN'}</Text>
+            <Text style={styles.contextLine}>{card.context.contextLine}</Text>
+          </View>
+        )}
+
+        {card.reading !== null && (
+          <View style={styles.forMe}>
+            <View style={styles.forMeTop}>
+              <Text style={[styles.partLabel, { color: colors.accent.primary }]}>FOR ME</Text>
+              <Text style={styles.reachText}>{REACH_LABELS[card.reading.reach]}</Text>
+            </View>
+            <Text style={styles.forMeText}>{card.reading.reading}</Text>
+            <Text style={styles.note}>{SIGNAL_READING_NOTE}</Text>
+          </View>
+        )}
+
+        <View style={styles.opening}>
+          <Text style={styles.partLabel}>A PRAYER TO BEGIN</Text>
+          <Text style={styles.openingText}>{openingPrayer}</Text>
         </View>
-      )}
 
-      <View style={styles.opening}>
-        <Text style={styles.partLabel}>A PRAYER TO BEGIN</Text>
-        <Text style={styles.openingText}>{openingPrayer}</Text>
-      </View>
-
-      <Pressable onPress={() => onPray(card.passageReference, full, prayerSignal)} accessibilityRole="button" style={styles.primary}>
-        <Text style={styles.primaryText}>{card.category === 'PROMISE' ? 'Pray this promise' : 'Pray this'}</Text>
-      </Pressable>
-      <Pressable onPress={onKeep} accessibilityRole="button" style={styles.secondary}>
-        <Text style={styles.secondaryText}>Keep in a prayer pool</Text>
-      </Pressable>
-      <Text style={styles.credit}>{card.source.attributionText}</Text>
-      {mine !== undefined && <View style={styles.mine}>{mine}</View>}
+        <Pressable onPress={() => onPray(card.passageReference, full, prayerSignal)} accessibilityRole="button" style={styles.primary}>
+          <Text style={styles.primaryText}>{card.category === 'PROMISE' ? 'Pray this promise' : 'Pray this'}</Text>
+        </Pressable>
+        <Pressable onPress={onKeep} accessibilityRole="button" style={styles.secondary}>
+          <Text style={styles.secondaryText}>Keep in a prayer pool</Text>
+        </Pressable>
+        <Text style={styles.credit}>{card.source.attributionText}</Text>
+        {mine !== undefined && <View style={styles.mine}>{mine}</View>}
+      </ScrollView>
     </View>
   );
 }
 
 const useStyles = makeStyles((c, t) => ({
   card: {
+    flexShrink: 1,
     gap: SPACING.md,
     padding: SPACING.lg + 2,
     borderRadius: 24,
@@ -176,6 +179,9 @@ const useStyles = makeStyles((c, t) => ({
   kindText: { fontFamily: t.fonts.ui.semibold, fontSize: FONT_SIZES.uiXs, letterSpacing: 1.2, textTransform: 'uppercase' },
   reference: { fontFamily: t.fonts.ui.semibold, fontSize: FONT_SIZES.uiXs + 1, color: c.text.secondary },
   closeButton: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
+  body: { flexGrow: 0, flexShrink: 1 },
+  bodyContent: { gap: SPACING.md },
+  chipRow: { flexGrow: 0, flexShrink: 0 },
   chips: { gap: SPACING.xs },
   chip: {
     flexDirection: 'row',

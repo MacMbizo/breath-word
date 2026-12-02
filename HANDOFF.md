@@ -70,7 +70,7 @@ breath-word/
 **Where the 2026-12-02 session stopped — FR-506 personal signals built; the server side waits for the owner:**
 - The reader's own marks: `PersonalMarks.tsx` (both apps), `MyMarksScreen.tsx` / `MyMarksView.tsx`, store `personal-signals-store.ts`.
 - **Needs the owner's yes:** apply `supabase/migrations/0005_personal_signals.sql` to the hosted project, then deploy
-  `supabase/powersync/sync-rules.yaml` to PowerSync Cloud, in that order. Until then do not write marks on a signed-in device
+  `supabase/powersync/sync-rules.yaml` to PowerSync Cloud, in that order. Until then do not write marks on any real device, signed in or guest
   (its uploads would wait). Then check two devices and the ciphertext in Supabase, and set `FR-506` to Implemented.
 - **Vault fix:** after a restart the vault counted as "off" until its screen was opened, so private notes could be saved in plain
   text (`B6`). Fixed in `vault-repository.ts` (`resolveEnabled`, `sealLeftoverPlaintext`).
