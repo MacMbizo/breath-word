@@ -59,7 +59,7 @@ the hosted ref; migration history was repaired and the remote schema verified to
 | [`0002_triggers_and_powersync.sql`](../../supabase/migrations/0002_triggers_and_powersync.sql) | `CREATE PUBLICATION powersync FOR TABLE` (all 11) so PowerSync can stream changes; `set_server_updated_at()` + `trg_*_updated_at` ×11 (LWW clock); `enforce_pray_count_monotonic()` (`pray_count := GREATEST(old, new)`); `cascade_pool_soft_delete()`; `add_pool_owner_member()` (the **sole** owner-membership provisioner). |
 | [`0003_rls_and_rpcs.sql`](../../supabase/migrations/0003_rls_and_rpcs.sql) | RLS enabled on all 11 tables with the `C4 §4.3` policy matrix; `SECURITY DEFINER` helpers `is_pool_member` / `is_pool_leader_or_owner`; the `share_code_attempts` table (brute-force log); RPCs `join_shared_pool_by_code` and `rotate_pool_share_code`. |
 | [`0004_fix_join_rate_limit_attempt_log.sql`](../../supabase/migrations/0004_fix_join_rate_limit_attempt_log.sql) | Rate-limit fix (`S3 §3.3`): the invalid-code branch **returns** `{"error":"POOL_SHARE_CODE_INVALID"}` so the failed-attempt log commits; `AUTH_REQUIRED` / `POOL_JOIN_RATE_LIMITED` still raise. |
-| [`0005_personal_signals.sql`](../../supabase/migrations/0005_personal_signals.sql) | `personal_signals` (FR-506): table, index, timestamp trigger, RLS, publication. **Not yet applied to the hosted project.** |
+| [`0005_personal_signals.sql`](../../supabase/migrations/0005_personal_signals.sql) | `personal_signals` (FR-506): table, index, timestamp trigger, RLS, publication. Applied to the hosted project 2026-12-02; the sync rules are not deployed yet (§5). |
 
 Local verification: all five migrations apply cleanly.
 `supabase test db` runs the 38 pgTAP assertions in `rls_and_rpcs.test.sql` — **PASS**.

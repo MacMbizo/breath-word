@@ -11,5 +11,6 @@ export * from './appearance-store';
 export * from './passage-text';
 export * from './passages-store';
 export * from './story-store';
+export * from './truth-chain-store';
 export * from './signals-store';
 export * from './personal-signals-store';

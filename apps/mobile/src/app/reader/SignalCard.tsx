@@ -30,6 +30,8 @@ export interface SignalCardProps {
   readonly translationCode: string;
   readonly onPray: (reference: string, text: string, signal: PrayerSignal) => void;
   readonly onKeep: () => void;
+  /** FR-507 — open the Truth Chain on this passage. */
+  readonly onLinks: (startVerseId: number, endVerseId: number) => void;
   readonly onClose: () => void;
   /** FR-506 — the reader's own marks on this verse, kept apart below the source credit. */
   readonly mine?: ReactNode;
@@ -41,7 +43,7 @@ const REACH_LABELS = { DIRECT: 'Spoken to you', SHARED: 'His people then and now
 /** Long passages are shown in part; the reference always gives the whole range. */
 const PREVIEW_CHARS = 420;
 
-export function SignalCard({ cards, passageText, translationCode, onPray, onKeep, onClose, mine }: SignalCardProps) {
+export function SignalCard({ cards, passageText, translationCode, onPray, onKeep, onLinks, onClose, mine }: SignalCardProps) {
   const styles = useStyles();
   const { colors } = useTheme();
   const [index, setIndex] = useState(0);
@@ -151,6 +153,9 @@ export function SignalCard({ cards, passageText, translationCode, onPray, onKeep
         </Pressable>
         <Pressable onPress={onKeep} accessibilityRole="button" style={styles.secondary}>
           <Text style={styles.secondaryText}>Keep in a prayer pool</Text>
+        </Pressable>
+        <Pressable onPress={() => onLinks(card.startVerseId, card.endVerseId)} accessibilityRole="button" style={styles.secondary}>
+          <Text style={styles.secondaryText}>Linked passages</Text>
         </Pressable>
         <Text style={styles.credit}>{card.source.attributionText}</Text>
         {mine !== undefined && <View style={styles.mine}>{mine}</View>}

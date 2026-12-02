@@ -12,6 +12,7 @@ import type {
   FactbookDossier,
   FactbookEntity,
   FactbookEntityType,
+  LinkedPassage,
   PassageGuide,
   StoryEra,
   StoryItem,
@@ -21,6 +22,8 @@ import { AppError } from '../errors/AppError';
 
 const DEFAULT_STUDY_REFS_PACK = 'study_refs';
 const SAFE_PACK_ID = /^[a-z][a-z0-9_]*$/;
+/** The cross-reference lists as readers know them. */
+const LINK_SOURCES: Readonly<Record<string, string>> = { OPENBIBLE: 'OpenBible.info', TSK: 'Treasury of Scripture Knowledge' };
 
 interface CrossRefRow {
   id: number;
@@ -170,6 +173,31 @@ export class StudyRefsRepository {
       [startVerseId, endVerseId, boundedLimit],
     );
     return rows.map(mapCrossRefRow);
+  }
+
+  /**
+   * FR-507 — The passages linked to this one, strongest first, each once. Links the source's readers
+   * voted down are left out, and so are links back into the passage itself.
+   */
+  async getLinkedPassages(startVerseId: number, endVerseId: number, limit: number): Promise<LinkedPassage[]> {
+    const pack = await this.requirePack(this.studyRefsPackId);
+    const { rows } = await this.contentDb.query<Pick<CrossRefRow, 'to_start_verse_id' | 'to_end_verse_id' | 'votes' | 'source'>>(
+      `SELECT to_start_verse_id, to_end_verse_id, MAX(votes) AS votes, source
+         FROM ${pack}.cross_references
+        WHERE from_verse_id BETWEEN ? AND ? AND votes > 0
+          AND NOT (to_start_verse_id <= ? AND to_end_verse_id >= ?)
+        GROUP BY to_start_verse_id, to_end_verse_id
+        ORDER BY MAX(votes) DESC, MIN(id) ASC
+        LIMIT ?`,
+      [startVerseId, endVerseId, endVerseId, startVerseId, limit],
+    );
+    return rows.map((row) => ({
+      startVerseId: row.to_start_verse_id,
+      endVerseId: row.to_end_verse_id,
+      passageReference: formatCanonicalRange(row.to_start_verse_id, row.to_end_verse_id),
+      votes: row.votes,
+      sourceName: LINK_SOURCES[row.source] ?? row.source,
+    }));
   }
 
   /** FR-303 — Entities linked to a single verse or passage range. */

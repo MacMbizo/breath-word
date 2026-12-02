@@ -97,6 +97,18 @@ export class SignalsRepository {
     return rows.map(mapSignalRow);
   }
 
+  /** FR-507 — what the curated sources call a passage they list as a whole. */
+  async getPassageCategories(startVerseId: number, endVerseId: number): Promise<SignalCategory[]> {
+    const pack = await this.requirePack();
+    const { rows } = await this.contentDb.query<{ category: SignalCategory }>(
+      `SELECT DISTINCT category FROM ${pack}.verse_signals
+        WHERE start_verse_id <= ? AND end_verse_id >= ?
+        ORDER BY CASE category WHEN 'PROMISE' THEN 0 WHEN 'COMMAND' THEN 1 WHEN 'WARNING' THEN 2 ELSE 3 END`,
+      [startVerseId, endVerseId],
+    );
+    return rows.map((row) => row.category);
+  }
+
   /** FR-501/FR-504 — the cards for one verse: each mark with its heading path, credit, parts, context and reading. */
   async getSignalCards(verseId: number, translationCode?: string): Promise<SignalCard[]> {
     const pack = await this.requirePack();

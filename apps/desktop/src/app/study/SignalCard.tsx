@@ -24,6 +24,8 @@ export interface SignalCardProps {
   readonly translationCode: string;
   readonly onPray: (reference: string, text: string, signal: PrayerSignal) => void;
   readonly onKeep: () => void;
+  /** FR-507 — open the Truth Chain on this passage. */
+  readonly onLinks: (startVerseId: number, endVerseId: number) => void;
   readonly onClose: () => void;
   /** FR-506 — the reader's own marks on this verse, kept apart below the source credit. */
   readonly mine?: ReactNode;
@@ -34,7 +36,7 @@ const PREVIEW_CHARS = 600;
 const REACH_LABELS = { DIRECT: 'Spoken to you', SHARED: 'His people then and now', TRUTH: 'A truth about God' } as const;
 const LABEL = 'font-ui text-[11px] font-semibold uppercase tracking-[0.08em]';
 
-export function SignalCard({ cards, passageText, translationCode, onPray, onKeep, onClose, mine }: SignalCardProps) {
+export function SignalCard({ cards, passageText, translationCode, onPray, onKeep, onLinks, onClose, mine }: SignalCardProps) {
   const [index, setIndex] = useState(0);
   useEffect(() => setIndex(0), [cards]);
   const card = cards[Math.min(index, cards.length - 1)];
@@ -152,6 +154,13 @@ export function SignalCard({ cards, passageText, translationCode, onPray, onKeep
       </button>
       <button type="button" onClick={onKeep} className="rounded-pill bg-elevated py-sm font-ui text-uiSm text-ink-primary transition hover:bg-sunken">
         Keep in a prayer pool
+      </button>
+      <button
+        type="button"
+        onClick={() => onLinks(card.startVerseId, card.endVerseId)}
+        className="rounded-pill bg-elevated py-sm font-ui text-uiSm text-ink-primary transition hover:bg-sunken"
+      >
+        Linked passages
       </button>
       <p className="text-center font-ui text-[12px] leading-snug text-ink-secondary">{card.source.attributionText}</p>
       {mine !== undefined && <div className="border-t border-hairline pt-md">{mine}</div>}

@@ -274,6 +274,16 @@ export interface WordInspection {
   lexicon?: LexiconEntry;
 }
 
+/** FR-507 — a passage that a published cross-reference list links to another; the list gives no link type. */
+export interface LinkedPassage {
+  startVerseId: number;
+  endVerseId: number;
+  passageReference: string;
+  votes: number;
+  /** The list's name, shown on every link. */
+  sourceName: string;
+}
+
 /** Weighted cross-reference from `study_refs` (`cross_references`, FR-303). */
 export interface CrossReference {
   id: number;

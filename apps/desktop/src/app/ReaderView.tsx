@@ -36,6 +36,7 @@ import { markTarget, PersonalMarkCard, PersonalMarkDialog, PersonalMarkList, Per
 import { QuickLook } from './study/QuickLook';
 import { SignalCard } from './study/SignalCard';
 import { SIGNAL_LABELS, SignalSign, signalColor } from './study/SignalSign';
+import { TruthChainPanel } from './study/TruthChainPanel';
 import { StudyPanel, StudyRail, type StudyTab, type WordFocus } from './study/StudyPanel';
 import { useCurrentUserId } from './study/useCurrentUserId';
 import { useCoreStore, useCoreStoreSelector } from './useCoreStore';
@@ -221,6 +222,8 @@ export function ReaderView({ focusMode = false, onExitFocus, onPray, onBrowse }:
   /** The verse whose own marks are open (a verse with curated signs opens their card instead). */
   const [ownVerseId, setOwnVerseId] = useState<number | null>(null);
   const [marking, setMarking] = useState<MarkTarget | null>(null);
+  // FR-507 — the Truth Chain stays open beside the page while its links move the reader.
+  const chainOpen = useCoreStoreSelector(stores.truthChain, (state) => state.trail.length > 0);
   const closeMarking = useCallback(() => setMarking(null), []);
   useEffect(() => {
     void stores.personalSignals.getState().load();
@@ -242,6 +245,7 @@ export function ReaderView({ focusMode = false, onExitFocus, onPray, onBrowse }:
   const editMark = (mark: PersonalSignal) => setMarking({ startVerseId: mark.startVerseId, endVerseId: mark.endVerseId, mark });
   /** The margin of a verse: its curated card, the reader's own marks, or a new mark. */
   const openMargin = (verseId: number) => {
+    stores.truthChain.getState().close();
     setActiveAlignment(null);
     setOwnVerseId(null);
     if (signalMarks.has(verseId)) {
@@ -599,7 +603,15 @@ export function ReaderView({ focusMode = false, onExitFocus, onPray, onBrowse }:
           {chapter !== null && scripture}
         </div>
 
-        {chapter !== null && signalCards !== null && signalCards.length > 0 ? (
+        {chainOpen ? (
+          <div className="flex w-[440px] shrink-0 py-lg pr-lg">
+            <TruthChainPanel
+              source={{ packId, translationCode }}
+              onOpenVerse={openVerse}
+              onPray={(passageReference, text, signal) => onPray?.({ reference: passageReference, text, ...(signal === undefined ? {} : { signal }) })}
+            />
+          </div>
+        ) : chapter !== null && signalCards !== null && signalCards.length > 0 ? (
           <div className="flex w-[440px] shrink-0 py-lg pr-lg">
             <SignalCard
               cards={signalCards}
@@ -612,6 +624,10 @@ export function ReaderView({ focusMode = false, onExitFocus, onPray, onBrowse }:
               onKeep={() => {
                 stores.signals.getState().closeCards();
                 setCaptureOpen(true);
+              }}
+              onLinks={(startVerseId, endVerseId) => {
+                stores.signals.getState().closeCards();
+                void stores.truthChain.getState().open({ startVerseId, endVerseId }, { packId, translationCode });
               }}
               onClose={() => stores.signals.getState().closeCards()}
               {...(signalVerseId === null

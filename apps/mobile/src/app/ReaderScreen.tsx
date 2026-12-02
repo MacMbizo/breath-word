@@ -107,6 +107,8 @@ export function ReaderScreen({ start }: ReaderScreenProps = {}) {
   /** The verse whose own marks are open (a verse with curated signs opens their card instead). */
   const [ownVerseId, setOwnVerseId] = useState<number | null>(null);
   const [marking, setMarking] = useState<MarkTarget | null>(null);
+  // FR-507 — a Truth Chain left to read a passage in its chapter: the way back to it.
+  const chainStop = useCoreStoreSelector(runtime.stores.truthChain, (state) => state.trail[state.trail.length - 1] ?? null);
 
   const [translationsReady, setTranslationsReady] = useState(false);
   const [passageOpen, setPassageOpen] = useState(false);
@@ -561,6 +563,11 @@ export function ReaderScreen({ start }: ReaderScreenProps = {}) {
                 closeSignals();
                 setCaptureOpen(true);
               }}
+              onLinks={(startVerseId, endVerseId) => {
+                closeSignals();
+                void runtime.stores.truthChain.getState().open({ startVerseId, endVerseId }, { packId, translationCode });
+                router.push('/chain');
+              }}
               onClose={closeSignals}
               {...(signalVerseId === null
                 ? {}
@@ -598,7 +605,15 @@ export function ReaderScreen({ start }: ReaderScreenProps = {}) {
               onClose={() => setActiveWord(null)}
             />
           ) : (
-            <AudioMiniPlayer floating packId={packId} translationCode={translationCode} bookNumber={bookNumber} chapter={chapterNumber} reference={reference} />
+            <>
+              {chainStop !== null && (
+                <Pressable onPress={() => router.push('/chain')} accessibilityRole="button" style={styles.chainBack}>
+                  <Icon name="back" size={16} color={colors.text.primary} />
+                  <Text style={styles.chapterButtonText}>{`Truth Chain · ${chainStop.passageReference}`}</Text>
+                </Pressable>
+              )}
+              <AudioMiniPlayer floating packId={packId} translationCode={translationCode} bookNumber={bookNumber} chapter={chapterNumber} reference={reference} />
+            </>
           )}
         </View>
       )}
@@ -874,6 +889,19 @@ const useStyles = makeStyles((c, t) => ({
   chapterButtonNext: { backgroundColor: c.accent.primary },
   chapterButtonNextText: { fontFamily: t.fonts.ui.semibold, fontSize: FONT_SIZES.uiSm, color: c.text.onAccent },
   hidden: { opacity: 0 },
+  chainBack: {
+    alignSelf: 'center',
+    minHeight: MIN_TOUCH_TARGET,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.xs,
+    marginBottom: SPACING.sm,
+    paddingHorizontal: SPACING.lg,
+    borderRadius: RADII.pill,
+    borderWidth: 1,
+    borderColor: c.border.strong,
+    backgroundColor: c.bg.elevated,
+  },
   // Reaches from the status bar to the nav, so a tall card shrinks and scrolls instead of running off the top.
   floating: { position: 'absolute', left: SPACING.md, right: SPACING.md, justifyContent: 'flex-end' },
   muted: { fontFamily: t.fonts.ui.regular, fontSize: FONT_SIZES.uiSm, color: c.text.secondary },

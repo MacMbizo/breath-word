@@ -67,11 +67,20 @@ breath-word/
 
 ## 5. Status snapshot (as of 2026-12-02)
 
-**Where the 2026-12-02 session stopped — FR-506 personal signals built; the server side waits for the owner:**
+**In progress — FR-507 Truth Chain (code written, NOT yet seen in either running app):**
+- Core `truth-chain-store.ts`, `getLinkedPassages`, `getPassageCategories`, `truth-chain.test.ts`. Desktop `TruthChainPanel.tsx`;
+  mobile `TruthChainScreen.tsx` (`/chain`). Opens from "Linked passages" on a signal card. Links are untyped (`D1` §4.8).
+- Left: check 1 John 1:9 on desktop (isolated copy) and the phone (needs `study_refs`), an entry from the reader's own mark
+  card, then the docs (`D1` §4.8, `G5`, `G3` v1.0.67).
+- Known small bug, not fixed: `prayerSignalFor` / `prayerSignalForDaily` (signals store) split text that has lost its `¶`, so
+  KJV Jeremiah 3:12, Amos 5:4 and Zechariah 2:10 split two characters late when prayed from a promise list.
+
+**Where the 2026-12-02 session stopped — FR-506 personal signals built:**
 - The reader's own marks: `PersonalMarks.tsx` (both apps), `MyMarksScreen.tsx` / `MyMarksView.tsx`, store `personal-signals-store.ts`.
-- **Needs the owner's yes:** apply `supabase/migrations/0005_personal_signals.sql` to the hosted project, then deploy
-  `supabase/powersync/sync-rules.yaml` to PowerSync Cloud, in that order. Until then do not write marks on any real device, signed in or guest
-  (its uploads would wait). Then check two devices and the ciphertext in Supabase, and set `FR-506` to Implemented.
+- **Done (owner approved):** `0005_personal_signals.sql` is on the hosted project (checked: RLS, publication, PowerSync can read it).
+- **Left (owner approved, needs a PowerSync sign-in on this PC: `npx powersync login`):** deploy
+  `supabase/powersync/sync-rules.yaml` to PowerSync Cloud. Until then do not write marks on any real device, signed in or guest
+  (uploads work now, but PowerSync may remove an uploaded row that no sync rule covers from the device). Then check two devices and the ciphertext in Supabase, and set `FR-506` to Implemented.
 - **Vault fix:** after a restart the vault counted as "off" until its screen was opened, so private notes could be saved in plain
   text (`B6`). Fixed in `vault-repository.ts` (`resolveEnabled`, `sealLeftoverPlaintext`).
 - To test on desktop without the live backend: `tauri dev --config` with another `identifier`, and the three

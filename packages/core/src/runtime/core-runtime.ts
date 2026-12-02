@@ -37,6 +37,7 @@ import { createPrayerStore, type PrayerStore } from '../stores/prayer-store';
 import { createReaderStore, type ReaderStore } from '../stores/reader-store';
 import { createPassagesStore, type PassagesStore } from '../stores/passages-store';
 import { createStoryStore, type StoryStore } from '../stores/story-store';
+import { createTruthChainStore, type TruthChainStore } from '../stores/truth-chain-store';
 import { createPersonalSignalsStore, type PersonalSignalsStore } from '../stores/personal-signals-store';
 import { createSignalsStore, type SignalsStore } from '../stores/signals-store';
 import { createStudyStore, type StudyStore } from '../stores/study-store';
@@ -111,6 +112,8 @@ export interface CoreStores {
   readonly passages: PassagesStore;
   /** FR-508 — the Unfolding Story: eras, and passages in the order they happened. */
   readonly story: StoryStore;
+  /** FR-507 — the Truth Chain: a passage, its linked passages, and the trail followed through them. */
+  readonly truthChain: TruthChainStore;
 }
 
 /** The wired core, ready for the UI to consume. */
@@ -264,6 +267,7 @@ export function initCoreRuntime(options: InitCoreRuntimeOptions): CoreRuntime {
     ),
     passages: createPassagesStore(repositories.signals, repositories.reader),
     story: createStoryStore(repositories.studyRefs, repositories.reader),
+    truthChain: createTruthChainStore(repositories.studyRefs, repositories.signals, repositories.reader),
   };
 
   // FR-506 — a locked note must leave memory, an unlocked or newly synced one must appear.
