@@ -9,6 +9,7 @@ import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { CircumstancePromise, DailyPromise, SignalCard, SignalCircumstance, VerseSignal } from '../domain/types';
 import { asAppError, isAppError, type AppError, type AppErrorFallback } from '../errors/AppError';
 import type { PrayerSignal } from '../prayer/prompt-templates';
+import type { PromiseRange } from '../signals/kept-promises';
 import { prayerSignalFromCard } from '../signals/parts-view';
 import type { ReaderRepository } from '../repositories/reader-repository';
 import type { SignalsRepository } from '../repositories/signals-repository';
@@ -24,6 +25,9 @@ const notAttached = (err: unknown): boolean => isAppError(err) && err.code === '
 
 /** FR-503 — a promise with its words in the reader's translation (`null` when that pack lacks them). */
 export type CircumstancePromiseView = CircumstancePromise & { readonly text: string | null };
+
+/** FR-505 — today's promise with its words in the reader's translation, when one is installed. */
+export type DailyPromiseView = DailyPromise & { readonly text: string | null; readonly translationCode: string | null };
 
 /** The open "Promises for when I'm…" list. */
 export interface OpenCircumstance {
@@ -49,7 +53,9 @@ export interface SignalsState {
   /** Cards for the tapped verse (`null` = closed). */
   readonly cards: readonly SignalCard[] | null;
   readonly cardVerseId: number | null;
-  readonly dailyPromise: DailyPromise | null;
+  readonly dailyPromise: DailyPromiseView | null;
+  /** `ready` with no `dailyPromise` means the pack is not installed (or has no daily promises). */
+  readonly dailyPromiseStatus: 'idle' | 'ready';
   /** FR-503 — the circumstance choices; empty when the pack has none (before 0.6.0) or is absent. */
   readonly circumstances: readonly SignalCircumstance[];
   readonly circumstancesStatus: 'idle' | 'loading' | 'ready';
@@ -58,13 +64,16 @@ export interface SignalsState {
   loadChapter(book: number, chapter: number): Promise<void>;
   openCards(verseId: number, translationCode?: string): Promise<void>;
   closeCards(): void;
-  loadDailyPromise(date?: Date): Promise<void>;
+  /** FR-505 — the promise for `date`'s calendar day, with its words from `text` when given. */
+  loadDailyPromise(date?: Date, text?: PromiseTextSource): Promise<void>;
   loadCircumstances(): Promise<void>;
   /** Load a circumstance's promises, with their words from `text` when given. */
   showCircumstance(code: string, text?: PromiseTextSource): Promise<void>;
   closeCircumstance(): void;
   /** FR-504 — the prayer shape for a listed promise (its parts and "For me" reading when the pack has them). */
   prayerSignalFor(promise: VerseSignal, text: string, translationCode: string): Promise<PrayerSignal>;
+  /** FR-505 — the same for a daily promise, which is a promise even when no compilation marks it. */
+  prayerSignalForDaily(promise: DailyPromiseView): Promise<PrayerSignal>;
 }
 
 export type SignalsStore = StoreApi<SignalsState>;
@@ -73,8 +82,9 @@ export function createSignalsStore(repository: SignalsRepository, reader?: Reade
   let chapterRequest = 0;
   let cardRequest = 0;
   let circumstanceRequest = 0;
+  let dailyRequest = 0;
 
-  const promiseText = async (promise: CircumstancePromise, text: PromiseTextSource | undefined): Promise<string | null> => {
+  const promiseText = async (promise: PromiseRange, text: PromiseTextSource | undefined): Promise<string | null> => {
     if (reader === undefined || text === undefined) return null;
     try {
       const verses = await reader.getVerseRange(text.packId, text.translationCode, promise.startVerseId, promise.endVerseId);
@@ -92,6 +102,7 @@ export function createSignalsStore(repository: SignalsRepository, reader?: Reade
     cards: null,
     cardVerseId: null,
     dailyPromise: null,
+    dailyPromiseStatus: 'idle',
     circumstances: [],
     circumstancesStatus: 'idle',
     openCircumstance: null,
@@ -126,12 +137,17 @@ export function createSignalsStore(repository: SignalsRepository, reader?: Reade
       set({ cards: null, cardVerseId: null });
     },
 
-    async loadDailyPromise(date = new Date()) {
+    async loadDailyPromise(date = new Date(), text) {
+      const request = (dailyRequest += 1);
       try {
-        set({ dailyPromise: await repository.getDailyPromise(date.getMonth() + 1, date.getDate()), error: null });
+        const promise = await repository.getDailyPromise(date.getMonth() + 1, date.getDate());
+        const words = promise === null ? null : await promiseText(promise, text);
+        if (request !== dailyRequest) return;
+        const dailyPromise = promise === null ? null : { ...promise, text: words, translationCode: text?.translationCode ?? null };
+        set({ dailyPromise, dailyPromiseStatus: 'ready', error: null });
       } catch (err) {
-        if (notAttached(err)) set({ dailyPromise: null });
-        else set({ error: asAppError(err, SIGNALS_FAILURE) });
+        if (request !== dailyRequest) return;
+        set({ dailyPromise: null, dailyPromiseStatus: 'ready', error: notAttached(err) ? null : asAppError(err, SIGNALS_FAILURE) });
       }
     },
 
@@ -184,6 +200,21 @@ export function createSignalsStore(repository: SignalsRepository, reader?: Reade
         // Fall through: the category alone still shapes the prayer.
       }
       return { category: promise.category };
+    },
+
+    async prayerSignalForDaily(promise) {
+      if (promise.translationCode !== null && promise.text !== null) {
+        try {
+          const cards = await repository.getSignalCards(promise.startVerseId, promise.translationCode);
+          const card = cards.find(
+            (c) => c.category === 'PROMISE' && c.startVerseId === promise.startVerseId && c.endVerseId === promise.endVerseId,
+          );
+          if (card !== undefined) return prayerSignalFromCard(card, promise.text, promise.translationCode);
+        } catch {
+          // Fall through: the category alone still shapes the prayer.
+        }
+      }
+      return { category: 'PROMISE' };
     },
   }));
 }

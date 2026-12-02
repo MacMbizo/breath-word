@@ -498,6 +498,24 @@ export class PrayerPoolRepository {
     return this.toItemViews(rows);
   }
 
+  /**
+   * FR-505 — everything the user captured themselves, across every pool they can still see, in
+   * rotation order. Other members' items and archived cards are left out.
+   */
+  async listOwnItems(userId: string): Promise<PrayerPoolItemView[]> {
+    const { rows } = await this.userDb.query<ItemJoinRow>(
+      `${ITEM_SELECT}
+        JOIN prayer_pools p ON p.id = i.pool_id AND p.deleted_at IS NULL
+        WHERE i.created_by_user_id = ? AND i.deleted_at IS NULL AND COALESCE(s.is_archived, 0) = 0
+          AND (p.owner_user_id = ? OR EXISTS (
+                SELECT 1 FROM prayer_pool_members m
+                 WHERE m.pool_id = p.id AND m.user_id = ? AND m.deleted_at IS NULL))
+        ORDER BY (s.last_prayed_at IS NULL) DESC, s.last_prayed_at ASC, i.created_at ASC`,
+      [userId, userId, userId, userId],
+    );
+    return this.toItemViews(rows);
+  }
+
   // ---- Internals -------------------------------------------------------------------------
 
   private async toItemViews(rows: ItemJoinRow[]): Promise<PrayerPoolItemView[]> {
@@ -517,7 +535,8 @@ export class PrayerPoolRepository {
       endVerseId: row.end_verse_id,
       passageReference: formatCanonicalRange(row.start_verse_id, row.end_verse_id),
       translationCode: row.translation_code,
-      capturedText: row.captured_text,
+      // The KJV's paragraph marks (¶) are typesetting, not words to pray; older captures stored them.
+      capturedText: row.captured_text.replace(/¶\s*/g, ''),
       isEncrypted,
       prayCount: row.pray_count ?? 0,
       isArchived: row.is_archived === 1,

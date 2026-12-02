@@ -16,6 +16,7 @@ export type Tab =
   | 'library'
   | 'breathe'
   | 'pools'
+  | 'today'
   | 'promises'
   | 'deck'
   | 'pray'
@@ -46,6 +47,7 @@ const GROUPS: readonly NavGroup[] = [
     label: 'Pray',
     icon: 'pray',
     items: [
+      { tab: 'today', label: 'Today’s promise' },
       { tab: 'promises', label: 'Promises for when I’m…' },
       { tab: 'breathe', label: 'Breath prayer' },
       { tab: 'deck', label: 'Prayer session' },

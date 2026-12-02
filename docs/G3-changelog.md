@@ -1,9 +1,9 @@
 # G3: Living Changelog
 
 **Document ID:** `G3`  
-**Version:** `1.0.61`  
+**Version:** `1.0.62`  
 **Status:** `Active`  
-**Last Updated:** `2026-11-30`  
+**Last Updated:** `2026-12-02`  
 **Related Docs:** `G1`, `G4`, `F1`
 
 This changelog tracks approved changes to the Breath & Word documentation suite. Entries are append-only; when a schema, contract, ADR, phase boundary, or canonical term changes, add a new entry here and update `G1-index.md` if a document is added/removed.
@@ -14,6 +14,7 @@ This changelog tracks approved changes to the Breath & Word documentation suite.
 
 | Version | Date | Author | Summary |
 | --- | --- | --- | --- |
+| `v1.0.62` | `2026-12-02` | Claude | **FR-505 Today's promise and the promises you kept (`D1` board F).** Core: `loadDailyPromise` adds the verse's words, `prayerSignalForDaily`, `PrayerPoolRepository.listOwnItems` (my captures across pools, rotation order), `SignalsRepository.getPromiseRanges`, `signals/kept-promises.ts`, prayer store `loadKeptPromises` / `loadPromiseQueue`. A kept item counts as a promise only when a source lists one in its passage. Mobile: top of the Pray tab; desktop: Pray › Today's promise. Keep goes to a private "Promises" pool by default; "Pray through my promises" runs the FR-203 deck over them, and a kept row starts the deck on that promise. Deck fixes: Skip / Prayed are buttons as well as a swipe, skipped cards no longer count as prayed, the session logs once with the time actually spent, and an earlier session's cards never flash. `study_signals` 0.6.1: 31 December no longer carries CCEL's 84,000-character link index, `--` becomes a dash, one scanned title corrected (69 daily rows changed, nothing else). Mobile "Promises for when I'm…" folds the other circumstances away once one is chosen. `G5` 1.6.0. |
 | `v1.0.61` | `2026-11-30` | Claude | **FR-503 "Promises for when I'm…" built.** `study_signals` 0.6.0 adds `signal_circumstances` (`B4` 1.1.1) from `data/circumstances.json` (`parse-datasets signals --circumstances`); 25 circumstances, Clarke's headings verbatim, PROMISE signals of each circumstance's own headings, each passage once. Core: repository queries, `ReaderRepository.getVerseRange`, store `showCircumstance` / `prayerSignalFor`, pool choice and Keep helper. Mobile `/promises` (Pray hub) and desktop Pray › Promises for when I'm… (`D1` board E): chips, promises grouped under Clarke's headings, Pray this, Keep → Keep in <pool> (circumstance pool preselected or created). The table is still the owner's **draft** — wording and pools change by editing the JSON and rebuilding the pack. `G5` 1.5.1. |
 | `v1.0.60` | `2026-11-29` | Claude | **"For me" readings approved.** The owner approved all 62 readings (checked identical to the written set after the spreadsheet save). `study_signals` 0.5.2 carries them: every split verse's card now shows its For me line and Pray this promise opens from it. |
 | `v1.0.59` | `2026-11-29` | Claude | **"For me" readings written.** Owner decision: Claude writes the readings (the rules were too limited), the owner still approves each. All 62 written from each verse's passage (`data/claude-readings-2026-11-29.json`, `scripts/apply-readings.ts`); `signal-readings.csv` gains `drafted_by` (rule · claude · owner, a rebuild never overwrites claude or owner wording) and `based_on`. Proverbs about wisdom read "Wisdom…", not "God promises…"; Job 22:23 is named as Eliphaz's counsel (new passage context). `study_signals` 0.5.1; review list `signals-parts-review-0.5.1.csv`. `D1` §4.7 updated. |

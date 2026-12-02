@@ -217,7 +217,7 @@ export function initCoreRuntime(options: InitCoreRuntimeOptions): CoreRuntime {
     appearance: createAppearanceStore(repositories.appearance),
     reader: createReaderStore(repositories.reader),
     packs: createPackStore(repositories.packs),
-    prayer: createPrayerStore(repositories.prayer, adapters.poolShare ?? null),
+    prayer: createPrayerStore(repositories.prayer, adapters.poolShare ?? null, () => repositories.signals.getPromiseRanges()),
     vault: vaultStore,
     sync: createSyncStore({ adapter: syncAdapter, emitter: events }),
     account: createAccountStore({

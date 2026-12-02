@@ -2,8 +2,8 @@
 
 > **Read this first** when resuming work in a fresh session or on a new machine. It is a concise
 > orientation, **not** a replacement for the specs. Authoritative specs live in `docs/` — start at
-> `docs/G1-index.md`. The living changelog is `docs/G3-changelog.md` (currently `v1.0.61`); the
-> requirements register is `docs/G5-requirements-register.md` (currently `1.5.1`).
+> `docs/G1-index.md`. The living changelog is `docs/G3-changelog.md` (currently `v1.0.62`); the
+> requirements register is `docs/G5-requirements-register.md` (currently `1.6.0`).
 
 ---
 
@@ -54,7 +54,7 @@ breath-word/
 6. **UI & a11y:** tokens only (no hex), UI-thread animations with Reduced Motion fallbacks, Hebrew/Aramaic
    wrapped in `dir="rtl"` + `unicode-bidi: isolate` (mobile: RLI/LRI…PDI isolates + `writingDirection`).
 7. **Errors & gate:** every thrown error is a canonical C3 `AppError`.
-   **Gate: `pnpm turbo lint typecheck test` → must be 13/13** (core 317 tests, pack-builder 122, tokens 47).
+   **Gate: `pnpm turbo lint typecheck test` → must be 13/13** (core 332 tests, pack-builder 125, tokens 71).
 
 ## 4. Dev environment
 
@@ -65,7 +65,23 @@ breath-word/
   CRLF files: prefer the Edit tool.
 - `tools/pack-builder` CLIs run through **`tsx`**.
 
-## 5. Status snapshot (as of 2026-11-30)
+## 5. Status snapshot (as of 2026-12-02)
+
+**Where the 2026-12-02 session stopped — FR-505 "Today's promise" and kept promises built:**
+- Mobile: top of the Pray tab (`TodaysPromise.tsx`). Desktop: Pray › Today's promise (`TodayView.tsx`). Shared Keep sheet
+  `KeepPromiseSheet.tsx` / `KeepPromiseDialog.tsx`. Session deck: `/prayer-session?source=promises&first=<itemId>`.
+- `study_signals` **0.6.1** is in `out/` (fixes the 31 December reflection). Phones and desktops on 0.6.0 show an Update in
+  Library. Rebuild command: §5 below plus `--circumstances data/circumstances.json`.
+- **Use the owner's phone, not the emulator, for mobile checks** (owner, 2026-12-02). The S25 Ultra is paired over wireless
+  debugging; `adb install -r --user 0` keeps its data. The new release APK is installed.
+- **The PC's address no longer matters for phone builds:** the APK and `out/manifest.json` use `http://127.0.0.1:8787`, carried
+  over wireless debugging by `adb reverse tcp:8787 tcp:8787` (re-run it after each reconnect, with `serve:packs` running).
+- Desktop dev data gained a "Promises" pool holding Psalm 16:8, from testing.
+- **Not built:** the optional OS reminder (needs a notification library on both apps; same gap as FR-107 / FR-304).
+- **Next:** the owner's four answers on the circumstance table, then `FR-502` collections and book lists, the tap-to-fill
+  blank in "A prayer to begin", and the `EXTRAS-SEL` packs.
+
+**Earlier (2026-11-30):**
 
 **Where the 2026-11-30 session stopped — FR-503 "Promises for when I'm…" built:**
 - `study_signals` **0.6.0** (in `out/`) carries `signal_circumstances` (25) from `data/circumstances.json`
@@ -80,8 +96,6 @@ breath-word/
   "Anxiety" pool with Deuteronomy 33:12 into the desktop dev data. **Mobile not yet run on a device** (typechecks only).
 - `apps/mobile/.expo/types/router.d.ts` (git-ignored, generated) was hand-patched for `/promises`; `expo start`
   regenerates it.
-- **The PC is on another network now (10.8.2.102, not 192.168.1.5).** `out/manifest.json` still points phone downloads
-  at 192.168.1.5; a phone build needs the IP check from §5 below.
 
 **Earlier (2026-11-29):**
 

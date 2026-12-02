@@ -11,6 +11,7 @@ export * from './audio/sleep-fade';
 export * from './signals/marks';
 export * from './signals/parts-view';
 export * from './signals/circumstances';
+export * from './signals/kept-promises';
 export * from './events';
 export * from './adapters';
 export * from './sync';

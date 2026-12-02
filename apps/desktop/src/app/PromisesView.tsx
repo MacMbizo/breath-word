@@ -3,28 +3,15 @@
 // (FR-504) and Keep (FR-201: Keep → Keep in <pool>, two clicks). Data comes from the core stores.
 import { useEffect, useMemo, useState } from 'react';
 
-import {
-  circumstancePoolTitle,
-  keepCircumstancePromise,
-  poolForCircumstance,
-  type CircumstancePromiseView,
-  type PrayerPoolView,
-  type SignalCircumstance,
-} from '@breath-and-word/core';
+import type { CircumstancePromiseView } from '@breath-and-word/core';
 
 import { useCoreRuntime } from './CoreRuntime';
+import { KeepPromiseDialog } from './KeepPromiseDialog';
+import { CHIP, CHIP_OFF, CHIP_ON, LABEL, PRIMARY, SECONDARY } from './promiseStyles';
 import type { PrayRequest } from './ReaderView';
 import { Icon } from './shell/Icon';
 import { SignalSign, signalColor } from './study/SignalSign';
-import { useCurrentUserId } from './study/useCurrentUserId';
 import { useCoreStore } from './useCoreStore';
-
-const LABEL = 'font-ui text-[11px] font-semibold uppercase tracking-[0.08em]';
-const CHIP = 'min-h-[40px] rounded-pill border px-lg font-ui text-uiSm transition';
-const CHIP_OFF = 'border-hairline bg-surface text-ink-primary hover:bg-sunken';
-const CHIP_ON = 'border-accent bg-accent font-semibold text-ink-on-accent';
-const PRIMARY = 'min-h-[40px] rounded-pill bg-accent px-lg font-ui text-uiSm font-semibold text-ink-on-accent transition hover:opacity-90 disabled:opacity-50';
-const SECONDARY = 'min-h-[40px] rounded-pill border border-hairline bg-elevated px-lg font-ui text-uiSm text-ink-primary transition hover:bg-sunken';
 
 /** Long passages are shown in part; the reference always names the whole range. */
 const PREVIEW_CHARS = 420;
@@ -139,7 +126,7 @@ export function PromisesView({ onPray }: { onPray: (request: PrayRequest) => voi
       </div>
 
       {open !== null && keeping !== null && translationCode !== null && (
-        <KeepDialog
+        <KeepPromiseDialog
           circumstance={open.circumstance}
           promise={keeping}
           translationCode={translationCode}
@@ -201,113 +188,5 @@ function PromiseCard({
         )}
       </div>
     </article>
-  );
-}
-
-/** Keep → Keep in <pool>: the circumstance's pool is preselected (or offered as new). */
-function KeepDialog({
-  circumstance,
-  promise,
-  translationCode,
-  onClose,
-  onKept,
-}: {
-  circumstance: SignalCircumstance;
-  promise: CircumstancePromiseView;
-  translationCode: string;
-  onClose: () => void;
-  onKept: (pool: PrayerPoolView) => void;
-}) {
-  const runtime = useCoreRuntime();
-  const userId = useCurrentUserId();
-  const { pools, poolsStatus } = useCoreStore(runtime.stores.prayer);
-  /** `undefined` = not chosen yet (use the suggestion); `null` = a new pool. */
-  const [chosen, setChosen] = useState<PrayerPoolView | null | undefined>(undefined);
-  const [saving, setSaving] = useState(false);
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    if (userId !== null) void runtime.stores.prayer.getState().loadPools(userId);
-  }, [runtime, userId]);
-
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
-
-  const writable = pools.filter((pool) => pool.userRole !== 'MEMBER' || pool.allowMemberContributions);
-  const suggested = poolForCircumstance(pools, circumstance);
-  const target = chosen === undefined ? suggested : chosen;
-  const newTitle = circumstancePoolTitle(circumstance);
-
-  const keep = async () => {
-    if (userId === null || saving) return;
-    setSaving(true);
-    setFailed(false);
-    const pool = await keepCircumstancePromise(runtime.stores.prayer.getState(), {
-      userId,
-      circumstance,
-      pool: target,
-      promise,
-      translationCode,
-      text: promise.text ?? promise.passageReference,
-    });
-    setSaving(false);
-    if (pool === null) setFailed(true);
-    else onKept(pool);
-  };
-
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center"
-      style={{ backgroundColor: 'color-mix(in srgb, var(--bw-bg-canvas) 78%, transparent)' }}
-      onClick={onClose}
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={`Keep ${promise.passageReference}`}
-        className="flex w-[440px] flex-col gap-md rounded-lg border border-hairline bg-surface p-xl shadow-sm"
-        onClick={(event) => event.stopPropagation()}
-      >
-        <div className="flex items-center justify-between gap-sm">
-          <h2 className="font-display text-[26px] font-semibold leading-tight text-ink-primary">{`Keep ${promise.passageReference}`}</h2>
-          <button type="button" onClick={onClose} className="flex h-8 w-8 items-center justify-center rounded-pill text-ink-secondary hover:bg-sunken" aria-label="Close">
-            <Icon name="close" size={16} />
-          </button>
-        </div>
-        <span className={`${LABEL} text-ink-secondary`}>In which prayer pool?</span>
-        {poolsStatus === 'loading' && pools.length === 0 ? (
-          <p className="font-ui text-uiSm text-ink-secondary">Loading pools…</p>
-        ) : (
-          <div className="flex flex-wrap gap-sm" role="radiogroup" aria-label="Prayer pool">
-            {suggested === null && (
-              <button type="button" role="radio" aria-checked={target === null} onClick={() => setChosen(null)} className={`${CHIP} ${target === null ? CHIP_ON : CHIP_OFF}`}>
-                {`New: ${newTitle}`}
-              </button>
-            )}
-            {writable.map((pool) => (
-              <button
-                key={pool.id}
-                type="button"
-                role="radio"
-                aria-checked={target?.id === pool.id}
-                onClick={() => setChosen(pool)}
-                className={`${CHIP} ${target?.id === pool.id ? CHIP_ON : CHIP_OFF}`}
-              >
-                {pool.title}
-              </button>
-            ))}
-          </div>
-        )}
-        {failed && <p className="font-ui text-uiSm text-ink-primary">That promise could not be kept. Please try again.</p>}
-        <button type="button" onClick={() => void keep()} disabled={userId === null || saving} className={PRIMARY}>
-          {saving ? 'Keeping…' : `Keep in ${target === null ? newTitle : target.title}`}
-        </button>
-      </div>
-    </div>
   );
 }

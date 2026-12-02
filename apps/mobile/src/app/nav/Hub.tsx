@@ -18,17 +18,29 @@ export interface HubLink {
   readonly detail: string;
 }
 
-export function HubScreen({ title, lede, links, children }: { title: string; lede: string; links: readonly HubLink[]; children?: ReactNode }) {
+export interface HubScreenProps {
+  readonly title: string;
+  /** A quiet line above the title (the date on the Pray tab). */
+  readonly eyebrow?: string;
+  readonly lede?: string;
+  readonly links: readonly HubLink[];
+  readonly children?: ReactNode;
+}
+
+export function HubScreen({ title, eyebrow, lede, links, children }: HubScreenProps) {
   const styles = useStyles();
   const { colors } = useTheme();
   const router = useRouter();
   const clearance = useNavClearance();
   return (
     <ScrollView style={styles.root} contentContainerStyle={[styles.content, { paddingBottom: clearance }]}>
-      <Text accessibilityRole="header" style={styles.title}>
-        {title}
-      </Text>
-      <Text style={styles.lede}>{lede}</Text>
+      <View>
+        {eyebrow !== undefined && <Text style={styles.eyebrow}>{eyebrow}</Text>}
+        <Text accessibilityRole="header" style={styles.title}>
+          {title}
+        </Text>
+      </View>
+      {lede !== undefined && <Text style={styles.lede}>{lede}</Text>}
       {children}
       <View style={styles.list}>
         {links.map((link) => (
@@ -54,10 +66,11 @@ export function HubScreen({ title, lede, links, children }: { title: string; led
 const useStyles = makeStyles((c, t) => ({
   root: { flex: 1, backgroundColor: c.bg.canvas },
   content: { paddingHorizontal: SPACING.xl, paddingTop: SPACING.xl, gap: SPACING.lg },
+  eyebrow: { fontFamily: t.fonts.ui.regular, fontSize: FONT_SIZES.uiSm, color: c.text.secondary },
   title: {
     fontFamily: t.fonts.display.semibold,
     fontSize: 44,
-    lineHeight: 48,
+    lineHeight: 56,
     color: c.text.primary,
   },
   lede: {

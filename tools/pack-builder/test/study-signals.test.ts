@@ -257,7 +257,17 @@ const CHECKBOOK_FIXTURE = `
 
    "I will set him on high because he hath known my name Ps. 91:14
 
-   An unbalanced quotation mark in the source.
+   An unbalanced quotation mark in the source; -- yes.
+     __________________________________________________________________
+
+                                    Indexes
+     __________________________________________________________________
+
+Index of Scripture References
+
+   Genesis
+
+   [1]3:15
 `;
 
 describe('parseFaithsCheckbook', () => {
@@ -272,6 +282,10 @@ describe('parseFaithsCheckbook', () => {
     expect(result.entries[0]?.ranges).toEqual([{ start: 1_003_015, end: 1_003_015 }]);
     expect(result.entries[0]?.reflection).toBe('This is the first promise to fallen man. It contains the whole gospel.\n\nSecond paragraph.');
     expect(result.unresolved).toEqual([]);
+  });
+
+  it('ends the last day before the indexes CCEL appends', () => {
+    expect(result.entries.at(-1)?.reflection).toBe('An unbalanced quotation mark in the source; — yes.');
   });
 
   it("parses Spurgeon's own index so entries can be cross-checked", () => {

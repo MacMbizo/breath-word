@@ -273,6 +273,25 @@ describe('createSignalsStore', () => {
     expect(store.getState().openCircumstance).toBeNull();
   });
 
+  it("loads the day's promise with its words, and shapes its prayer", async () => {
+    const reader = {
+      getVerseRange: async (_pack: string, code: string, start: number) => [{ plainText: `¶ ${code} ${start}` }],
+    } as unknown as ReaderRepository;
+    const store = createSignalsStore(repo, reader);
+    expect(store.getState().dailyPromiseStatus).toBe('idle');
+    await store.getState().loadDailyPromise(new Date(2027, 1, 28), { packId: 'trans_kjv', translationCode: 'KJV' });
+    const daily = store.getState().dailyPromise;
+    expect(daily).toMatchObject({ title: 'A FEBRUARY PROMISE', text: 'KJV 19023001', translationCode: 'KJV' });
+    expect(await store.getState().prayerSignalForDaily(daily!)).toEqual({ category: 'PROMISE' });
+    const marked = { ...daily!, startVerseId: 20_003_006, endVerseId: 20_003_006 };
+    expect((await store.getState().prayerSignalForDaily(marked)).reading).toContain('God promises to direct my paths');
+
+    await store.getState().loadDailyPromise(new Date(2027, 2, 1));
+    expect(store.getState()).toMatchObject({ dailyPromise: null, dailyPromiseStatus: 'ready', error: null });
+    expect(await repo.getPromiseRanges()).toContainEqual({ startVerseId: 19_023_001, endVerseId: 19_023_001 });
+    expect(await repo.getPromiseRanges()).not.toContainEqual({ startVerseId: 5_028_015, endVerseId: 5_028_068 });
+  });
+
   it('treats a missing pack as "no signs", not an error', async () => {
     const store = createSignalsStore(new SignalsRepository({ contentDb: new NodeContentDbAdapter() }));
     await store.getState().loadChapter(20, 3);

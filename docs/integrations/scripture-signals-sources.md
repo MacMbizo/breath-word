@@ -64,6 +64,9 @@ Checked 2026-11-28 by opening each page.
 - **Spot check against the 1803 scan:** "Direction" matches exactly, in order, including Proverbs 3:6. "Honour"
   differs by one verse: the 2009 reformat drops **Proverbs 14:19**, which the 1803 edition lists. A full
   reconciliation against the 1803 OCR (Roman-numeral citations, long-s spelling) is still to do before release.
+- **Spurgeon correction (`study_signals` 0.6.1, 2026-12-02).** Earlier packs ran CCEL's generated "Indexes" into the
+  31 December reflection; the parser now stops there. Typewritten `--` is shown as a dash and the scanned title
+  "RlGHTEOUS" is corrected; the words are otherwise verbatim.
 - **Spurgeon, *Faith's Checkbook* (`study_signals` 0.2.0).** CCEL plain text (`/ccel/s/spurgeon/checkbook/cache/checkbook.txt`). All **366 days** parsed (29 February included); each day's promise reference **agrees with
   Spurgeon's own "Index of Bible Verses Used"** and resolves to a real KJV verse. Reflections are kept verbatim
   (whitespace only normalized). Five CCEL entries have an unbalanced quotation mark; the reference is read from

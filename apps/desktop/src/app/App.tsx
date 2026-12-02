@@ -12,12 +12,13 @@ import { EngineView } from './EngineView';
 import { HabitsView } from './HabitsView';
 import { LibraryView } from './LibraryView';
 import { PoolsView } from './PoolsView';
-import { PrayerSessionView } from './PrayerSessionView';
+import { PrayerSessionView, type PromiseSession } from './PrayerSessionView';
 import { PromisesView } from './PromisesView';
 import { ReaderView, type PrayRequest } from './ReaderView';
 import { SearchView } from './SearchView';
 import { SidePanel, type Tab } from './shell/SidePanel';
 import { useDesktopTheme } from './shell/useDesktopTheme';
+import { TodayView } from './TodayView';
 import { VaultView } from './VaultView';
 
 export function App() {
@@ -26,6 +27,8 @@ export function App() {
   const [focusMode, setFocusMode] = useState(false);
   /** FR-504 — a passage the reader asked to pray ("Pray this promise"); opens guided prayer on it. */
   const [prayRequest, setPrayRequest] = useState<PrayRequest | null>(null);
+  /** FR-505 — set while the prayer session runs over the kept promises rather than one pool. */
+  const [promiseSession, setPromiseSession] = useState<PromiseSession | null>(null);
   const reduceMotion = useReducedMotion();
 
   // FR-104 — Escape is the subtle exit gesture from Focus Mode (the discoverable control
@@ -60,6 +63,7 @@ export function App() {
         tab={tab}
         onSelect={(next) => {
           if (next !== 'pray') setPrayRequest(null);
+          setPromiseSession(null);
           setTab(next);
         }}
         onFocus={() => {
@@ -89,6 +93,19 @@ export function App() {
           {tab === 'library' && <LibraryView />}
           {tab === 'breathe' && <BreathRing />}
           {tab === 'pools' && <PoolsView />}
+          {tab === 'today' && (
+            <TodayView
+              onPray={(request) => {
+                setPrayRequest(request);
+                setTab('pray');
+              }}
+              onPrayPromises={(firstItemId) => {
+                setPromiseSession(firstItemId === undefined ? {} : { firstItemId });
+                setTab('deck');
+              }}
+              onOpenLibrary={() => setTab('library')}
+            />
+          )}
           {tab === 'promises' && (
             <PromisesView
               onPray={(request) => {
@@ -97,7 +114,20 @@ export function App() {
               }}
             />
           )}
-          {tab === 'deck' && <PrayerSessionView />}
+          {tab === 'deck' && (
+            <PrayerSessionView
+              key={promiseSession === null ? 'pools' : 'promises'}
+              {...(promiseSession === null
+                ? {}
+                : {
+                    promises: promiseSession,
+                    onDone: () => {
+                      setPromiseSession(null);
+                      setTab('today');
+                    },
+                  })}
+            />
+          )}
           {tab === 'pray' && (
             <EngineView
               {...(prayRequest !== null

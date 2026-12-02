@@ -9,7 +9,7 @@
 import { createStore, type StoreApi } from 'zustand/vanilla';
 
 import type { JoinedPool, PoolShareAdapter } from '../adapters';
-import { AppError, asAppError, type AppErrorFallback } from '../errors/AppError';
+import { AppError, asAppError, isAppError, type AppErrorFallback } from '../errors/AppError';
 import { poolJoinError, poolShareCodeError, POOL_JOIN_AUTH_REQUIRED_FALLBACK } from '../pools';
 import type {
   AddPoolItemParams,
@@ -18,6 +18,7 @@ import type {
   UpdatePoolParams,
 } from '../repositories/prayer-pool-repository';
 import type { PrayerPoolItemView, PrayerPoolView } from '../domain/types';
+import { selectKeptPromises, type PromiseRange } from '../signals/kept-promises';
 
 import type { AsyncStatus } from './types';
 
@@ -40,6 +41,9 @@ export interface PrayerStoreState {
   /** FR-203 — the next session queue for the active pool. */
   readonly rotationQueue: readonly PrayerPoolItemView[];
   readonly rotationStatus: AsyncStatus;
+  /** FR-505 — promises the user kept in any pool, least recently prayed first. */
+  readonly keptPromises: readonly PrayerPoolItemView[];
+  readonly keptPromisesStatus: AsyncStatus;
   /** False when no shared-pool transport is injected — the “Join by code” surface stays hidden. */
   readonly joinAvailable: boolean;
   /** In-flight state of the most recent `joinPool` call (FR-202 / C4 §4.3). */
@@ -75,6 +79,10 @@ export interface PrayerStoreActions {
   setArchived(userId: string, itemId: string, poolId: string, archived: boolean): Promise<void>;
   /** FR-203 — load the active pool's next session queue. */
   loadRotationQueue(userId: string, poolId: string, limit?: number): Promise<readonly PrayerPoolItemView[]>;
+  /** FR-505 — load the promises the user kept (empty without the Scripture Signals pack). */
+  loadKeptPromises(userId: string): Promise<readonly PrayerPoolItemView[]>;
+  /** FR-505 — make the kept promises the session queue, starting from `firstItemId` when given. */
+  loadPromiseQueue(userId: string, firstItemId?: string, limit?: number): Promise<readonly PrayerPoolItemView[]>;
   /**
    * FR-202 / C4 §4.3 — join a shared pool by its 8-char code via the injected `PoolShareAdapter`,
    * then refresh the pool list. Returns `null` (with `joinError` set) when no transport is
@@ -103,6 +111,8 @@ const INITIAL_STATE: PrayerStoreState = {
   itemsError: null,
   rotationQueue: [],
   rotationStatus: 'idle',
+  keptPromises: [],
+  keptPromisesStatus: 'idle',
   joinAvailable: false,
   joinStatus: 'idle',
   joinError: null,
@@ -113,6 +123,7 @@ const INITIAL_STATE: PrayerStoreState = {
 export function createPrayerStore(
   repository: PrayerPoolRepository,
   poolShare: PoolShareAdapter | null = null,
+  promiseRanges: () => Promise<readonly PromiseRange[]> = async () => [],
 ): PrayerStore {
   return createStore<PrayerStoreState & PrayerStoreActions>()((set, get) => ({
     ...INITIAL_STATE,
@@ -245,6 +256,29 @@ export function createPrayerStore(
         set({ rotationQueue: [], rotationStatus: 'error' });
         return [];
       }
+    },
+
+    async loadKeptPromises(userId) {
+      set({ keptPromisesStatus: 'loading' });
+      try {
+        const keptPromises = selectKeptPromises(await repository.listOwnItems(userId), await promiseRanges());
+        set({ keptPromises, keptPromisesStatus: 'ready' });
+        return keptPromises;
+      } catch (error) {
+        const packMissing = isAppError(error) && error.code === 'DB_CONTENT_PACK_NOT_ATTACHED';
+        set({ keptPromises: [], keptPromisesStatus: packMissing ? 'ready' : 'error' });
+        return [];
+      }
+    },
+
+    async loadPromiseQueue(userId, firstItemId, limit = 20) {
+      set({ rotationStatus: 'loading' });
+      const kept = await get().loadKeptPromises(userId);
+      const first = kept.find((item) => item.itemId === firstItemId);
+      const ordered = first === undefined ? kept : [first, ...kept.filter((item) => item !== first)];
+      const rotationQueue = ordered.slice(0, limit);
+      set({ rotationQueue, rotationStatus: get().keptPromisesStatus === 'error' ? 'error' : 'ready' });
+      return rotationQueue;
     },
 
     async joinPool(userId, code) {

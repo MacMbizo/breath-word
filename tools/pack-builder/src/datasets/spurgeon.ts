@@ -3,7 +3,8 @@
 // Input is the CCEL plain-text edition: an "INDEX OF BIBLE VERSES USED" (`Gen. 3:15 -- Jan. 1`), then
 // one entry per day:
 //   Jan. 1 / TITLE IN CAPITALS / "quoted promise" Ref. / reflection paragraphs…
-// The reflection is Spurgeon's own public-domain text and is kept verbatim (whitespace normalized).
+// The reflection is Spurgeon's own public-domain text and is kept verbatim (whitespace and the
+// typewritten `--` dash normalized). CCEL's generated indexes after 31 December are not his text.
 // The promise is kept as a REFERENCE; the reader shows it in the user's translation. The index is
 // parsed too, so every entry's reference can be cross-checked against Spurgeon's own index.
 
@@ -50,7 +51,13 @@ function monthNumber(name: string): number | undefined {
 const DAY_HEADER = /^(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+(\d{1,2})$/;
 const INDEX_LINE = /^(.+?)\s+--\s+([A-Z][a-z]+)\.?\s+(\d{1,2})$/;
 
+/** CCEL appends its own "Indexes" (scripture references and file links) after the last day. */
+const BACK_MATTER = /^\s*(Indexes|References)\s*$/;
+
 const squash = (text: string): string => text.replace(/\s+/g, ' ').trim();
+
+/** `charity; -- yes` → `charity; — yes`. */
+const dashes = (text: string): string => text.replace(/--+/g, '—');
 
 /** A reference at the very end of the paragraph: `… my name Ps. 91:14`. */
 const TRAILING_REFERENCE = /((?:[1-3]|I{1,3})?\s?[A-Z][a-z]+\.?\s\d+:\d+(?:[-,]\s?\d+(?::\d+)?)*)\.?$/;
@@ -99,9 +106,12 @@ export function parseFaithsCheckbook(text: string): SpurgeonParseResult {
     index.set(key, [...(index.get(key) ?? []), squash(match[1] ?? '')]);
   }
 
+  const backMatter = lines.findIndex((line, at) => at > bodyStart && BACK_MATTER.test(line));
+  const bodyEnd = backMatter < 0 ? lines.length : backMatter;
+
   const headers: { at: number; month: number; day: number }[] = [];
   lines.forEach((line, at) => {
-    if (at <= bodyStart) return;
+    if (at <= bodyStart || at >= bodyEnd) return;
     const match = DAY_HEADER.exec(line.trim());
     const month = match === null ? undefined : monthNumber(match[1] ?? '');
     if (match !== null && month !== undefined) headers.push({ at, month, day: Number(match[2]) });
@@ -109,7 +119,7 @@ export function parseFaithsCheckbook(text: string): SpurgeonParseResult {
 
   const entries: SpurgeonEntry[] = [];
   headers.forEach((header, i) => {
-    const end = headers[i + 1]?.at ?? lines.length;
+    const end = headers[i + 1]?.at ?? bodyEnd;
     const block = lines.slice(header.at + 1, end).filter((line) => !/^\s*_{10,}\s*$/.test(line) && !/THE MONTH OF/.test(line));
     const [title = '', promise = '', ...rest] = paragraphs(block);
     const date = `${header.month}/${header.day}`;
@@ -122,10 +132,10 @@ export function parseFaithsCheckbook(text: string): SpurgeonParseResult {
       entries.push({
         month: header.month,
         day: header.day,
-        title: squash(title),
+        title: squash(title).replace(/l(?=[A-Z])/g, 'I'), // one scanned "RlGHTEOUS"
         citation,
         ranges: parseReferenceList(citation),
-        reflection: rest.map(squash).join('\n\n'),
+        reflection: rest.map((p) => dashes(squash(p))).join('\n\n'),
       });
     } catch (error) {
       const reason = (error as { internalDetail?: string }).internalDetail ?? String(error);

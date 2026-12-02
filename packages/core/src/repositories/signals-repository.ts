@@ -26,6 +26,7 @@ import type {
   VerseSignal,
 } from '../domain/types';
 import { AppError } from '../errors/AppError';
+import type { PromiseRange } from '../signals/kept-promises';
 
 const DEFAULT_SIGNALS_PACK = 'study_signals';
 const SAFE_PACK_ID = /^[a-z][a-z0-9_]*$/;
@@ -311,6 +312,17 @@ export class SignalsRepository {
       reflection: row.reflection,
       source,
     };
+  }
+
+  /** FR-505 — every passage a source lists as a promise (the daily ones included). */
+  async getPromiseRanges(): Promise<PromiseRange[]> {
+    const pack = await this.requirePack();
+    const { rows } = await this.contentDb.query<{ start_verse_id: number; end_verse_id: number }>(
+      `SELECT start_verse_id, end_verse_id FROM ${pack}.verse_signals WHERE category = 'PROMISE'
+       UNION
+       SELECT start_verse_id, end_verse_id FROM ${pack}.daily_promises`,
+    );
+    return rows.map((row) => ({ startVerseId: row.start_verse_id, endVerseId: row.end_verse_id }));
   }
 
   /**
