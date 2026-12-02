@@ -11,7 +11,8 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import {
   SIGNAL_READING_NOTE,
   prayerSignalFromCard,
-  signalOpeningPrayer,
+  withoutPilcrow,
+  withPrayerFocus,
   signalPartsView,
   type PrayerSignal,
   type SignalCard as SignalCardData,
@@ -21,6 +22,7 @@ import { FONT_SIZES, MIN_TOUCH_TARGET, RADII, SPACING } from '@breath-and-word/t
 import { makeStyles, useTheme } from '../../theme/ThemeProvider';
 import { Icon } from '../nav/Icon';
 
+import { OpeningPrayer } from './OpeningPrayer';
 import { SIGNAL_LABELS, SignalSign } from './SignalSign';
 
 export interface SignalCardProps {
@@ -48,17 +50,20 @@ export function SignalCard({ cards, passageText, translationCode, onPray, onKeep
   const { colors } = useTheme();
   const [index, setIndex] = useState(0);
   useEffect(() => setIndex(0), [cards]);
+  /** What the reader brings to the opening prayer; each card starts afresh. */
+  const [focus, setFocus] = useState('');
+  useEffect(() => setFocus(''), [cards, index]);
   const card = cards[Math.min(index, cards.length - 1)];
   if (card === undefined) return null;
 
   const label = SIGNAL_LABELS[card.category].one;
   const full = passageText(card.startVerseId, card.endVerseId);
-  const text = full.length > PREVIEW_CHARS ? `${full.slice(0, PREVIEW_CHARS).trimEnd()}…` : full;
+  const words = withoutPilcrow(full);
+  const text = words.length > PREVIEW_CHARS ? `${words.slice(0, PREVIEW_CHARS).trimEnd()}…` : words;
   // Parts are offsets into the whole verse, so they are cut from the full text, never the preview.
   const parts = card.category === 'PROMISE' ? signalPartsView(card, full, translationCode) : [];
   const heading = card.headingPath[card.headingPath.length - 1] ?? card.headingTitle;
-  const prayerSignal = prayerSignalFromCard(card, full, translationCode);
-  const openingPrayer = signalOpeningPrayer(prayerSignal, card.passageReference);
+  const prayerSignal = withPrayerFocus(prayerSignalFromCard(card, full, translationCode), focus);
   const color = colors.signal[card.category.toLowerCase() as 'promise' | 'command' | 'warning' | 'wisdom'];
   const godColor = colors.signal.promise;
 
@@ -94,7 +99,7 @@ export function SignalCard({ cards, passageText, translationCode, onPray, onKeep
         </ScrollView>
       )}
 
-      <ScrollView key={card.signalId} style={styles.body} contentContainerStyle={styles.bodyContent} bounces={false}>
+      <ScrollView key={card.signalId} style={styles.body} contentContainerStyle={styles.bodyContent} keyboardShouldPersistTaps="handled" bounces={false}>
         {heading !== null && heading !== undefined && <Text style={styles.heading}>{heading}</Text>}
 
         {parts.length > 0 ? (
@@ -143,12 +148,9 @@ export function SignalCard({ cards, passageText, translationCode, onPray, onKeep
           </View>
         )}
 
-        <View style={styles.opening}>
-          <Text style={styles.partLabel}>A PRAYER TO BEGIN</Text>
-          <Text style={styles.openingText}>{openingPrayer}</Text>
-        </View>
+        <OpeningPrayer signal={prayerSignal} reference={card.passageReference} onFocus={setFocus} />
 
-        <Pressable onPress={() => onPray(card.passageReference, full, prayerSignal)} accessibilityRole="button" style={styles.primary}>
+        <Pressable onPress={() => onPray(card.passageReference, words, prayerSignal)} accessibilityRole="button" style={styles.primary}>
           <Text style={styles.primaryText}>{card.category === 'PROMISE' ? 'Pray this promise' : 'Pray this'}</Text>
         </Pressable>
         <Pressable onPress={onKeep} accessibilityRole="button" style={styles.secondary}>
@@ -243,13 +245,6 @@ const useStyles = makeStyles((c, t) => ({
   },
   secondaryText: { fontFamily: t.fonts.ui.medium, fontSize: FONT_SIZES.uiSm + 1, color: c.text.primary },
   note: { fontFamily: t.fonts.ui.regular, fontSize: 11, color: c.text.secondary },
-  opening: { gap: SPACING.xxs, padding: SPACING.md, borderRadius: 16, borderWidth: 1, borderColor: c.border.subtle },
-  openingText: {
-    fontFamily: t.fonts.scripture.italic,
-    fontSize: FONT_SIZES.uiSm + 1,
-    lineHeight: (FONT_SIZES.uiSm + 1) * 1.55,
-    color: c.text.primary,
-  },
   mine: { paddingTop: SPACING.sm, borderTopWidth: 1, borderTopColor: c.border.subtle },
   credit: { fontFamily: t.fonts.ui.regular, fontSize: 12, lineHeight: 17, color: c.text.secondary, textAlign: 'center' },
 }));

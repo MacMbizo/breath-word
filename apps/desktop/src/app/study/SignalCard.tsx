@@ -8,7 +8,8 @@ import { useEffect, useState, type ReactNode } from 'react';
 import {
   SIGNAL_READING_NOTE,
   prayerSignalFromCard,
-  signalOpeningPrayer,
+  withoutPilcrow,
+  withPrayerFocus,
   signalPartsView,
   type PrayerSignal,
   type SignalCard as SignalCardData,
@@ -16,6 +17,7 @@ import {
 
 import { Icon } from '../shell/Icon';
 
+import { OpeningPrayer } from './OpeningPrayer';
 import { SIGNAL_LABELS, SignalSign, signalColor } from './SignalSign';
 
 export interface SignalCardProps {
@@ -39,14 +41,18 @@ const LABEL = 'font-ui text-[11px] font-semibold uppercase tracking-[0.08em]';
 export function SignalCard({ cards, passageText, translationCode, onPray, onKeep, onLinks, onClose, mine }: SignalCardProps) {
   const [index, setIndex] = useState(0);
   useEffect(() => setIndex(0), [cards]);
+  /** What the reader brings to the opening prayer; each card starts afresh. */
+  const [focus, setFocus] = useState('');
+  useEffect(() => setFocus(''), [cards, index]);
   const card = cards[Math.min(index, cards.length - 1)];
   if (card === undefined) return null;
 
   const full = passageText(card.startVerseId, card.endVerseId);
-  const text = full.length > PREVIEW_CHARS ? `${full.slice(0, PREVIEW_CHARS).trimEnd()}…` : full;
+  const words = withoutPilcrow(full);
+  const text = words.length > PREVIEW_CHARS ? `${words.slice(0, PREVIEW_CHARS).trimEnd()}…` : words;
   // Parts are offsets into the whole verse, so they are cut from the full text, never the preview.
   const parts = card.category === 'PROMISE' ? signalPartsView(card, full, translationCode) : [];
-  const signal: PrayerSignal = prayerSignalFromCard(card, full, translationCode);
+  const signal: PrayerSignal = withPrayerFocus(prayerSignalFromCard(card, full, translationCode), focus);
   const heading = card.headingPath[card.headingPath.length - 1] ?? card.headingTitle;
   const label = SIGNAL_LABELS[card.category].one;
 
@@ -140,14 +146,11 @@ export function SignalCard({ cards, passageText, translationCode, onPray, onKeep
         </div>
       )}
 
-      <div className="flex flex-col gap-xxs rounded-md border border-hairline p-md">
-        <span className={`${LABEL} text-ink-secondary`}>A prayer to begin</span>
-        <p className="font-scripture text-uiSm italic leading-relaxed text-ink-primary">{signalOpeningPrayer(signal, card.passageReference)}</p>
-      </div>
+      <OpeningPrayer key={card.signalId} signal={signal} reference={card.passageReference} onFocus={setFocus} />
 
       <button
         type="button"
-        onClick={() => onPray(card.passageReference, full, signal)}
+        onClick={() => onPray(card.passageReference, words, signal)}
         className="rounded-pill bg-accent py-sm font-ui text-uiSm font-semibold text-ink-on-accent transition hover:opacity-90"
       >
         {card.category === 'PROMISE' ? 'Pray this promise' : 'Pray this'}

@@ -9,7 +9,7 @@
 // Pure and shared by both apps, so mobile and desktop label every part the same way.
 
 import type { SignalCard, SignalPartRole, SignalParty } from '../domain/types';
-import type { PrayerSignal } from '../prayer/prompt-templates';
+import { withPrayerFocus, type PrayerSignal } from '../prayer/prompt-templates';
 
 export const SIGNAL_ROLE_LABELS: Record<SignalPartRole, string> = {
   DO: 'to do',
@@ -41,13 +41,16 @@ export interface SignalPartView {
 /** The KJV's paragraph marks (¶) are typesetting, not words to read or pray. Split a verse first: offsets count them. */
 export const withoutPilcrow = (words: string): string => words.replace(/¶\s*/g, '').trim();
 
-/** The parts of a card's verse in one translation, labelled for display; empty when shown whole. */
+/**
+ * The parts of a card's verse in one translation, labelled for display; empty when shown whole.
+ * `verseText` is the verse as the pack stores it (`¶` included), because the split's offsets count from there.
+ */
 export function signalPartsView(card: SignalCard, verseText: string, translationCode: string): SignalPartView[] {
   const parts = card.parts.filter((p) => p.translationCode === translationCode).sort((a, b) => a.seq - b.seq);
   if (parts.length < 2) return [];
   const humanLabel = card.context?.humanLabel ?? 'You';
   return parts.map((p) => {
-    const text = verseText.slice(p.startChar, p.endChar ?? verseText.length).trim();
+    const text = withoutPilcrow(verseText.slice(p.startChar, p.endChar ?? verseText.length));
     const when = p.role === 'WHEN';
     return {
       party: p.party,
@@ -97,7 +100,7 @@ export function parsePrayerSignal(json: string | undefined): PrayerSignal | unde
     return undefined;
   }
   if (typeof value !== 'object' || value === null) return undefined;
-  const v = value as { category?: unknown; parts?: unknown; reading?: unknown };
+  const v = value as { category?: unknown; parts?: unknown; reading?: unknown; focus?: unknown };
   if (typeof v.category !== 'string' || !CATEGORIES.includes(v.category)) return undefined;
   const category = v.category as SignalCard['category'];
   const parts = Array.isArray(v.parts)
@@ -111,22 +114,20 @@ export function parsePrayerSignal(json: string | undefined): PrayerSignal | unde
           typeof (p as { text?: unknown }).text === 'string',
       )
     : [];
-  return {
+  const signal: PrayerSignal = {
     category,
     ...(parts.length >= 2 ? { parts: parts.map((p) => ({ party: p.party, role: p.role, label: p.label, text: p.text })) } : {}),
     ...(typeof v.reading === 'string' && v.reading.trim() !== '' ? { reading: v.reading } : {}),
   };
+  return withPrayerFocus(signal, typeof v.focus === 'string' ? v.focus : undefined);
 }
 
-/**
- * What "Pray this promise" carries from a card: its kind, its labelled parts and the reading.
- * `verseText` is the verse as the pack stores it (`¶` included), because the split's offsets count from there.
- */
+/** What "Pray this promise" carries from a card: its kind, its labelled parts and the reading. */
 export function prayerSignalFromCard(card: SignalCard, verseText: string, translationCode: string): PrayerSignal {
   const parts = signalPartsView(card, verseText, translationCode);
   return {
     category: card.category,
-    ...(parts.length > 0 ? { parts: parts.map((p) => ({ party: p.party, role: p.role, label: p.label, text: withoutPilcrow(p.text) })) } : {}),
+    ...(parts.length > 0 ? { parts: parts.map((p) => ({ party: p.party, role: p.role, label: p.label, text: p.text })) } : {}),
     ...(card.reading !== null ? { reading: card.reading.reading } : {}),
   };
 }

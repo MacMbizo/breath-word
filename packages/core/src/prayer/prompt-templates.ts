@@ -31,6 +31,40 @@ export interface PrayerSignal {
   readonly parts?: readonly PrayerSignalPart[];
   /** The approved "For me" line ("God promises to…"), turned into the prayer's first words. */
   readonly reading?: string;
+  /**
+   * What the reader brings to this prayer, in their own words ("my son's exams"). It fills the blank in
+   * the opening prayer on this device and is never stored; a generated prompt uses it only when
+   * `includeUserNotes` is true (B6).
+   */
+  readonly focus?: string;
+}
+
+/** The opening prayer reads "I bring You this day" until the reader says what they bring. */
+export const PRAYER_FOCUS_DEFAULT = 'this day';
+export const PRAYER_FOCUS_CHOICES: readonly string[] = [
+  PRAYER_FOCUS_DEFAULT,
+  'this decision',
+  'my family',
+  'my work',
+  'my worries',
+  'my health',
+  'my needs',
+];
+export const PRAYER_FOCUS_MAX = 60;
+
+/** The signal with the reader's words in the blank; empty words (or the default) leave it as it was written. */
+export function withPrayerFocus(signal: PrayerSignal, words: string | undefined): PrayerSignal {
+  const rest: PrayerSignal = {
+    category: signal.category,
+    ...(signal.parts === undefined ? {} : { parts: signal.parts }),
+    ...(signal.reading === undefined ? {} : { reading: signal.reading }),
+  };
+  const focus = (words ?? '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, PRAYER_FOCUS_MAX)
+    .replace(/[\s.,;:!?]+$/, '');
+  return focus === '' || focus === PRAYER_FOCUS_DEFAULT ? rest : { ...rest, focus };
 }
 
 /** The four guided engines that generate prompts; the FR-203 rotation deck has none. */
@@ -111,8 +145,8 @@ export function generatePrayerPrompt(request: PrayerPromptRequest): PrayerPrompt
   const context = resolveUserContext(request);
   const quote = excerpt === '' ? reference : `"${excerpt}" (${reference})`;
 
-  const signal = request.signal;
-  if (signal !== undefined) {
+  if (request.signal !== undefined) {
+    const signal = request.includeUserNotes ? request.signal : withPrayerFocus(request.signal, undefined);
     const sections = SIGNAL_SECTIONS[request.framework]({ quote, reference, context, signal });
     return { mode: 'PRAYER_PROMPT', source: 'OFFLINE_TEMPLATE', prayerText: signalPrayerText(signal, reference, context), sections };
   }
@@ -248,31 +282,51 @@ const SIGNAL_OPENING: Record<SignalCategory, (reference: string) => string> = {
   WISDOM: (ref) => `Father of lights, You give wisdom in ${ref} to all who ask.`,
 };
 
+/** What follows "I bring You [this day]". */
 const SIGNAL_CLOSING: Record<SignalCategory, string> = {
-  PROMISE: 'I take You at Your word today. Let me live in the confidence that You will do what You have said.',
-  COMMAND: 'Give me a willing heart and the strength to obey, through Christ who strengthens me.',
-  WARNING: 'Turn my feet from every path that leads away from You, and keep me close to You.',
-  WISDOM: 'Make me wise in the choices in front of me, and let my life honour You.',
+  PROMISE: ' and take You at Your word. Let me live in the confidence that You will do what You have said.',
+  COMMAND: '. Give me a willing heart and the strength to obey, through Christ who strengthens me.',
+  WARNING: '. Turn my feet from every path that leads away from You, and keep me close to You.',
+  WISDOM: '. Make me wise in the choices in front of me, and let my life honour You.',
 };
 
-/** "God promises to hear…, if we who are called by His name…" → "Lord, You promised to hear…, by Your name…". */
-function readingAsAddress(reading: string): string {
+/** "calls" → "call", "has" → "have": a verb said of God, said to Him. */
+function toSecondPerson(verb: string): string {
+  if (verb === 'is') return 'are';
+  if (verb === 'has') return 'have';
+  if (verb === 'does') return 'do';
+  if (/(?:ch|sh|ss|x|zz)es$/.test(verb)) return verb.slice(0, -2);
+  if (/[^aeiou]ies$/.test(verb)) return `${verb.slice(0, -3)}y`;
+  return verb.endsWith('s') ? verb.slice(0, -1) : verb;
+}
+
+/**
+ * "God promises to hear…, if we who are called by His name…" → "Lord, You promised to hear…, by Your name…".
+ * Only a reading that opens with God as the one who speaks or acts can be turned to Him; for any other
+ * (Jesus, a psalmist, Job's friends) this is `null`, because swapping the pronouns would garble it.
+ */
+function readingAsAddress(reading: string): string | null {
+  if (!/^God(?:'s|’s)? [a-z]/.test(reading)) return null;
   const addressed = reading
+    .replace(/ \(\d+:\d+\)/g, '') // a verse note for the reader, not for the prayer
     .replace(/^God promises (to|that)\b/, 'You promised $1')
-    .replace(/^God is\b/, 'You are')
-    .replace(/^God\b/, 'You')
+    .replace(/^God(?:'s|’s) /, 'Your ')
+    .replace(/^God ([a-z]+)/, (_all, verb: string) => `You ${toSecondPerson(verb)}`)
     .replace(/\bHimself\b/g, 'Yourself')
     .replace(/\bHis\b/g, 'Your')
     .replace(/\bHim\b/g, 'You')
-    .replace(/\bHe is\b/g, 'You are')
-    .replace(/\bHe\b/g, 'You');
+    .replace(/\bHe ([a-z]+)/g, (_all, verb: string) => `You ${toSecondPerson(verb)}`);
   return `Lord, ${addressed}`;
 }
 
-/** The opening prayer for a signal card or a guided session (FR-504). */
-function signalPrayerText(signal: PrayerSignal, reference: string, context: string | null): string {
-  if (signal.reading !== undefined && signal.reading.trim() !== '') {
-    return withContext(`${readingAsAddress(signal.reading.trim())} ${SIGNAL_CLOSING[signal.category]}`, context);
+/** The words before the blank: what God has said, turned to Him. */
+function signalAddress(signal: PrayerSignal, reference: string): string {
+  const reading = signal.reading?.trim() ?? '';
+  if (reading !== '') {
+    const address = readingAsAddress(reading);
+    if (address !== null) return address;
+    // Who speaks is not always God (Job 22 is Eliphaz), so the verse is not called His promise here.
+    if (!reading.startsWith('God')) return `Gracious Father, I come to You with ${reference}.`;
   }
   // Scripture is quoted exactly as the reader's translation has it, never re-worded into the prayer.
   const parts = signal.category === 'PROMISE' ? (signal.parts ?? []) : [];
@@ -288,13 +342,30 @@ function signalPrayerText(signal: PrayerSignal, reference: string, context: stri
     return p.role === 'WHEN' ? `When ${quote}` : `You ask of ${askedOf(p.label)}: ${quote}`;
   });
   const middle = said.length < 2 ? '' : ` ${said.join(' ')}`;
-  return withContext(`${SIGNAL_OPENING[signal.category](reference)}${middle} ${SIGNAL_CLOSING[signal.category]}`, context);
+  return `${SIGNAL_OPENING[signal.category](reference)}${middle}`;
 }
 
-/**
- * FR-504 — the short opening prayer the signal card shows under "A prayer to begin". Pure and
- * offline; the same words open the guided session.
- */
+/** The opening prayer around its blank, so the apps can make the blank something to tap. */
+export interface OpeningPrayer {
+  readonly before: string;
+  readonly focus: string;
+  readonly after: string;
+}
+
+export function openingPrayer(signal: PrayerSignal, reference: string): OpeningPrayer {
+  return {
+    before: `${signalAddress(signal, reference)} I bring You `,
+    focus: signal.focus ?? PRAYER_FOCUS_DEFAULT,
+    after: SIGNAL_CLOSING[signal.category],
+  };
+}
+
+function signalPrayerText(signal: PrayerSignal, reference: string, context: string | null): string {
+  const { before, focus, after } = openingPrayer(signal, reference);
+  return withContext(`${before}${focus}${after}`, context);
+}
+
+/** FR-504 — the same opening prayer as one text. */
 export function signalOpeningPrayer(signal: PrayerSignal, reference: string): string {
   return signalPrayerText(signal, reference, null);
 }

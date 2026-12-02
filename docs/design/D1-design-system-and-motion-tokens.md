@@ -1,7 +1,7 @@
 # D1: Design System & Motion Tokens (`packages/tokens`)
 
 **Document ID:** `D1`  
-**Version:** `1.3.5`  
+**Version:** `1.3.6`  
 **Status:** `Approved`  
 **Owner:** Founder / Design  
 **Last Updated:** `2026-12-02`  
@@ -172,6 +172,10 @@ Adopted from it:
 - **Count chips under the chapter numeral** (All · N, then each sign with its count) as the category filter.
 - **Tappable blank in "A prayer to begin"** ("I acknowledge you in [this decision ✎] today") so the prayer becomes the
   reader's own in one tap; "Type own" for free text.
+  As built: every opening prayer says "I bring You [this day]", a whole prayer even if the blank is never touched. Tapping it
+  offers this decision, my family, my work, my worries, my health, my needs, or the reader's own words (60 characters), all in
+  view rather than cycling. The same prayer opens the guided session with those words, which are never stored. A "For me"
+  reading is turned to God ("You call…") only when it opens with God; any other begins "Gracious Father, I come to You with …".
 - **Desktop/iPad:** side rail → reading page → promise card in a third column.
 - **Truth Chain** as a vertical thread from the anchor verse to linked passages, each naming its source. As built: opened by
   "Linked passages" on a signal card or on the card of the reader's own mark. The open passage comes first, with its condition
@@ -211,6 +215,7 @@ Not adopted / must change before build:
 
 ## Change Log
 
+- `1.3.6` | `2026-12-02` | Claude | §4.8: the blank in "A prayer to begin" as built.
 - `1.3.5` | `2026-12-02` | Claude | §4.8 Truth Chain as built; lining figures for references used as titles.
 - `1.3.4` | `2026-12-02` | Claude | §4.7: the reader's own marks; "Off" becomes "Only mine".
 - `1.3.3` | `2026-12-02` | Claude | §4.8: Unfolding Story covers the whole Bible; retelling titles.

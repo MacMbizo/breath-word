@@ -116,7 +116,7 @@ export function createTruthChainStore(studyRefs: StudyRefsRepository, signals: S
     return {
       ...stop,
       text: raw === null ? null : withoutPilcrow(raw),
-      parts: card === undefined ? [] : partsOf(card).map((part) => ({ ...part, text: withoutPilcrow(part.text) })),
+      parts: card === undefined ? [] : partsOf(card),
       categories: [...new Set(own.map((c) => c.category))],
       credit: card?.source.attributionText ?? null,
       prayerSignal: card === undefined ? undefined : prayerSignalFromCard(card, raw ?? '', code),

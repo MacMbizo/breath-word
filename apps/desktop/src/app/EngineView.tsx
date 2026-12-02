@@ -11,6 +11,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   isAppError,
   generatePrayerPrompt,
+  withPrayerFocus,
   type PrayerCategory,
   type PrayerPrompt,
   type PrayerSignal,
@@ -19,6 +20,7 @@ import {
 
 import { BreathRing } from './BreathRing';
 import { useCoreRuntime } from './CoreRuntime';
+import { OpeningPrayer } from './study/OpeningPrayer';
 
 const FRAMEWORKS: readonly { key: PromptFramework; label: string }[] = [
   { key: 'LECTIO_DIVINA', label: 'Lectio Divina' },
@@ -65,6 +67,8 @@ export function EngineView({ initialReference, initialText, signal }: EngineView
   );
   // The signal shapes the prayer only while the reader is still praying that same passage.
   const praying = signal !== undefined && reference === initialReference && passageText === initialText ? signal : undefined;
+  /** FR-504 — what the reader brings, carried in from the card and still theirs to change. */
+  const [focus, setFocus] = useState(signal?.focus ?? '');
   const [stageIndex, setStageIndex] = useState(0);
   const [journal, setJournal] = useState('');
   const [finished, setFinished] = useState(false);
@@ -168,6 +172,10 @@ export function EngineView({ initialReference, initialText, signal }: EngineView
         <div className="h-80">
           <BreathRing />
         </div>
+      )}
+
+      {praying !== undefined && !finished && (
+        <OpeningPrayer signal={withPrayerFocus(praying, focus)} reference={reference} onFocus={setFocus} />
       )}
 
       {!finished && !atLastStage && (

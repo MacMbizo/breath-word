@@ -13,6 +13,7 @@ import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import {
   isAppError,
   generatePrayerPrompt,
+  withPrayerFocus,
   type PrayerCategory,
   type PrayerPrompt,
   type PrayerSignal,
@@ -22,6 +23,7 @@ import { FONT_FACES, FONT_SIZES, LINE_HEIGHTS, MIN_TOUCH_TARGET, RADII, SPACING 
 
 import { BreathRing } from './BreathRing';
 import { useCoreRuntime } from './CoreRuntime';
+import { OpeningPrayer } from './reader/OpeningPrayer';
 import { makeStyles, useTheme } from '../theme/ThemeProvider';
 
 
@@ -76,6 +78,8 @@ export function EngineScreen({ initialReference, initialText, signal }: EngineSc
 
   // The signal shapes the prayer only while the reader is still praying that same passage.
   const praying = signal !== undefined && reference === initialReference && passageText === initialText ? signal : undefined;
+  /** FR-504 — what the reader brings, carried in from the card and still theirs to change. */
+  const [focus, setFocus] = useState(signal?.focus ?? '');
   const prompt: PrayerPrompt = useMemo(
     () =>
       generatePrayerPrompt({
@@ -128,7 +132,7 @@ export function EngineScreen({ initialReference, initialText, signal }: EngineSc
   }, [userId, framework, journal, runtime]);
 
   return (
-    <ScrollView contentContainerStyle={styles.content}>
+    <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <Text style={styles.title}>Guided Prayer</Text>
 
       <ChipRow
@@ -170,6 +174,10 @@ export function EngineScreen({ initialReference, initialText, signal }: EngineSc
         <View style={styles.breathWrap}>
           <BreathRing />
         </View>
+      )}
+
+      {praying !== undefined && !finished && (
+        <OpeningPrayer signal={withPrayerFocus(praying, focus)} reference={reference} onFocus={setFocus} />
       )}
 
       {!finished && !atLastStage && (

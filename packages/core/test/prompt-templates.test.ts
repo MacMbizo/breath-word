@@ -10,7 +10,11 @@ import type { PrayerCategory } from '../src/domain/types';
 import {
   MAX_USER_CONTEXT_CHARS,
   generatePrayerPrompt,
+  openingPrayer,
+  PRAYER_FOCUS_DEFAULT,
+  PRAYER_FOCUS_MAX,
   signalOpeningPrayer,
+  withPrayerFocus,
   type PrayerPromptRequest,
   type PromptFramework,
 } from '../src/prayer/prompt-templates';
@@ -182,8 +186,34 @@ describe('FR-504 signal prayers', () => {
     const reading =
       'God promises to hear from heaven, forgive our sin, and heal our land, if we who are called by His name humble ourselves, pray, seek His face, and turn from our wicked ways.';
     expect(signalOpeningPrayer({ category: 'PROMISE', parts, reading }, '2 Chronicles 7:14')).toMatch(
-      /^Lord, You promised to hear from heaven, forgive our sin, and heal our land, if we who are called by Your name humble ourselves, pray, seek Your face, and turn from our wicked ways\. I take You at Your word today\./,
+      /^Lord, You promised to hear from heaven, forgive our sin, and heal our land, if we who are called by Your name humble ourselves, pray, seek Your face, and turn from our wicked ways\. I bring You this day and take You at Your word\./,
     );
+  });
+
+  it.each([
+    ['God calls even His wandering people to return: He will not look on us in anger, for He is merciful.', 'Lord, You call even Your wandering people to return: You will not look on us in anger, for You are merciful.'],
+    ["God's anger is not His last word: He invites even those who resist Him.", 'Lord, Your anger is not Your last word: You invite even those who resist You.'],
+    ['God promises to establish my plans as I trust in Him, for He weighs my motives.', 'Lord, You promised to establish my plans as I trust in You, for You weigh my motives.'],
+    ['God promises mercy to anyone who returns to Him; He has spoken.', 'Lord, You promise mercy to anyone who returns to You; You have spoken.'],
+    ['God takes no pleasure in death (33:11): turn to Him.', 'Lord, You take no pleasure in death: turn to You.'],
+    ['God reconciled me to Himself.', 'Lord, You reconciled me to Yourself.'],
+    ["These are Eliphaz's words to Job.", 'Gracious Father, I come to You with Job 22:23.'],
+    ['Jesus promises that as I remain in Him, I can ask.', 'Gracious Father, I come to You with Job 22:23.'],
+    ['God, who sends rain to everyone, invites us to ask Him.', 'Faithful Father, You have spoken a promise in Job 22:23, and You keep every word You speak.'],
+  ])('turns a reading to God in good grammar, or leaves it alone: %s', (reading, address) => {
+    expect(openingPrayer({ category: 'PROMISE', reading }, 'Job 22:23').before).toBe(`${address} I bring You `);
+  });
+
+  it('fills the blank with what the reader brings, and keeps it out of generated prompts without consent', () => {
+    const signal = withPrayerFocus({ category: 'PROMISE', parts }, "  my son's\n exams. ");
+    expect(signal.focus).toBe("my son's exams");
+    expect(openingPrayer(signal, 'Proverbs 3:6').focus).toBe("my son's exams");
+    expect(signalOpeningPrayer(signal, 'Proverbs 3:6')).toContain("I bring You my son's exams and take You at Your word.");
+    expect(generatePrayerPrompt({ ...base, signal }).prayerText).toContain('I bring You this day and');
+    expect(generatePrayerPrompt({ ...base, includeUserNotes: true, signal }).prayerText).toContain("my son's exams");
+    expect(withPrayerFocus(signal, ' ')).not.toHaveProperty('focus');
+    expect(withPrayerFocus(signal, PRAYER_FOCUS_DEFAULT)).not.toHaveProperty('focus');
+    expect(withPrayerFocus(signal, 'x'.repeat(200)).focus).toHaveLength(PRAYER_FOCUS_MAX);
   });
 
   it('shapes each kind of signal differently and stays deterministic', () => {
