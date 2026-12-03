@@ -1,10 +1,10 @@
 # C3: Error Model & Offline Failure Modes
 
 **Document ID:** `C3`  
-**Version:** `1.0.2`  
+**Version:** `1.0.3`  
 **Status:** `Approved`  
 **Owner:** Founder / Architect  
-**Last Updated:** `2026-11-26`  
+**Last Updated:** `2026-12-03`  
 **Related Docs:** `B1`, `B2`, `B4`, `B6`, `C1`, `C2`, `C4`, `E4`
 
 ## Purpose & Scope
@@ -28,7 +28,8 @@ export type ErrorDomain =
   | 'PACK'
   | 'AI'
   | 'ESV'
-  | 'DB';
+  | 'DB'
+  | 'NOTIFY';
 
 export type RetryPolicy = 'NONE' | 'EXPONENTIAL_BACKOFF' | 'USER_ACTION';
 
@@ -108,6 +109,7 @@ All Supabase Edge Functions (`ai-gateway`) return a uniform error JSON payload:
 | `ESV_KEY_MISSING` | — | `USER_ACTION` | User selects ESV without entering personal Crossway API key. | Open ESV BYO Key setup modal with Crossway signup link. |
 | `ESV_CACHE_LIMIT_REACHED` | — | `NONE` | `api_ephemeral_cache` hits Crossway's 500-verse cap. | Automatically evict oldest cached ESV chapters (FIFO) before inserting new chapter. |
 | `DB_CONTENT_PACK_NOT_ATTACHED` | — | `USER_ACTION` | User taps Interlinear/Factbook before downloading `exegesis_step` or `study_refs`. | Show friendly inline download card with pack size (~30 MB) and one-tap Install. |
+| `NOTIFY_SCHEDULE_FAILED` | — | `USER_ACTION` | The OS refuses a local reminder or its settings page (`FR-107`, `FR-304`, `FR-505`). | Keep the saved time; show the message on the reminder card; try again on the next change or return to the app. |
 
 ### 4.4 Backoff & Timeout Guardrails
 
@@ -135,6 +137,7 @@ All Supabase Edge Functions (`ai-gateway`) return a uniform error JSON payload:
 - `1.0.0` | `2026-11-24` | Athena | Initial canonical `AppError` contract, wire envelope, 24 error codes, and offline recovery policy.
 - `1.0.1` | `2026-11-26` | Athena | Add `PACK_PARSE_FAILED` for the `tools/pack-builder` USFM/dataset ETL (`B4 §4.6`).
 - `1.0.2` | `2026-11-26` | Athena | Add `PACK_MANIFEST_INVALID` for validating the fetched FR-105 `manifest.json` catalogue (`parsePackManifest`).
+- `1.0.3` | `2026-12-03` | Claude | Add the `NOTIFY` domain and `NOTIFY_SCHEDULE_FAILED` for local reminders.
 
 ## Traceability
 

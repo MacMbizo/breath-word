@@ -2,8 +2,8 @@
 
 > **Read this first** when resuming work in a fresh session or on a new machine. It is a concise
 > orientation, **not** a replacement for the specs. Authoritative specs live in `docs/` — start at
-> `docs/G1-index.md`. The living changelog is `docs/G3-changelog.md` (currently `v1.0.75`); the
-> requirements register is `docs/G5-requirements-register.md` (currently `1.12.1`).
+> `docs/G1-index.md`. The living changelog is `docs/G3-changelog.md` (currently `v1.0.76`); the
+> requirements register is `docs/G5-requirements-register.md` (currently `1.13.0`).
 
 ---
 
@@ -68,13 +68,18 @@ breath-word/
 ## 5. Status snapshot (as of 2026-12-03)
 
 **Start here (2026-12-03, evening):**
-- **Not committed yet:** the reader redesign (made outside the Claude session: paragraph flow, verse dock, audio popover, immersive scroll)
-  and the `v1.0.75` fixes. The gate is 13/13. The phone runs this build and has `core_bsb` 1.1.0.
+- Committed and pushed: the reader redesign, the `v1.0.75` fixes and the `v1.0.76` reminders. The gate is 13/13. The phone runs this build
+  and has `core_bsb` 1.1.0.
 - **BSB rebuild**, from `tools/pack-builder`: `pnpm exec tsx src/usfm.ts --in sources/bsb/usfm --out sources/bsb/core_bsb.source.json --pack-id
   core_bsb --code BSB --name "Berean Standard Bible" --license CC0-1.0 --attribution "<text>" --version <v>`, then `src/build-pack.ts`,
   then re-point its `downloadUrl`. `node sources/bsb/check.mjs` compares every verse (its pack file name is fixed at 1.1.0). `core_bsb` 1.0.0 is the
   synthetic fixture and must never be served.
-- **Reminders never ring:** the time is saved, but neither app has a notification library (`FR-107`, `FR-304`, `FR-505`).
+- **Reminders:** core plans (`reminder-plan.ts`), `reminders-store` applies, the adapters hand the list to the OS. The daily reminder was seen
+  arriving on the phone with the app closed, and a tap opened Today's promise. Not seen: a checkup notification on a device, reminders after a
+  phone restart, the new desktop controls on screen.
+- **Windows:** the first scheduled toast of an unknown app id is lost, so `notifications.rs` shows one silent toast first. Clicking a toast does
+  nothing until the installer registers an activator. `cargo test --test notifications -- --ignored` clears the reminders this PC holds.
+- **App icon:** the phone still has Android's placeholder, and it shows on every notification. The owner picks the design.
 - Not looked at: the headings and the reader redesign on desktop; paragraph flow, the verse dock and the audio popover on the phone.
 
 **Earlier on 2026-12-03:**
@@ -86,7 +91,7 @@ breath-word/
      Implemented.
   3. Review `docs/integrations/review/signals-parts-review-0.5.1.csv` (113 split verses).
 - **Next to build (owner chooses):** the `EXTRAS-SEL` packs (signed off; each needs its `B5` row and a confirmed source), the missing
-  circumstances (`SIG-SRC` §4), the OS reminder for today's promise.
+  circumstances (`SIG-SRC` §4).
 - **UI update of 2026-12-03** (`debdb9c`, made outside the Claude session): passage picker (`PassageSheet.tsx`, `PassagePopover.tsx`, core
   `passage-reference.ts`), bar styles, Library names (`pack-metadata.ts`), shared `ui/ScreenState.tsx`, Undo after praying. On the phone,
   the picker, Library, Pray and Guided Prayer were looked at; the other changed screens, themes and reading settings were not.
@@ -129,7 +134,7 @@ breath-word/
 - To test on desktop without the live backend: `tauri dev --config` with another `identifier`, and the three
   `VITE_SUPABASE_* / VITE_POWERSYNC_URL` variables set to empty.
 - **Next in Phase 4:** the `EXTRAS-SEL` packs, the missing
-  circumstances (`SIG-SRC` §4), the OS reminder for today's promise.
+  circumstances (`SIG-SRC` §4).
 
 **Earlier the same day — FR-508 Unfolding Story built, for the whole Bible:**
 - Desktop Read › Unfolding Story (`StoryView.tsx`); mobile `/story` (`StoryScreen.tsx`) from "Go to a passage". Store
@@ -168,7 +173,7 @@ breath-word/
 - **The PC's address no longer matters for phone builds:** the APK and `out/manifest.json` use `http://127.0.0.1:8787`, carried
   over wireless debugging by `adb reverse tcp:8787 tcp:8787` (re-run it after each reconnect, with `serve:packs` running).
 - Desktop dev data gained a "Promises" pool holding Psalm 16:8, from testing.
-- **Not built:** the optional OS reminder (needs a notification library on both apps; same gap as FR-107 / FR-304).
+- The optional OS reminder was built on 2026-12-03 (`v1.0.76`).
 
 **Earlier (2026-11-30):**
 
@@ -322,7 +327,7 @@ pushed to `origin/main`; the parties / "For me" work (`G3` v1.0.58) is committed
 ### Open (see G5 §14 and `.trae/documents/phase-3-exegesis-inductive-ink-audio-plan.md`)
 - **FR-106 Partial:** no narration edition with verse timestamps → ±250 ms highlight untestable (Aeneas is the named tool).
 - **FR-301 Partial:** no `verse_word_alignments` → English-word tap not possible; entry is via verse number.
-- **FR-304 Partial:** checkups are in-app only, no OS notification.
+- **FR-304 Partial:** checkups are scheduled with the OS since `v1.0.76`; not yet seen on a device.
 - **Device:** mobile needs a new native build (`expo-audio`); mobile study screens never run on a device;
   iPad ink parity on Android/desktop; cross-device sync of highlights/notes/ink.
 - **Data:** full STEPBible build from all TAGNT/TAHOT files; Factbook map is a grid + dot (no coastline source yet).
