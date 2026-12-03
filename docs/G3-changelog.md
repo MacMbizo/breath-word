@@ -14,6 +14,7 @@ This changelog tracks approved changes to the Breath & Word documentation suite.
 
 | Version | Date | Author | Summary |
 | --- | --- | --- | --- |
+| `v1.0.73` | `2026-12-03` | Claude | **FR-504:** the last 373 first lines for "Promises for when I'm…" are drafted for owner review (`opening-lines-draft-5.md`). They do not ship until approved. |
 | `v1.0.72` | `2026-12-03` | Claude | **FR-504:** the owner approved the 452 drafted first lines; `study_signals` 0.10.0 carries 637, so every "Today's promise" has its own. **UI (both apps):** new passage picker with typed references and recent passages, navigation bar styles, pack names and descriptions in the Library, Undo after praying or marking answered. |
 | `v1.0.71` | `2026-12-03` | Claude | **FR-504:** Job 5:20, 11:15 and 33:28 also end "Keep me close to You." (`study_signals` 0.9.1, owner decision). A "Today's promise" that has no signal card can now have a first line of its own. 452 more first lines are drafted for owner review and do not ship until approved. |
 | `v1.0.70` | `2026-12-02` | Claude | **161 more first lines (FR-504), owner approved.** `study_signals` 0.9.0 carries 185. Job 22:23 and Job 36:11 end "Keep me close to You." instead of "take You at Your word", because Job's friends are speaking there (`signal_openings.closing`). |

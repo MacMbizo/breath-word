@@ -2,7 +2,7 @@
 
 > **Read this first** when resuming work in a fresh session or on a new machine. It is a concise
 > orientation, **not** a replacement for the specs. Authoritative specs live in `docs/` — start at
-> `docs/G1-index.md`. The living changelog is `docs/G3-changelog.md` (currently `v1.0.72`); the
+> `docs/G1-index.md`. The living changelog is `docs/G3-changelog.md` (currently `v1.0.73`); the
 > requirements register is `docs/G5-requirements-register.md` (currently `1.12.1`).
 
 ---
@@ -72,8 +72,9 @@ breath-word/
   signal card and by guided prayer. Verified on desktop and the phone; the phone has this build.
 - First words of the prayer, in order: the approved line (`tools/pack-builder/data/opening-lines.csv`, pack table `signal_openings`),
   the "For me" reading when it opens with God, the passage's own words (`verseQuote`). Only `approved` rows ship.
-- All 637 lines are owner-approved (every "Today's promise" has one). To add more: new `draft` rows, owner approval, `approved`, then
-  rebuild with a new version. The 373 passages left in "Promises for when I'm…" come next.
+- 637 lines are owner-approved (every "Today's promise" has one). **Waiting for the owner:** 373 drafts in
+  `docs/integrations/review/opening-lines-draft-5.md`, the last of "Promises for when I'm…". Approve = `approved` in the CSV, then rebuild
+  with a new version.
 - `closing` replaces the shared ending where God is not the speaker (five verses in Job so far).
 - `study_signals` **0.10.0** is in `out/` and on the phone. The desktop app still needs the update from its Library. The rebuild
   command below also takes `--openings data/opening-lines.csv`. This last change was not looked at on desktop.
