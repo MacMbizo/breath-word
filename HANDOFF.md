@@ -2,7 +2,7 @@
 
 > **Read this first** when resuming work in a fresh session or on a new machine. It is a concise
 > orientation, **not** a replacement for the specs. Authoritative specs live in `docs/` — start at
-> `docs/G1-index.md`. The living changelog is `docs/G3-changelog.md` (currently `v1.0.74`); the
+> `docs/G1-index.md`. The living changelog is `docs/G3-changelog.md` (currently `v1.0.75`); the
 > requirements register is `docs/G5-requirements-register.md` (currently `1.12.1`).
 
 ---
@@ -67,7 +67,17 @@ breath-word/
 
 ## 5. Status snapshot (as of 2026-12-03)
 
-**Start here (2026-12-03):**
+**Start here (2026-12-03, evening):**
+- **Not committed yet:** the reader redesign (made outside the Claude session: paragraph flow, verse dock, audio popover, immersive scroll)
+  and the `v1.0.75` fixes. The gate is 13/13. The phone runs this build and has `core_bsb` 1.1.0.
+- **BSB rebuild**, from `tools/pack-builder`: `pnpm exec tsx src/usfm.ts --in sources/bsb/usfm --out sources/bsb/core_bsb.source.json --pack-id
+  core_bsb --code BSB --name "Berean Standard Bible" --license CC0-1.0 --attribution "<text>" --version <v>`, then `src/build-pack.ts`,
+  then re-point its `downloadUrl`. `node sources/bsb/check.mjs` compares every verse (its pack file name is fixed at 1.1.0). `core_bsb` 1.0.0 is the
+  synthetic fixture and must never be served.
+- **Reminders never ring:** the time is saved, but neither app has a notification library (`FR-107`, `FR-304`, `FR-505`).
+- Not looked at: the headings and the reader redesign on desktop; paragraph flow, the verse dock and the audio popover on the phone.
+
+**Earlier on 2026-12-03:**
 - Nothing is half-built. The gate is 13/13, and all work up to `aee06be` is on `origin/main`. Ask the owner before each push.
 - The phone has the current app and `study_signals` 0.11.0 ("facing death" shows 53 promises).
 - **Waiting for the owner:**
