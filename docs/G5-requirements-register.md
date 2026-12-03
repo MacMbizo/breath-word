@@ -21,12 +21,12 @@ This is the canonical register of every requirement, non-functional budget, cont
 | Phase | Implemented | Partial | Not started | Blocked | N/A-in-v1 | Total |
 | --- | :---: | :---: | :---: | :---: | :---: | :---: |
 | Phase 1 | 5 | 0 | 0 | 0 | 0 | 5 |
-| Phase 2 | 6 | 0 | 0 | 0 | 0 | 6 |
+| Phase 2 | 7 | 0 | 0 | 0 | 0 | 7 |
 | Phase 3 | 4 | 2 | 0 | 0 | 0 | 6 |
 | Phase 4 | 4 | 4 | 0 | 0 | 0 | 8 |
 | Phase 5 | 0 | 0 | 3 | 0 | 0 | 3 |
 | v1.1 | 0 | 0 | 0 | 0 | 0 | 0 |
-| **Total** | **19** | **6** | **3** | **0** | **0** | **28** |
+| **Total** | **20** | **6** | **3** | **0** | **0** | **29** |
 
 Notes: the 29 rows are FR-101–105 (Phase 1), FR-107 & FR-201–206 (Phase 2, with FR-204's Phase-5 AI mode tracked inside the FR-204 row), FR-106 & FR-301–305 (Phase 3), FR-501–508 (Phase 4) and FR-401–403 (Phase 5). Both Phase 1 (Section 13; `G3` `v1.0.39`–`v1.0.40`) and Phase 2 (`G3` `v1.0.41`–`v1.0.42`) have passed their exit gates, including live two-device PowerSync round-trip and shared-pool join-by-code verification. Phase 3 is built on the host and desktop-verified (`G3` `v1.0.44`); its device exit-gate clauses are open (Section 14). v1.1 carries no `FR-*` IDs (it is a deferral list, Section 3).
 
