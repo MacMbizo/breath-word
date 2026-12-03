@@ -244,6 +244,49 @@ describe('USFM -> PackSource parser: real BSB/WEB dialects (B4 §4.6)', () => {
     );
   });
 
+  it('keeps verses and continuation text carried on a list footer (BSB \\lf)', () => {
+    const source = parseUsfmToPackSource(
+      [
+        '\\id GEN',
+        '\\c 1',
+        '\\p \\v 2 Now the earth was formless and void.',
+        '\\lf \\v 3 And God said, "Let there be light." \\v 5 God called the light "day."',
+        '\\lf And there was evening, and there was morning — the first day.',
+      ].join('\n'),
+      PROFILE,
+    );
+    expect(verseIn(source, 1, 1, 3)?.plainText).toBe('And God said, "Let there be light."');
+    expect(verseIn(source, 1, 1, 5)?.plainText).toBe(
+      'God called the light "day." And there was evening, and there was morning — the first day.',
+    );
+  });
+
+  it('fails loudly when an unsupported marker carries a verse', () => {
+    expect(() =>
+      parseUsfmToPackSource(['\\id GEN', '\\c 1', '\\zz \\v 1 In the beginning'].join('\n'), PROFILE),
+    ).toThrow(AppError);
+  });
+
+  it('keeps the rest of a verse with that verse when a speaker heading interrupts it (BSB Song)', () => {
+    const source = parseUsfmToPackSource(
+      [
+        '\\id SNG',
+        '\\c 6',
+        '\\q1 \\v 13 Come back, O Shulammite!',
+        '\\s2 The Bridegroom',
+        '\\q1 Why do you look at the Shulammite?',
+        '\\c 7',
+        '\\q1 \\v 1 How beautiful are your sandaled feet!',
+      ].join('\n'),
+      PROFILE,
+    );
+    expect(verseIn(source, 22, 6, 13)?.plainText).toBe(
+      'Come back, O Shulammite! Why do you look at the Shulammite?',
+    );
+    expect(verseIn(source, 22, 6, 13)?.spans.map((span) => span.type)).toEqual(['poetry', 'heading', 'poetry']);
+    expect(verseIn(source, 22, 7, 1)?.plainText).toBe('How beautiful are your sandaled feet!');
+  });
+
   it('reads a verse carried on a heading marker as verse text, not a heading (BSB \\d)', () => {
     const source = parseUsfmToPackSource(
       [

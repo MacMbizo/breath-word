@@ -67,7 +67,7 @@ const HEADING_MARKER = /^(?:s[1-4]?|r|d|ms[1-3]?|mr|qa|sp|is[1-3]?|ip|iot|io|imt
 const POETRY_MARKER = /^(?:q[1-4]?|qr|qc|qm[1-3]?)$/;
 /** Line markers that continue a verse as running prose (`\p`, `\m`, `\li`, `\pc`…). */
 const PARAGRAPH_MARKER =
-  /^(?:p|m|pmo|pm|pmi|pmc|pmr|ph[1-3]?|pi[1-4]?|mi|pc|pr|cls|li[1-4]?|litl|liv[1-4]?|ili)$/;
+  /^(?:p|m|pmo|pm|pmi|pmc|pmr|ph[1-3]?|pi[1-4]?|mi|pc|pr|cls|li[1-4]?|litl|liv[1-4]?|ili|lh|lf)$/;
 /** Blank-line markers carry no text. */
 const BLANK_MARKER = /^(?:b|nb)$/;
 /** Inline character markers whose entire contents are dropped (cross-references and figures). */
@@ -456,9 +456,8 @@ export function parseUsfmToPackSource(usfm: string, profile: UsfmPackProfile): P
     line: string,
     indentLevel?: number,
   ): void => {
-    // A heading opens a new section, so it belongs to the *next* verse, not the one in flight.
-    if (kind === 'heading') flushVerse();
-
+    // A heading waits in `pendingChrome`: it belongs to the *next* verse, unless more text of the
+    // verse in flight follows it (the Song of Solomon's speaker headings fall inside verses).
     let spanStyle: VerseSpan['type'] = kind === 'heading' ? 'heading' : kind;
     let bucket: VerseSpan[] = [];
 
@@ -467,7 +466,12 @@ export function parseUsfmToPackSource(usfm: string, profile: UsfmPackProfile): P
       const spans = bucket;
       bucket = [];
       if (!spans.some((span) => span.text.trim() !== '')) return;
-      const target: Segment[] = spanStyle === 'heading' ? pendingChrome : accumulator?.segments ?? pendingChrome;
+      let target = pendingChrome;
+      if (spanStyle !== 'heading' && accumulator !== null) {
+        target = accumulator.segments;
+        target.push(...pendingChrome);
+        pendingChrome.length = 0;
+      }
       target.push({ style: spanStyle, spans, ...(indentLevel !== undefined ? { indentLevel } : {}) });
     };
 
@@ -481,7 +485,7 @@ export function parseUsfmToPackSource(usfm: string, profile: UsfmPackProfile): P
       if (event.kind === 'footnote') {
         // A note attaches to the verse in flight; a caller seen before any `\v` has no verse to hang on.
         const current = accumulator;
-        if (current === null) continue;
+        if (current === null || spanStyle === 'heading') continue;
         current.footnoteCount += 1;
         const marker = visibleFootnoteMarker(event.marker, current.footnoteCount);
         const footnoteId = `${toCanonicalVerseId(current)}:${current.footnoteCount}`;
@@ -585,6 +589,11 @@ export function parseUsfmToPackSource(usfm: string, profile: UsfmPackProfile): P
       style = 'text';
       consume(rest, 'text', line);
       continue;
+    }
+
+    // Scripture must never be dropped quietly because a release started using a new marker.
+    if (/\\v\s+\d/.test(rest)) {
+      throw parseFailure(`Unsupported USFM marker "\\${name}" carries a verse in line "${line}".`);
     }
 
     // Any other line marker (\ide, \h, \toc1, \usfm, \cl, \cp, …) is front matter or publishing metadata.
