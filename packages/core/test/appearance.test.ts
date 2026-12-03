@@ -107,4 +107,16 @@ describe('last passage & navigation preferences', () => {
     expect(normalized.bookPickerStyle).toBe('grid');
     expect(normalized.recentPassages).toEqual([recent]);
   });
+
+  it('persists readerLayout and immersiveScroll defaults cleanly', async () => {
+    const saved = await repo.update({ readerLayout: 'verse', immersiveScroll: false });
+    expect(saved.readerLayout).toBe('verse');
+    expect(saved.immersiveScroll).toBe(false);
+    expect((await repo.get()).readerLayout).toBe('verse');
+    expect((await repo.get()).immersiveScroll).toBe(false);
+
+    const normalized = normalizeAppearance({ readerLayout: 'columns', immersiveScroll: 'nope' });
+    expect(normalized.readerLayout).toBe('paragraph');
+    expect(normalized.immersiveScroll).toBe(true);
+  });
 });

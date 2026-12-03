@@ -25,7 +25,12 @@ export type IconName =
   | 'archive'
   | 'alert'
   | 'wifiOff'
-  | 'sparkle';
+  | 'sparkle'
+  | 'headphones'
+  | 'play'
+  | 'pause'
+  | 'bookmark'
+  | 'chain';
 
 const GLYPHS: Record<IconName, readonly string[]> = {
   read: ['M12 6.5C10 5 7 4.5 3.5 5v13c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5Z', 'M12 6.5v13'],
@@ -53,6 +58,11 @@ const GLYPHS: Record<IconName, readonly string[]> = {
   alert: ['M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 1 0 0-17Z', 'M12 8v5', 'M12 16v.5'],
   wifiOff: ['M4 9.2a11.5 11.5 0 0 1 16 0', 'M7.5 12.8a6.8 6.8 0 0 1 9 0', 'M12 17h.01', 'M4.5 4.5l15 15'],
   sparkle: ['M12 3l2.1 6.9L21 12l-6.9 2.1L12 21l-2.1-6.9L3 12l6.9-2.1Z'],
+  headphones: ['M4 14v-2a8 8 0 0 1 16 0v2', 'M3 14.5h3.2v5H3.5a1 1 0 0 1-.5-.9Z', 'M17.8 14.5H21v4.1a1 1 0 0 1-.5.9h-2.7Z'],
+  play: ['M8 5.5l10 6.5-10 6.5Z'],
+  pause: ['M8.5 6v12', 'M15.5 6v12'],
+  bookmark: ['M6.5 4.5h11a1 1 0 0 1 1 1V20l-6.5-3.8L5.5 20V5.5a1 1 0 0 1 1-1Z'],
+  chain: ['M10 13a4 4 0 0 0 5.6.4l2.5-2.5a4 4 0 0 0-5.7-5.6L11 6.7', 'M14 11a4 4 0 0 0-5.6-.4l-2.5 2.5a4 4 0 0 0 5.7 5.6L13 17.3'],
 };
 
 const RING_OPACITY = [1, 0.7, 0.4];

@@ -309,13 +309,38 @@ export function SidePanel({ tab, onSelect, onFocus, theme }: SidePanelProps) {
                 className="h-4 w-4 accent-[var(--bw-accent-primary)]"
               />
             </label>
-            <span className={SECTION}>Promises, commands, warnings</span>
+            <span className={SECTION}>Typesetting</span>
+            <div className="mx-xs grid grid-cols-2 gap-xxs rounded-pill bg-sunken p-xxs" role="radiogroup" aria-label="Typesetting">
+              {(
+                [
+                  ['paragraph', 'Paragraph Flow'],
+                  ['verse', 'Verse-by-verse'],
+                ] as const
+              ).map(([value, label]) => {
+                const selected = theme.prefs.readerLayout === value;
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    onClick={() => theme.update({ readerLayout: value })}
+                    className={`rounded-pill py-xxs font-ui text-[11px] transition ${
+                      selected ? 'bg-surface font-semibold text-ink-primary shadow-sm' : 'text-ink-secondary hover:text-ink-primary'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+            <span className={SECTION}>Signals</span>
             <div className="mx-xs grid grid-cols-3 gap-xxs rounded-pill bg-sunken p-xxs" role="radiogroup" aria-label="How signals show on the page">
               {(
                 [
                   ['quiet', 'Quiet'],
-                  ['labelled', 'Labelled'],
-                  ['off', 'Only mine'],
+                  ['labelled', 'Editorial'],
+                  ['off', 'Pure'],
                 ] as const
               ).map(([value, label]) => {
                 const selected = theme.prefs.signalsStyle === value;
@@ -326,6 +351,62 @@ export function SidePanel({ tab, onSelect, onFocus, theme }: SidePanelProps) {
                     role="radio"
                     aria-checked={selected}
                     onClick={() => theme.update({ signalsStyle: value })}
+                    className={`rounded-pill py-xxs font-ui text-[11px] transition ${
+                      selected ? 'bg-surface font-semibold text-ink-primary shadow-sm' : 'text-ink-secondary hover:text-ink-primary'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+            <span className={SECTION}>Reading chrome</span>
+            <div className="mx-xs grid grid-cols-3 gap-xxs rounded-pill bg-sunken p-xxs" role="radiogroup" aria-label="Reading chrome">
+              {(
+                [
+                  ['standard', 'Standard'],
+                  ['immersive', 'Immersive'],
+                  ['focus', 'Focus'],
+                ] as const
+              ).map(([value, label]) => {
+                const selected =
+                  (value === 'standard' && !theme.prefs.immersiveScroll) ||
+                  (value === 'immersive' && theme.prefs.immersiveScroll);
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    onClick={() => {
+                      if (value === 'focus') onFocus();
+                      else theme.update({ immersiveScroll: value === 'immersive' });
+                    }}
+                    className={`rounded-pill py-xxs font-ui text-[11px] transition ${
+                      selected ? 'bg-surface font-semibold text-ink-primary shadow-sm' : 'text-ink-secondary hover:text-ink-primary'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+            <span className={SECTION}>Original words</span>
+            <div className="mx-xs grid grid-cols-2 gap-xxs rounded-pill bg-sunken p-xxs" role="radiogroup" aria-label="Original words view">
+              {(
+                [
+                  ['card', 'Card'],
+                  ['interlinear', 'Interlinear'],
+                ] as const
+              ).map(([value, label]) => {
+                const selected = theme.prefs.wordView === value;
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    onClick={() => theme.update({ wordView: value })}
                     className={`rounded-pill py-xxs font-ui text-[11px] transition ${
                       selected ? 'bg-surface font-semibold text-ink-primary shadow-sm' : 'text-ink-secondary hover:text-ink-primary'
                     }`}

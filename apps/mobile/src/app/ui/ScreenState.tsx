@@ -33,7 +33,7 @@ export function OfflineBanner({
   const account = useCoreStore(stores.account);
   const sync = useCoreStore(stores.sync);
 
-  const visible = forceVisible || (account.configured && sync.offline);
+  const visible = forceVisible || (account.signedIn && sync.offline);
   if (!visible) return null;
 
   return (

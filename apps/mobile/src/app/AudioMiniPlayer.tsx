@@ -9,6 +9,7 @@ import { SPACING } from '@breath-and-word/tokens';
 
 import { useCoreRuntime } from './CoreRuntime';
 import { useTheme } from '../theme/ThemeProvider';
+import { Icon } from './nav/Icon';
 
 import { useStudy } from './study/studyStyles';
 import { useCoreStore } from './useCoreStore';
@@ -57,14 +58,28 @@ export interface AudioMiniPlayerProps {
   readonly reference: string;
   /** Render as a rounded floating bar (above the pill nav) instead of a docked strip. */
   readonly floating?: boolean;
+  /** Render only as an on-demand popover toggled by the subtle header trigger. */
+  readonly popover?: boolean;
+  readonly open?: boolean;
+  readonly onClose?: () => void;
 }
 
-export function AudioMiniPlayer({ packId, translationCode, bookNumber, chapter, reference, floating = false }: AudioMiniPlayerProps) {
+export function AudioMiniPlayer({
+  packId,
+  translationCode,
+  bookNumber,
+  chapter,
+  reference,
+  floating = false,
+  popover = false,
+  open = true,
+  onClose,
+}: AudioMiniPlayerProps) {
   const study = useStudy();
   const { colors: THEME } = useTheme();
   const { stores } = useCoreRuntime();
   const audio = useCoreStore(stores.audio);
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(popover);
 
   useEffect(() => {
     let live = true;
@@ -98,24 +113,25 @@ export function AudioMiniPlayer({ packId, translationCode, bookNumber, chapter, 
     if (track === 'none' && !hasNarration && now.isPlaying) await now.pause();
   };
 
+  if (popover && !open) return null;
+
   return (
     <View
       style={
-        floating
+        floating || popover
           ? {
-              // Floats above the pill nav as a quiet rounded bar (design round 2026-11-28).
               gap: SPACING.sm,
               paddingHorizontal: SPACING.lg,
-              paddingVertical: SPACING.sm,
+              paddingVertical: SPACING.md,
               borderRadius: 22,
               borderWidth: 1,
-              borderColor: THEME.border.subtle,
+              borderColor: THEME.border.strong,
               backgroundColor: THEME.bg.surface,
               shadowColor: THEME.shadow,
-              shadowOpacity: 0.12,
-              shadowRadius: 12,
+              shadowOpacity: 0.14,
+              shadowRadius: 14,
               shadowOffset: { width: 0, height: 6 },
-              elevation: 6,
+              elevation: 8,
             }
           : {
               gap: SPACING.sm,
@@ -126,7 +142,7 @@ export function AudioMiniPlayer({ packId, translationCode, bookNumber, chapter, 
               backgroundColor: THEME.bg.surface,
             }
       }
-      accessibilityLabel="Audio player"
+      accessibilityLabel="Audio and ambience"
     >
       <View style={[study.row, { justifyContent: 'space-between' }]}>
         <Pressable
@@ -138,20 +154,31 @@ export function AudioMiniPlayer({ packId, translationCode, bookNumber, chapter, 
           <Text style={study.primaryButtonText}>{audio.isPlaying ? 'Pause' : 'Play'}</Text>
         </Pressable>
         <Text style={[study.muted, { flex: 1 }]} numberOfLines={1}>
-          {hasNarration ? `${reference} · ${audio.activeEdition?.narratorName ?? ''}` : 'Ambience (no narration in this pack)'}
+          {hasNarration ? `${reference} · ${audio.activeEdition?.narratorName ?? ''}` : 'Reading ambience'}
         </Text>
-        <Pressable
-          onPress={() => setExpanded((open) => !open)}
-          accessibilityRole="button"
-          accessibilityState={{ expanded }}
-          accessibilityLabel="Audio settings"
-          style={study.button}
-        >
-          <Text style={study.buttonText}>{expanded ? 'Less' : 'Mixer'}</Text>
-        </Pressable>
+        {popover && onClose !== undefined ? (
+          <Pressable
+            onPress={onClose}
+            accessibilityRole="button"
+            accessibilityLabel="Close audio controls"
+            style={study.button}
+          >
+            <Icon name="close" size={16} color={THEME.text.secondary} />
+          </Pressable>
+        ) : (
+          <Pressable
+            onPress={() => setExpanded((isOpen) => !isOpen)}
+            accessibilityRole="button"
+            accessibilityState={{ expanded }}
+            accessibilityLabel="Audio settings"
+            style={study.button}
+          >
+            <Text style={study.buttonText}>{expanded ? 'Less' : 'Mixer'}</Text>
+          </Pressable>
+        )}
       </View>
 
-      {expanded && (
+      {(popover || expanded) && (
         <View style={{ gap: SPACING.sm }}>
           <View style={study.wrap}>
             {AMBIENT.map((track) => (

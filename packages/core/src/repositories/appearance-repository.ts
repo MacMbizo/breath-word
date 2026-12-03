@@ -23,6 +23,9 @@ export type NavPillStyle = 'labeled' | 'expanded' | 'icon';
 /** Passage picker book list layout (Editorial 3-col grid vs. Calm list). */
 export type BookPickerStyle = 'grid' | 'list';
 
+/** Reader scripture layout (natural literary paragraphs vs. verse-by-verse rows). */
+export type ReaderLayout = 'paragraph' | 'verse';
+
 export interface RecentPassage extends LastPassage {
   readonly verse?: number;
 }
@@ -51,6 +54,10 @@ export interface AppearancePreferences {
   readonly skipVersePicker: boolean;
   /** Most recently visited passages for 1-tap quick return (max 6). */
   readonly recentPassages: readonly RecentPassage[];
+  /** Natural paragraph flow vs. line-by-line verse blocks in the Reader. */
+  readonly readerLayout: ReaderLayout;
+  /** Gently auto-hide Reader chrome while scrolling down through a chapter. */
+  readonly immersiveScroll: boolean;
 }
 
 export interface LastPassage {
@@ -101,6 +108,8 @@ export const DEFAULT_APPEARANCE: AppearancePreferences = {
   bookPickerStyle: 'grid',
   skipVersePicker: false,
   recentPassages: [],
+  readerLayout: 'paragraph',
+  immersiveScroll: true,
 };
 
 /** Coerce anything read from storage (or passed by a caller) into valid preferences. */
@@ -122,6 +131,8 @@ export function normalizeAppearance(raw: unknown): AppearancePreferences {
     bookPickerStyle: value.bookPickerStyle === 'list' ? 'list' : 'grid',
     skipVersePicker: bool('skipVersePicker'),
     recentPassages: normalizeRecentPassages(value.recentPassages),
+    readerLayout: value.readerLayout === 'verse' ? 'verse' : 'paragraph',
+    immersiveScroll: bool('immersiveScroll'),
   };
 }
 

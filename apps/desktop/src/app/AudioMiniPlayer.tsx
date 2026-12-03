@@ -1,19 +1,21 @@
-// FR-106 — Ambient Audio Mini-Player: chapter narration (when the pack has an audio edition) with
-// speed 0.8–2.0×, an independent ambient bed (rain / piano / pad) with its own volume, and a sleep
-// timer that fades both streams out smoothly. The reader highlights the verse being read.
+// FR-106 — Ambient Audio Mini-Player (desktop): supports an unobtrusive on-demand popover
+// toggled by the subtle header trigger so reading stays distraction-free while keeping chapter
+// audio metadata and ambient sound active across open/close states. Zero SQL (AGENTS.md rule 1).
+
 import { useEffect } from 'react';
 
 import { MAX_PLAYBACK_RATE, MIN_PLAYBACK_RATE, type AmbientTrackId } from '@breath-and-word/core';
 
 import { useCoreRuntime } from './CoreRuntime';
+import { Icon } from './shell/Icon';
 import { FIELD } from './study/styles';
 import { useCoreStore } from './useCoreStore';
 
 const AMBIENT: readonly { readonly id: AmbientTrackId; readonly label: string }[] = [
-  { id: 'none', label: 'No ambience' },
+  { id: 'none', label: 'Off' },
   { id: 'rain', label: 'Rain' },
   { id: 'piano', label: 'Piano' },
-  { id: 'pad', label: 'Warm pad' },
+  { id: 'pad', label: 'Pad' },
 ];
 const RATES = [0.8, 1, 1.25, 1.5, 1.75, 2].filter((r) => r >= MIN_PLAYBACK_RATE && r <= MAX_PLAYBACK_RATE);
 const SLEEP_MINUTES = [5, 15, 30, 60] as const;
@@ -30,14 +32,25 @@ export interface AudioMiniPlayerProps {
   readonly bookNumber: number;
   readonly chapter: number;
   readonly reference: string;
+  readonly popover?: boolean;
+  readonly open?: boolean;
+  readonly onClose?: () => void;
 }
 
-export function AudioMiniPlayer({ packId, translationCode, bookNumber, chapter, reference }: AudioMiniPlayerProps) {
+export function AudioMiniPlayer({
+  packId,
+  translationCode,
+  bookNumber,
+  chapter,
+  reference,
+  popover = false,
+  open = true,
+  onClose,
+}: AudioMiniPlayerProps) {
   const { stores } = useCoreRuntime();
   const audio = useCoreStore(stores.audio);
   const { activeEdition, activeChapter, isPlaying, positionMs, durationMs, playbackRate, narrationVolume } = audio;
 
-  // Load the pack's narration edition (if any) for the open chapter.
   useEffect(() => {
     let live = true;
     void (async () => {
@@ -58,18 +71,172 @@ export function AudioMiniPlayer({ packId, translationCode, bookNumber, chapter, 
     };
   }, [stores, packId, translationCode, bookNumber, chapter, reference]);
 
+  if (popover && !open) return null;
+
   const hasNarration = activeChapter !== null;
-  // The ambient bed can play on its own (a quiet backdrop for reading or prayer).
   const canPlay = hasNarration || audio.ambientTrack !== 'none';
   const toggle = () => void (isPlaying ? stores.audio.getState().pause() : stores.audio.getState().play());
 
-  // Choosing an ambience is itself the "play" gesture: start it straight away, and stop when the
-  // reader picks "No ambience" with nothing else playing.
   async function chooseAmbience(track: AmbientTrackId) {
     const store = stores.audio.getState();
     await store.setAmbientTrack(track);
     if (track !== 'none' && !store.isPlaying) await stores.audio.getState().play();
     if (track === 'none' && !hasNarration && stores.audio.getState().isPlaying) await stores.audio.getState().pause();
+  }
+
+  if (popover) {
+    return (
+      <section
+        aria-label="Listen and ambience"
+        className="flex w-80 flex-col gap-md rounded-2xl border border-hairline-strong bg-surface p-md shadow-2xl"
+      >
+        <div className="flex items-center justify-between gap-sm">
+          <div className="flex items-center gap-sm">
+            <button
+              type="button"
+              disabled={!canPlay}
+              onClick={toggle}
+              className="inline-flex items-center gap-xs rounded-pill bg-accent px-md py-xs font-ui text-uiXs font-semibold text-ink-on-accent transition hover:opacity-90 disabled:opacity-40"
+            >
+              <Icon name={isPlaying ? 'pause' : 'play'} size={12} />
+              <span>{isPlaying ? 'Pause' : 'Play'}</span>
+            </button>
+            <div className="min-w-0">
+              <p className="truncate font-ui text-uiXs font-semibold text-ink-primary">
+                {hasNarration ? `${reference} Audio` : 'Reading ambience'}
+              </p>
+              <p className="truncate font-ui text-[11px] text-ink-secondary">
+                {hasNarration
+                  ? activeEdition?.narratorName ?? 'Narration ready'
+                  : audio.ambientTrack === 'none'
+                    ? 'Subtle background sound'
+                    : `${AMBIENT.find((a) => a.id === audio.ambientTrack)?.label ?? ''} playing`}
+              </p>
+            </div>
+          </div>
+          {onClose !== undefined && (
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close ambience controls"
+              className="flex h-7 w-7 items-center justify-center rounded-full bg-elevated text-ink-secondary hover:text-ink-primary"
+            >
+              <Icon name="close" size={13} />
+            </button>
+          )}
+        </div>
+
+        {hasNarration && (
+          <div className="flex flex-col gap-xs border-t border-hairline pt-sm">
+            <input
+              type="range"
+              min={0}
+              max={Math.max(durationMs, 1)}
+              value={positionMs}
+              onChange={(e) => void stores.audio.getState().seekTo(Number(e.target.value))}
+              aria-label="Position"
+              aria-valuetext={`${clock(positionMs)} of ${clock(durationMs)}`}
+              className="w-full accent-[var(--bw-accent-primary)]"
+            />
+            <div className="flex items-center justify-between gap-sm font-ui text-[11px] text-ink-secondary">
+              <label className="flex items-center gap-xs">
+                Speed
+                <select
+                  className="rounded-md border border-hairline bg-canvas px-xs py-xxs text-ink-primary outline-none focus:border-accent"
+                  value={playbackRate}
+                  onChange={(e) => void stores.audio.getState().setPlaybackRate(Number(e.target.value))}
+                >
+                  {RATES.map((rate) => (
+                    <option key={rate} value={rate}>{`${rate}×`}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="flex items-center gap-xs">
+                Voice
+                <input
+                  type="range"
+                  min={0}
+                  max={1}
+                  step={0.05}
+                  value={narrationVolume}
+                  onChange={(e) => void stores.audio.getState().setNarrationVolume(Number(e.target.value))}
+                  aria-label="Narration volume"
+                  className="w-20 accent-[var(--bw-accent-primary)]"
+                />
+              </label>
+            </div>
+          </div>
+        )}
+
+        <div className="flex flex-col gap-xs border-t border-hairline pt-sm">
+          <div className="flex items-center justify-between">
+            <span className="font-ui text-[11px] font-semibold uppercase tracking-wider text-ink-secondary">
+              Ambience bed
+            </span>
+            {audio.ambientTrack !== 'none' && (
+              <input
+                type="range"
+                min={0}
+                max={1}
+                step={0.05}
+                value={audio.ambientVolume}
+                onChange={(e) => void stores.audio.getState().setAmbientTrack(audio.ambientTrack, Number(e.target.value))}
+                aria-label="Ambience volume"
+                className="w-20 accent-[var(--bw-accent-primary)]"
+              />
+            )}
+          </div>
+          <div className="grid grid-cols-4 gap-xs">
+            {AMBIENT.map((track) => {
+              const active = audio.ambientTrack === track.id;
+              return (
+                <button
+                  key={track.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => void chooseAmbience(track.id)}
+                  className={`rounded-pill border py-xxs font-ui text-[11px] font-medium transition ${
+                    active
+                      ? 'border-accent bg-accent-wash text-accent-on-wash'
+                      : 'border-hairline bg-canvas text-ink-secondary hover:text-ink-primary'
+                  }`}
+                >
+                  {track.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between gap-xs border-t border-hairline pt-sm">
+          <span className="font-ui text-[11px] text-ink-secondary">Sleep fade</span>
+          <div className="flex items-center gap-xxs">
+            {[null, 15, 30, 60].map((minutes) => {
+              const active = audio.sleepTimerMinutes === minutes;
+              return (
+                <button
+                  key={minutes ?? 'off'}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => void stores.audio.getState().setSleepTimer(minutes)}
+                  className={`rounded-pill px-xs py-xxs font-ui text-[11px] transition ${
+                    active ? 'bg-elevated font-semibold text-ink-primary' : 'text-ink-secondary hover:text-ink-primary'
+                  }`}
+                >
+                  {minutes === null ? 'Off' : `${minutes}m`}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {audio.error !== null && (
+          <p className="font-ui text-uiXs text-ink-red" role="alert">
+            {audio.error.userMessage}
+          </p>
+        )}
+      </section>
+    );
   }
 
   return (
@@ -81,7 +248,7 @@ export function AudioMiniPlayer({ packId, translationCode, bookNumber, chapter, 
         type="button"
         disabled={!canPlay}
         onClick={toggle}
-        className="rounded-pill bg-accent px-lg py-xs font-ui text-uiSm font-medium text-canvas transition hover:opacity-90 disabled:opacity-40"
+        className="rounded-pill bg-accent px-lg py-xs font-ui text-uiSm font-medium text-ink-on-accent transition hover:opacity-90 disabled:opacity-40"
       >
         {isPlaying ? 'Pause' : 'Play'}
       </button>
@@ -99,7 +266,7 @@ export function AudioMiniPlayer({ packId, translationCode, bookNumber, chapter, 
             onChange={(e) => void stores.audio.getState().seekTo(Number(e.target.value))}
             aria-label="Position"
             aria-valuetext={`${clock(positionMs)} of ${clock(durationMs)}`}
-            className="accent-accent"
+            className="accent-[var(--bw-accent-primary)]"
           />
         )}
       </div>
@@ -128,7 +295,7 @@ export function AudioMiniPlayer({ packId, translationCode, bookNumber, chapter, 
               value={narrationVolume}
               onChange={(e) => void stores.audio.getState().setNarrationVolume(Number(e.target.value))}
               aria-label="Narration volume"
-              className="w-20 accent-accent"
+              className="w-20 accent-[var(--bw-accent-primary)]"
             />
           </label>
         </>
@@ -157,7 +324,7 @@ export function AudioMiniPlayer({ packId, translationCode, bookNumber, chapter, 
           value={audio.ambientVolume}
           onChange={(e) => void stores.audio.getState().setAmbientTrack(audio.ambientTrack, Number(e.target.value))}
           aria-label="Ambience volume"
-          className="w-20 accent-accent"
+          className="w-20 accent-[var(--bw-accent-primary)]"
         />
       )}
 

@@ -33,7 +33,7 @@ export function OfflineBanner({
     };
   }, []);
 
-  const visible = forceVisible || !browserOnline || (account.configured && sync.offline);
+  const visible = forceVisible || !browserOnline || (account.signedIn && sync.offline);
   if (!visible) return null;
 
   return (

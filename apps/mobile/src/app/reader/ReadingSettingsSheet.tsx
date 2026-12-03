@@ -171,13 +171,83 @@ export function ReadingSettingsSheet({ visible, onClose, onFocusMode }: { visibl
       </View>
 
       <View style={styles.section}>
-        <Text style={styles.label}>Promises, commands and warnings</Text>
+        <Text style={styles.label}>Typesetting</Text>
+        <View style={styles.segmented} accessibilityRole="radiogroup">
+          {(
+            [
+              ['paragraph', 'Paragraph Flow'],
+              ['verse', 'Verse-by-verse'],
+            ] as const
+          ).map(([value, label]) => {
+            const selected = prefs.readerLayout === value;
+            return (
+              <Pressable
+                key={value}
+                onPress={() => update({ readerLayout: value })}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: selected }}
+                style={[styles.segment, selected && styles.segmentSelected]}
+              >
+                <Text style={[styles.segmentText, selected && styles.segmentTextSelected]}>{label}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        <Text style={styles.rowDetail}>
+          {prefs.readerLayout === 'paragraph'
+            ? 'Natural literary paragraphs with indented poetry stanzas.'
+            : 'Each verse begins on its own line for study.'}
+        </Text>
+      </View>
+
+      <View style={styles.section}>
+        <Text style={styles.label}>Reading chrome</Text>
+        <View style={styles.segmented} accessibilityRole="radiogroup">
+          {(
+            [
+              ['standard', 'Standard'],
+              ['immersive', 'Immersive'],
+              ['focus', 'Focus'],
+            ] as const
+          ).map(([value, label]) => {
+            const selected =
+              (value === 'standard' && !prefs.immersiveScroll) ||
+              (value === 'immersive' && prefs.immersiveScroll);
+            return (
+              <Pressable
+                key={value}
+                onPress={() => {
+                  if (value === 'focus') {
+                    onClose();
+                    onFocusMode();
+                  } else {
+                    update({ immersiveScroll: value === 'immersive' });
+                  }
+                }}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: selected }}
+                style={[styles.segment, selected && styles.segmentSelected]}
+              >
+                <Text style={[styles.segmentText, selected && styles.segmentTextSelected]}>{label}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        <Text style={styles.rowDetail}>
+          {prefs.immersiveScroll
+            ? 'Glide the top bar away as you scroll down; tap the subtle handle or scroll up to restore. Focus shows only the words on the page.'
+            : 'Keep the passage bar visible while you read. Choose Focus for only the words on the page.'}
+        </Text>
+      </View>
+
+      <View style={styles.section}>
+        <Text style={styles.label}>Signals</Text>
         <View style={styles.segmented} accessibilityRole="radiogroup">
           {(
             [
               ['quiet', 'Quiet'],
-              ['labelled', 'Labelled'],
-              ['off', 'Only mine'],
+              ['labelled', 'Editorial'],
+              ['off', 'Pure'],
             ] as const
           ).map(([value, label]) => {
             const selected = prefs.signalsStyle === value;
@@ -196,10 +266,10 @@ export function ReadingSettingsSheet({ visible, onClose, onFocusMode }: { visibl
         </View>
         <Text style={styles.rowDetail}>
           {prefs.signalsStyle === 'quiet'
-            ? 'A small sign beside each verse. Tap it to see the promise and pray it.'
+            ? 'Small margin signs paired with quiet underlines.'
             : prefs.signalsStyle === 'labelled'
-              ? 'Every marked verse sits on a soft colour, so they stand out as you read.'
-              : 'Only the marks you made yourself.'}
+              ? 'Editorial cards highlighting each promise, command, warning, or wisdom.'
+              : 'Pure scripture text without curated signal marks.'}
         </Text>
       </View>
 
@@ -229,18 +299,6 @@ export function ReadingSettingsSheet({ visible, onClose, onFocusMode }: { visibl
           </Pressable>
         </View>
       </View>
-
-      <Pressable
-        onPress={() => {
-          onClose();
-          onFocusMode();
-        }}
-        accessibilityRole="button"
-        style={styles.focus}
-      >
-        <Text style={styles.focusTitle}>Focus mode</Text>
-        <Text style={styles.rowDetail}>Only the words on the page. Tap “Exit focus” to return.</Text>
-      </Pressable>
     </Sheet>
   );
 }
@@ -292,6 +350,4 @@ const useStyles = makeStyles((c, t) => ({
   sizeGlyph: { fontFamily: t.fonts.scripture.regular, color: c.text.primary },
   sizePreview: { flex: 1, textAlign: 'center', fontFamily: t.fonts.scripture.regular, color: c.text.primary },
   disabled: { opacity: 0.4 },
-  focus: { gap: 2, padding: SPACING.md, borderRadius: 16, backgroundColor: c.bg.sunken, minHeight: MIN_TOUCH_TARGET },
-  focusTitle: { fontFamily: t.fonts.ui.semibold, fontSize: FONT_SIZES.uiSm + 1, color: c.text.primary },
 }));
