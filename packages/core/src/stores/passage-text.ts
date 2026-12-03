@@ -4,10 +4,21 @@
 import type { ReaderRepository } from '../repositories/reader-repository';
 import { withoutPilcrow } from '../signals/parts-view';
 
+import type { ReaderStore } from './reader-store';
+
 /** The translation the words are read from (the reader's current one). */
 export interface PromiseTextSource {
   readonly packId: string;
   readonly translationCode: string;
+}
+
+/** The open translation, else the first one installed; `undefined` when there is none. */
+export async function currentTextSource(reader: ReaderStore): Promise<PromiseTextSource | undefined> {
+  if (reader.getState().location === null && reader.getState().translations.length === 0) {
+    await reader.getState().loadTranslations();
+  }
+  const { location, translations } = reader.getState();
+  return location ?? translations[0];
 }
 
 /**

@@ -2,7 +2,7 @@
 
 > **Read this first** when resuming work in a fresh session or on a new machine. It is a concise
 > orientation, **not** a replacement for the specs. Authoritative specs live in `docs/` — start at
-> `docs/G1-index.md`. The living changelog is `docs/G3-changelog.md` (currently `v1.0.77`); the
+> `docs/G1-index.md`. The living changelog is `docs/G3-changelog.md` (currently `v1.0.78`); the
 > requirements register is `docs/G5-requirements-register.md` (currently `1.13.0`).
 
 ---
@@ -68,7 +68,7 @@ breath-word/
 ## 5. Status snapshot (as of 2026-12-03)
 
 **Start here (2026-12-03, evening):**
-- Committed and pushed: the reader redesign, the `v1.0.75` fixes and the `v1.0.76` reminders. The gate is 13/13. The phone runs this build
+- Committed and pushed: the reader redesign, the `v1.0.75` fixes, the `v1.0.76` reminders, the `v1.0.77` icon and the `v1.0.78` Guided Prayer and Promises redesign. The gate is 13/13. The phone runs this build
   and has `core_bsb` 1.1.0.
 - **BSB rebuild**, from `tools/pack-builder`: `pnpm exec tsx src/usfm.ts --in sources/bsb/usfm --out sources/bsb/core_bsb.source.json --pack-id
   core_bsb --code BSB --name "Berean Standard Bible" --license CC0-1.0 --attribution "<text>" --version <v>`, then `src/build-pack.ts`,

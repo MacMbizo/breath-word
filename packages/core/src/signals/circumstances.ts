@@ -121,3 +121,85 @@ export async function keepCircumstancePromise(store: KeepPromiseStore, params: K
   });
   return item === null ? null : pool;
 }
+
+export type CircumstanceClusterId = 'heavy' | 'hard' | 'battle' | 'seasons';
+
+export interface CircumstanceCluster {
+  readonly id: CircumstanceClusterId;
+  readonly title: string;
+  readonly items: readonly SignalCircumstance[];
+}
+
+const CLUSTER_DEFS: readonly {
+  readonly id: CircumstanceClusterId;
+  readonly title: string;
+  readonly codes: readonly string[];
+}[] = [
+  {
+    id: 'heavy',
+    title: 'When the heart is heavy',
+    codes: ['AFRAID', 'ANXIOUS', 'GRIEVING', 'LONELY', 'DOUBTING', 'PRAYING'],
+  },
+  {
+    id: 'hard',
+    title: 'When the way is hard',
+    codes: ['GUIDANCE', 'WAITING', 'WEARY', 'SUFFERING', 'SICK', 'GROWING_OLD', 'IN_NEED'],
+  },
+  {
+    id: 'battle',
+    title: 'When the battle is within or around',
+    codes: ['GUILTY', 'BACKSLIDING', 'TEMPTED', 'OPPOSED', 'PERSECUTED', 'CAPTIVE'],
+  },
+  {
+    id: 'seasons',
+    title: 'Seasons & people',
+    codes: ['FOR_MY_FAMILY', 'BEREFT', 'CHILDLESS', 'FACING_DEATH', 'THANKFUL'],
+  },
+];
+
+const CLUSTER_LOOKUP: ReadonlyMap<string, CircumstanceClusterId> = new Map(
+  CLUSTER_DEFS.flatMap((def) => def.codes.map((code) => [code, def.id] as const)),
+);
+
+/** Case-insensitive search across circumstance labels and codes. */
+export function filterCircumstances(
+  circumstances: readonly SignalCircumstance[],
+  query: string,
+): readonly SignalCircumstance[] {
+  const clean = query.trim().toLocaleLowerCase();
+  if (clean === '') return circumstances;
+  return circumstances.filter(
+    (c) =>
+      c.label.toLocaleLowerCase().includes(clean) ||
+      c.code.toLocaleLowerCase().includes(clean),
+  );
+}
+
+/**
+ * Group circumstances into 4 pastoral clusters, preserving cluster order and omitting
+ * empty groups. Unknown future codes fall back cleanly to `'seasons'`.
+ */
+export function groupCircumstancesIntoClusters(
+  circumstances: readonly SignalCircumstance[],
+  query = '',
+): CircumstanceCluster[] {
+  const filtered = filterCircumstances(circumstances, query);
+  const buckets: Record<CircumstanceClusterId, SignalCircumstance[]> = {
+    heavy: [],
+    hard: [],
+    battle: [],
+    seasons: [],
+  };
+
+  for (const item of filtered) {
+    const bucketId = CLUSTER_LOOKUP.get(item.code) ?? 'seasons';
+    buckets[bucketId].push(item);
+  }
+
+  return CLUSTER_DEFS.map((def) => {
+    const items = buckets[def.id];
+    const order = new Map(def.codes.map((c, idx) => [c, idx]));
+    items.sort((a, b) => (order.get(a.code) ?? Number.MAX_SAFE_INTEGER) - (order.get(b.code) ?? Number.MAX_SAFE_INTEGER));
+    return { id: def.id, title: def.title, items };
+  }).filter((cluster) => cluster.items.length > 0);
+}

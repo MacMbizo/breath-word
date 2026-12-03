@@ -139,6 +139,8 @@ export function App() {
                 setPrayRequest(request);
                 setTab('pray');
               }}
+              onRead={() => setTab('read')}
+              onOpenLibrary={() => setTab('library')}
             />
           )}
           {tab === 'deck' && (
@@ -157,6 +159,8 @@ export function App() {
           )}
           {tab === 'pray' && (
             <EngineView
+              key={prayRequest !== null ? `${prayRequest.reference}:${prayRequest.text.slice(0, 24)}` : 'default'}
+              onExplorePromises={() => setTab('promises')}
               {...(prayRequest !== null
                 ? { initialReference: prayRequest.reference, initialText: prayRequest.text, ...(prayRequest.signal === undefined ? {} : { signal: prayRequest.signal }) }
                 : {})}

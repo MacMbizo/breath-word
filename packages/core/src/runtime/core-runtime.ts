@@ -36,7 +36,7 @@ import { createPackStore, type PackStore } from '../stores/pack-store';
 import { createPrayerStore, type PrayerStore } from '../stores/prayer-store';
 import { createRemindersStore, type RemindersStore } from '../stores/reminders-store';
 import { createReaderStore, type ReaderStore } from '../stores/reader-store';
-import { readPassageText } from '../stores/passage-text';
+import { currentTextSource, readPassageText } from '../stores/passage-text';
 import { createPassagesStore, type PassagesStore } from '../stores/passages-store';
 import { createStoryStore, type StoryStore } from '../stores/story-store';
 import { createTruthChainStore, type TruthChainStore } from '../stores/truth-chain-store';
@@ -282,10 +282,8 @@ export function initCoreRuntime(options: InitCoreRuntimeOptions): CoreRuntime {
       },
       openPromises: async () => {
         if (!(await repositories.signals.isAvailable())) return null;
-        if (readerStore.getState().translations.length === 0) await readerStore.getState().loadTranslations();
-        // The same words Today's promise shows: the open translation, else the first one installed.
-        const { location, translations } = readerStore.getState();
-        const source = location ?? translations[0];
+        // The same words Today's promise shows.
+        const source = await currentTextSource(readerStore);
         return async (day) => {
           // A pack without daily promises must not silence the reminder: it goes out plain.
           const promise = await repositories.signals.getDailyPromise(day.getMonth() + 1, day.getDate()).catch(() => null);

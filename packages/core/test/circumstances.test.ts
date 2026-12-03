@@ -2,8 +2,16 @@
 
 import { describe, expect, it } from 'vitest';
 
-import type { PrayerPoolView } from '../src/domain/types';
-import { circumstanceHeading, circumstancePoolTitle, findOrCreatePool, keepCircumstancePromise, poolForCircumstance } from '../src/signals/circumstances';
+import type { PrayerPoolView, SignalCircumstance } from '../src/domain/types';
+import {
+  circumstanceHeading,
+  circumstancePoolTitle,
+  filterCircumstances,
+  findOrCreatePool,
+  groupCircumstancesIntoClusters,
+  keepCircumstancePromise,
+  poolForCircumstance,
+} from '../src/signals/circumstances';
 
 function pool(id: string, title: string, category: PrayerPoolView['category'], extra: Partial<PrayerPoolView> = {}): PrayerPoolView {
   return {
@@ -95,5 +103,44 @@ describe('keepCircumstancePromise', () => {
     const kept = await keepCircumstancePromise(store, { userId: 'u1', circumstance: grieving, pool: null, promise, translationCode: 'KJV', text: 'Blessed are they that mourn' });
     expect(kept?.title).toBe('Grieving');
     expect(calls).toEqual(['create Grieving CUSTOM', 'capture new Blessed are they that mourn']);
+  });
+});
+
+describe('circumstance clustering & search filtering', () => {
+  const circ = (code: string, label: string): SignalCircumstance => ({
+    code,
+    label,
+    poolCategory: 'CUSTOM',
+    sortOrder: 0,
+    promiseCount: 5,
+  });
+
+  const sample: SignalCircumstance[] = [
+    circ('THANKFUL', 'thankful and full of joy'),
+    circ('AFRAID', 'afraid'),
+    circ('WEARY', 'weak or weary'),
+    circ('GUILTY', 'carrying guilt'),
+    circ('FUTURE_ONE', 'homesick'),
+  ];
+
+  it('filters case-insensitively by label or code', () => {
+    expect(filterCircumstances(sample, '  WEARY ').map((c) => c.code)).toEqual(['WEARY']);
+    expect(filterCircumstances(sample, 'afraid').map((c) => c.code)).toEqual(['AFRAID']);
+    expect(filterCircumstances(sample, '').length).toBe(sample.length);
+  });
+
+  it('groups into pastoral clusters in canonical order and places unknown codes in seasons', () => {
+    const clusters = groupCircumstancesIntoClusters(sample);
+    expect(clusters.map((c) => c.id)).toEqual(['heavy', 'hard', 'battle', 'seasons']);
+    expect(clusters.find((c) => c.id === 'seasons')?.items.map((i) => i.code)).toEqual([
+      'THANKFUL',
+      'FUTURE_ONE',
+    ]);
+  });
+
+  it('omits empty clusters when a search query narrows results', () => {
+    const clusters = groupCircumstancesIntoClusters(sample, 'guilt');
+    expect(clusters.map((c) => c.id)).toEqual(['battle']);
+    expect(clusters[0]?.items.map((i) => i.code)).toEqual(['GUILTY']);
   });
 });

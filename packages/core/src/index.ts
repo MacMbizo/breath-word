@@ -10,6 +10,7 @@ export * from './domain/verse-alignment';
 export * from './domain/word-alignment';
 export * from './ink/strokes';
 export * from './prayer/prompt-templates';
+export * from './prayer/prayer-passages';
 export * from './errors/AppError';
 export * from './audio/sleep-fade';
 export * from './signals/marks';
