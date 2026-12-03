@@ -1,10 +1,10 @@
 # B4: Data Architecture, Schemas & Content Pack ETL
 
 **Document ID:** `B4`  
-**Version:** `1.1.6`  
+**Version:** `1.1.7`  
 **Status:** `Approved (Gate 1 Baseline)`  
 **Owner:** Founder / Architect  
-**Last Updated:** `2026-12-02`  
+**Last Updated:** `2026-12-03`  
 **Related Docs:** `B8` (`ADR-002..005`), `B2`, `B6`, `C2`, `C4`, `G1`
 
 ## Purpose & Scope
@@ -379,6 +379,13 @@ CREATE TABLE signal_circumstances (       -- FR-503 "Promises for when I'm…" (
 CREATE TABLE signal_circumstance_headings ( -- a circumstance's headings in the owner-reviewed order (0.7.1+)
     heading_id TEXT PRIMARY KEY REFERENCES signal_headings(heading_id),
     sort_order INTEGER NOT NULL
+);
+
+CREATE TABLE signal_circumstance_omissions ( -- passages the owner left out of one list (0.11.0+); their marks stay
+    code TEXT NOT NULL REFERENCES signal_circumstances(code),
+    start_verse_id INTEGER NOT NULL,
+    end_verse_id INTEGER NOT NULL,
+    PRIMARY KEY (code, start_verse_id, end_verse_id)
 );
 
 CREATE TABLE signal_readings (            -- "For me" lines: rules draft them, ONLY owner-approved rows ship
@@ -877,6 +884,7 @@ flowchart LR
 
 ## Change Log
 
+- `1.1.7` | `2026-12-03` | Claude | `study_signals` 0.11.0 adds `signal_circumstance_omissions` (FR-503): single passages left out of one circumstance list.
 - `1.1.6` | `2026-12-02` | Claude | `signal_openings` in the `study_signals` pack (FR-504).
 - `1.1.5` | `2026-12-02` | Claude | §4.3: synced table `personal_signals` (FR-506).
 - `1.1.4` | `2026-12-02` | Claude | `study_refs` 1.1.0: `story_sequence` holds the whole Bible, gains the `RETELLING` kind and drops `parallels_json`.

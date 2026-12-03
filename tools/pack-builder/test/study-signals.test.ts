@@ -161,7 +161,9 @@ describe('buildStudySignalsPackDatabase', () => {
   it('writes the FR-503 circumstances onto their headings and into the pack', () => {
     const base = source();
     const direction = base.headings.find((h) => h.title === 'Direction')!.headingId;
-    const table = { status: 'draft', circumstances: [{ code: 'GUIDANCE', label: 'unsure of the way', pool: 'GUIDANCE', headings: [direction] }] };
+    const listed = base.signals.find((s) => s.headingId === direction)!;
+    const omit = [`${listed.startVerseId}-${listed.endVerseId}`];
+    const table = { status: 'draft', circumstances: [{ code: 'GUIDANCE', label: 'unsure of the way', pool: 'GUIDANCE', headings: [direction], omit }] };
     const path = freshPath();
     expect(buildStudySignalsPackDatabase(withCircumstances(base, table), path).circumstanceCount).toBe(1);
     const db = new DatabaseSync(path);
@@ -171,6 +173,9 @@ describe('buildStudySignalsPackDatabase', () => {
       ]);
       expect(db.prepare("SELECT title FROM signal_headings WHERE circumstance = 'GUIDANCE'").all()).toEqual([{ title: 'Direction' }]);
       expect(db.prepare('SELECT heading_id, sort_order FROM signal_circumstance_headings').all()).toEqual([{ heading_id: direction, sort_order: 1 }]);
+      expect(db.prepare('SELECT * FROM signal_circumstance_omissions').all()).toEqual([
+        { code: 'GUIDANCE', start_verse_id: listed.startVerseId, end_verse_id: listed.endVerseId },
+      ]);
     } finally {
       db.close();
     }
@@ -182,6 +187,7 @@ describe('buildStudySignalsPackDatabase', () => {
     const row = (code: string, headings: string[], pool = 'CUSTOM') => ({ code, label: code.toLowerCase(), pool, headings });
     expectRejected(() => withCircumstances(base, { status: 'draft', circumstances: [row('A', [direction]), row('B', [direction])] }), /in both A and B/);
     expectRejected(() => withCircumstances(base, { status: 'draft', circumstances: [row('A', ['clarke:nope'])] }), /no such heading clarke:nope/);
+    expectRejected(() => withCircumstances(base, { status: 'draft', circumstances: [{ ...row('A', [direction]), omit: ['1001001-1001001'] }] }), /does not list 1001001-1001001/);
     expectRejected(
       () => buildStudySignalsPackDatabase(withCircumstances(base, { status: 'draft', circumstances: [row('A', [direction], 'GRIEF')] }), freshPath()),
       /poolCategory "GRIEF"/,

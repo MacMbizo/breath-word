@@ -346,6 +346,13 @@ CREATE TABLE signal_circumstance_headings (
     sort_order INTEGER NOT NULL
 );
 
+CREATE TABLE signal_circumstance_omissions (
+    code TEXT NOT NULL REFERENCES signal_circumstances(code),
+    start_verse_id INTEGER NOT NULL,
+    end_verse_id INTEGER NOT NULL,
+    PRIMARY KEY (code, start_verse_id, end_verse_id)
+);
+
 CREATE TABLE signal_readings (
     start_verse_id INTEGER NOT NULL,
     end_verse_id INTEGER NOT NULL,

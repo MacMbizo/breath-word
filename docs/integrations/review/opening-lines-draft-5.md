@@ -1,6 +1,6 @@
 # First lines for "A prayer to begin", fifth batch: draft for owner review
 
-**Status:** draft, 2026-12-03. Written by Claude in session. The app does not use these until the owner approves them.
+**Status:** all 373 approved by the owner 2026-12-03; they ship in `study_signals` 0.11.0 from `tools/pack-builder/data/opening-lines.csv`.
 
 373 passages: all that were left in "Promises for when I'm…" (anxious, doubting, guilty, waiting, opposed, in need, facing death, childless and the rest).
 
@@ -12,7 +12,7 @@ You **[this day]** and take You at Your word. Let me live in the confidence that
 
 ## Please look closely at
 
-- **21 (Job 3:17-18)**: Job is wishing for death here. A reader may open this card in that same place, so the line asks God to hold them and to bring someone to help. It does not present death as the way to rest. You may prefer to take this verse out of the "facing death" list.
+- **21 (Job 3:17-18)**: Job is wishing for death here. A reader may open this card in that same place, so the line asks God to hold them and to bring someone to help. It does not present death as the way to rest. The owner took this verse out of the "facing death" list the same day; its mark and this prayer stay in Job 3.
 - **161 (Proverbs 22:15)**, **162 (Proverbs 23:13-14)** and **165 (Proverbs 29:15)**: the rod. The lines pray for wise, loving correction and never for hitting a child.
 - **127 (Psalm 113:9)**, **128 (Psalm 115:14)**, **138 (Psalm 127:3-5)** and **26 (Job 5:25)**: for childless readers. The lines bring the longing to God and do not promise a child.
 - **263 (Matthew 12:31-32)**: the sin against the Holy Spirit. The line keeps the warning and brings an anxious reader to Jesus for forgiveness.

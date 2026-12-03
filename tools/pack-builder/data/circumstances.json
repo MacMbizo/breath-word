@@ -1,5 +1,5 @@
 {
-  "about": "FR-503 'Promises for when I'm…' — approved by the owner 2026-12-02 (wording as drafted; \"far from home\" folded into LONELY; pools are suggestions, people can name their own). Each circumstance gathers Samuel Clarke's own headings (verbatim, by heading id) and names the FR-202 prayer-pool category a captured promise goes into. A heading belongs to at most one circumstance. Headings about duties, the Church and the world to come stay in the browse view, not here.",
+  "about": "FR-503 'Promises for when I'm…' — approved by the owner 2026-12-02 (wording as drafted; \"far from home\" folded into LONELY; pools are suggestions, people can name their own). Each circumstance gathers Samuel Clarke's own headings (verbatim, by heading id) and names the FR-202 prayer-pool category a captured promise goes into. A heading belongs to at most one circumstance. Headings about duties, the Church and the world to come stay in the browse view, not here. `omit` leaves single passages (start-end verse ids) out of a list; they keep their mark and their place in the source. Job 3:17-18 is omitted from facing death (owner, 2026-12-03): Job is wishing for death there.",
   "status": "approved",
   "circumstances": [
     { "code": "AFRAID", "label": "afraid", "pool": "ANXIETY", "headings": ["clarke:p1.c1.s5", "clarke:p1.c2.s1.u1", "clarke:p1.c3.s20", "clarke:p1.c2.s4.u1"] },
@@ -24,7 +24,7 @@
     { "code": "CHILDLESS", "label": "longing for a child", "pool": "FAMILY", "headings": ["clarke:p1.c2.s11", "clarke:p1.c1.s11"] },
     { "code": "FOR_MY_FAMILY", "label": "praying for my family", "pool": "FAMILY", "headings": ["clarke:p1.c1.s13", "clarke:p1.c1.s14", "clarke:p2.c2.s2.u1"] },
     { "code": "PRAYING", "label": "wondering if God hears me", "pool": "CUSTOM", "headings": ["clarke:p1.c3.s6", "clarke:p1.c3.s19.u2", "clarke:p1.c3.s5"] },
-    { "code": "FACING_DEATH", "label": "facing death", "pool": "CUSTOM", "headings": ["clarke:p1.c3.s24", "clarke:p1.c2.s13", "clarke:p1.c4.s2", "clarke:p1.c4.s3"] },
+    { "code": "FACING_DEATH", "label": "facing death", "pool": "CUSTOM", "headings": ["clarke:p1.c3.s24", "clarke:p1.c2.s13", "clarke:p1.c4.s2", "clarke:p1.c4.s3"], "omit": ["18003017-18003018"] },
     { "code": "THANKFUL", "label": "thankful and full of joy", "pool": "THANKSGIVING", "headings": ["clarke:p1.c3.s23", "clarke:p2.c1.s8.u3"] }
   ]
 }

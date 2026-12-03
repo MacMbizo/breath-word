@@ -185,13 +185,14 @@ export class SignalsRepository {
    */
   async getCircumstances(): Promise<SignalCircumstance[]> {
     const pack = await this.requirePack();
-    if (!(await this.packTables(pack)).has('signal_circumstances')) return [];
+    const tables = await this.packTables(pack);
+    if (!tables.has('signal_circumstances')) return [];
     const { rows } = await this.contentDb.query<{ code: string; label: string; pool_category: string; sort_order: number; n: number }>(
       `SELECT c.code, c.label, c.pool_category, c.sort_order,
               COUNT(DISTINCT v.start_verse_id || '-' || v.end_verse_id) AS n
          FROM ${pack}.signal_circumstances c
          LEFT JOIN ${pack}.signal_headings h ON h.circumstance = c.code
-         LEFT JOIN ${pack}.verse_signals v ON v.heading_id = h.heading_id AND v.category = 'PROMISE'
+         LEFT JOIN ${pack}.verse_signals v ON v.heading_id = h.heading_id AND v.category = 'PROMISE' ${notOmitted(pack, tables)}
         GROUP BY c.code
         ORDER BY c.sort_order ASC`,
     );
@@ -207,17 +208,19 @@ export class SignalsRepository {
   /**
    * FR-503 — the promises under a circumstance's own headings (not their sub-headings, which may
    * belong to another circumstance), headings in the owner-reviewed order (packs before 0.7.1: the
-   * source's order); a passage listed twice shows once.
+   * source's order); a passage listed twice shows once, and one the owner left out of this list
+   * (0.11.0+) does not show.
    */
   async getCircumstancePromises(code: string): Promise<CircumstancePromise[]> {
     const pack = await this.requirePack();
-    const ordered = (await this.packTables(pack)).has('signal_circumstance_headings');
+    const tables = await this.packTables(pack);
+    const ordered = tables.has('signal_circumstance_headings');
     const { rows } = await this.contentDb.query<SignalRow>(
       `SELECT ${SIGNAL_COLUMNS}
          FROM ${pack}.verse_signals v
          JOIN ${pack}.signal_headings h ON h.heading_id = v.heading_id
          ${ordered ? `LEFT JOIN ${pack}.signal_circumstance_headings o ON o.heading_id = h.heading_id` : ''}
-        WHERE h.circumstance = ? AND v.category = 'PROMISE'
+        WHERE h.circumstance = ? AND v.category = 'PROMISE' ${notOmitted(pack, tables)}
         ORDER BY ${ordered ? 'o.sort_order IS NULL, o.sort_order ASC, ' : ''}v.signal_id ASC`,
       [code],
     );
@@ -489,6 +492,13 @@ export class SignalsRepository {
     }
     return packId;
   }
+}
+
+/** SQL that drops the passages left out of a heading's circumstance list; packs before 0.11.0 have none. */
+function notOmitted(pack: string, tables: ReadonlySet<string>): string {
+  if (!tables.has('signal_circumstance_omissions')) return '';
+  return `AND NOT EXISTS (SELECT 1 FROM ${pack}.signal_circumstance_omissions x
+            WHERE x.code = h.circumstance AND x.start_verse_id = v.start_verse_id AND x.end_verse_id = v.end_verse_id)`;
 }
 
 function mapSignalRow(row: SignalRow): VerseSignal {

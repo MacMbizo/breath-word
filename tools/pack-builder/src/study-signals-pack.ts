@@ -146,6 +146,8 @@ export interface StudySignalsPackSource {
   headings: SignalHeadingInput[];
   signals: VerseSignalInput[];
   circumstances?: SignalCircumstanceInput[];
+  /** Passages the owner left out of one circumstance's list. */
+  circumstanceOmissions?: { code: string; startVerseId: number; endVerseId: number }[];
   collections?: SignalCollectionInput[];
   dailyPromises?: DailyPromiseInput[];
   passageContexts?: PassageContextRow[];
@@ -245,6 +247,12 @@ export function buildStudySignalsPackDatabase(
       throw packSourceInvalid(`${at}.poolCategory "${poolCategory}" must be one of ${POOL_CATEGORIES.join(', ')}.`);
     }
     return { code, label: text(c.label, `${at}.label`), poolCategory, sortOrder: positiveInt(c.sortOrder, `${at}.sortOrder`) };
+  });
+
+  const omissions = array<{ code: string; startVerseId: number; endVerseId: number }>(source.circumstanceOmissions ?? [], 'circumstanceOmissions').map((o, index) => {
+    const at = `circumstanceOmissions[${index}]`;
+    if (!circumstanceCodes.has(o.code)) throw packSourceInvalid(`${at}.code "${o.code}" is not a declared circumstance.`);
+    return { code: o.code, ...range(o.startVerseId, o.endVerseId, at) };
   });
 
   const headingSource = new Map<string, string>();
@@ -464,6 +472,8 @@ export function buildStudySignalsPackDatabase(
       'INSERT INTO signal_circumstances (code, label, pool_category, sort_order) VALUES (?, ?, ?, ?)',
     );
     for (const c of circumstances) insertCircumstance.run(c.code, c.label, c.poolCategory, c.sortOrder);
+    const insertOmission = db.prepare('INSERT INTO signal_circumstance_omissions (code, start_verse_id, end_verse_id) VALUES (?, ?, ?)');
+    for (const o of omissions) insertOmission.run(o.code, o.start, o.end);
 
     const insertCollection = db.prepare(
       'INSERT INTO signal_collections (collection_id, title, source_id, sort_order) VALUES (?, ?, ?, ?)',

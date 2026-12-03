@@ -150,7 +150,7 @@ describe('SignalsRepository', () => {
     expect(await repo.getCircumstancePromises('AFRAID')).toEqual([]);
   });
 
-  it('lists a circumstance in its reviewed heading order when the pack has one', async () => {
+  it('lists a circumstance in its reviewed heading order, without the passages left out of it', async () => {
     const orderedPath = join(tmpRoot, 'ordered.sqlite');
     const db = new DatabaseSync(orderedPath);
     try {
@@ -159,17 +159,21 @@ describe('SignalsRepository', () => {
         INSERT INTO signal_sources (source_id, title, compiler, edition, license, attribution_text) VALUES ('c', 't', 'c', 'e', 'PD', 'a');
         INSERT INTO signal_headings (heading_id, source_id, title, sort_order, circumstance) VALUES ('c:1', 'c', 'First in the book', 1, 'LONELY'), ('c:2', 'c', 'First for the reader', 2, 'LONELY');
         INSERT INTO verse_signals (category, start_verse_id, end_verse_id, source_id, heading_id, entry_seq, source_locator)
-          VALUES ('PROMISE', 5010018, 5010018, 'c', 'c:1', 1, ''), ('PROMISE', 5031006, 5031006, 'c', 'c:2', 2, '');
+          VALUES ('PROMISE', 5010018, 5010018, 'c', 'c:1', 1, ''), ('PROMISE', 5031006, 5031006, 'c', 'c:2', 2, ''), ('PROMISE', 18003017, 18003018, 'c', 'c:2', 3, '');
         INSERT INTO signal_circumstances VALUES ('LONELY', 'lonely', 'CUSTOM', 1);
-        INSERT INTO signal_circumstance_headings VALUES ('c:2', 1), ('c:1', 2);`);
+        INSERT INTO signal_circumstance_headings VALUES ('c:2', 1), ('c:1', 2);
+        INSERT INTO signal_circumstance_omissions VALUES ('LONELY', 18003017, 18003018);`);
     } finally {
       db.close();
     }
     const orderedDb = new NodeContentDbAdapter();
     try {
       await orderedDb.attachPack('study_signals', orderedPath);
-      const promises = await new SignalsRepository({ contentDb: orderedDb }).getCircumstancePromises('LONELY');
+      const ordered = new SignalsRepository({ contentDb: orderedDb });
+      const promises = await ordered.getCircumstancePromises('LONELY');
       expect(promises.map((p) => p.headingTitle)).toEqual(['First for the reader', 'First in the book']);
+      expect((await ordered.getCircumstances())[0]?.promiseCount).toBe(2);
+      expect(await ordered.getChapterSignals(18, 3)).toHaveLength(1); // the mark in the chapter stays
     } finally {
       orderedDb.close();
     }

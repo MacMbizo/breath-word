@@ -2,7 +2,7 @@
 
 > **Read this first** when resuming work in a fresh session or on a new machine. It is a concise
 > orientation, **not** a replacement for the specs. Authoritative specs live in `docs/` — start at
-> `docs/G1-index.md`. The living changelog is `docs/G3-changelog.md` (currently `v1.0.73`); the
+> `docs/G1-index.md`. The living changelog is `docs/G3-changelog.md` (currently `v1.0.74`); the
 > requirements register is `docs/G5-requirements-register.md` (currently `1.12.1`).
 
 ---
@@ -72,11 +72,13 @@ breath-word/
   signal card and by guided prayer. Verified on desktop and the phone; the phone has this build.
 - First words of the prayer, in order: the approved line (`tools/pack-builder/data/opening-lines.csv`, pack table `signal_openings`),
   the "For me" reading when it opens with God, the passage's own words (`verseQuote`). Only `approved` rows ship.
-- 637 lines are owner-approved (every "Today's promise" has one). **Waiting for the owner:** 373 drafts in
-  `docs/integrations/review/opening-lines-draft-5.md`, the last of "Promises for when I'm…". Approve = `approved` in the CSV, then rebuild
-  with a new version.
-- `closing` replaces the shared ending where God is not the speaker (five verses in Job so far).
-- `study_signals` **0.10.0** is in `out/` and on the phone. The desktop app still needs the update from its Library. The rebuild
+- All 1,010 lines are owner-approved: every "Today's promise" and every passage in "Promises for when I'm…" has one, except 21 that open from
+  their approved "For me" reading (1 John 1:9). Marks outside those use the reading or the verse's own words. To add more: new `draft` rows, owner approval, `approved`, then a new pack version.
+- `omit` in `data/circumstances.json` leaves one passage out of one list (Job 3:17-18 from "facing death"); its mark stays.
+- `closing` replaces the shared ending where God is not the speaker (Job and his friends, and Matthew 26:33).
+- **Phone is one step behind (2026-12-03):** wireless adb dropped, so the app build and pack 0.11.0 are built but not installed (the phone has
+  0.10.0). Reconnect, `adb install -r --user 0` the release APK, `adb reverse tcp:8787 tcp:8787`, then Library > Update.
+- `study_signals` **0.11.0** is in `out/` and on the phone. The desktop app still needs the update from its Library. The rebuild
   command below also takes `--openings data/opening-lines.csv`. This last change was not looked at on desktop.
 - Release APK: Gradle does not notice changes in `packages/core` and reuses the old JavaScript. Delete
   `apps/mobile/android/app/build/generated/assets/react/release` before `assembleRelease`.

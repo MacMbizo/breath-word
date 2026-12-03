@@ -34,8 +34,11 @@ Promises", which fit a circumstance well.
 | **longing for a child** `CHILDLESS` | FAMILY | To the Childless (3); Of Children (5) | 8 |
 | **praying for my family** `FOR_MY_FAMILY` | FAMILY | A Blessing upon the Children of Believers (12); A Blessing upon the Families of the Good (6); Correction of Children (4) | 22 |
 | **wondering if God hears me** `PRAYING` | CUSTOM | Of Hearing Prayer (24); Help in Prayer (5); Free Access to God, with Acceptance (6) | 35 |
-| **facing death** `FACING_DEATH` | CUSTOM | Support in Death (14); Deliverance from Death (10); Happiness Immediately After Death (11); A Glorious Resurrection (20) | 55 |
+| **facing death** `FACING_DEATH` | CUSTOM | Support in Death (14); Deliverance from Death (10); Happiness Immediately After Death (10, without Job 3:17-18); A Glorious Resurrection (20) | 54 |
 | **thankful and full of joy** `THANKFUL` | THANKSGIVING | Delight and Joy in God (24); Praising God (3) | 27 |
+
+**Left out (owner, 2026-12-03):** Job 3:17-18 does not show under "facing death", because Job is wishing for death there. It keeps
+its mark in Job 3. The `omit` list in the data file does this; the regenerate script does not count it.
 
 ## Owner's answers (2026-12-02)
 

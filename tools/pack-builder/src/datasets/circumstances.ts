@@ -12,6 +12,8 @@ export interface CircumstanceTableRow {
   label: string;
   pool: string;
   headings: string[];
+  /** Passages under those headings to leave out of this list, as `start-end` verse ids. */
+  omit?: string[];
 }
 
 export interface CircumstanceTable {
@@ -41,8 +43,18 @@ export function withCircumstances(source: StudySignalsPackSource, table: Circums
   const known = new Set(source.headings.map((h) => h.headingId));
   const missing = [...owner.keys()].filter((id) => !known.has(id));
   if (missing.length > 0) throw packSourceInvalid(`circumstances.json: no such heading ${missing.join(', ')}.`);
+  const omitted = table.circumstances.flatMap((c) =>
+    (c.omit ?? []).map((key) => {
+      const signal = source.signals.find(
+        (s) => `${s.startVerseId}-${s.endVerseId}` === key && typeof s.headingId === 'string' && owner.get(s.headingId) === c.code,
+      );
+      if (signal === undefined) throw packSourceInvalid(`circumstances.json: ${c.code} does not list ${key}, so it cannot be omitted.`);
+      return { code: c.code, startVerseId: signal.startVerseId, endVerseId: signal.endVerseId };
+    }),
+  );
   return {
     ...source,
+    circumstanceOmissions: omitted,
     headings: source.headings.map((h) => {
       const place = order.get(h.headingId);
       return { ...h, circumstance: owner.get(h.headingId) ?? null, ...(place === undefined ? {} : { circumstanceOrder: place }) };
