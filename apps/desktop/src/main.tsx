@@ -46,6 +46,10 @@ void bootDesktop()
     // FR-206 — start the account store once so an existing Supabase session (or a later sign-in)
     // drives the guest→account upgrade. Inert (`configured: false`) in an unprovisioned build.
     void runtime.stores.account.getState().start();
+    // FR-107 — renew the reminders Windows holds, now and whenever the window is returned to.
+    const refreshReminders = () => void runtime.stores.reminders.getState().refresh();
+    refreshReminders();
+    window.addEventListener('focus', refreshReminders);
     root.render(
       <StrictMode>
         <CoreRuntimeProvider runtime={runtime}>

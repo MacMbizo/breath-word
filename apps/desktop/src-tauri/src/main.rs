@@ -56,6 +56,8 @@ fn main() {
             commands::user_data_begin,
             commands::user_data_commit,
             commands::user_data_rollback,
+            commands::notifications_permission,
+            commands::notifications_replace_all,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Breath & Word desktop");

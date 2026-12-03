@@ -23,9 +23,16 @@ flate2 = "1"
 sha2 = "0.10"
 hex = "0.4"
 
-# The B4 §4.6 2x-free-space headroom check needs a platform disk-space query.
+# The B4 §4.6 2x-free-space headroom check needs a platform disk-space query; FR-107 reminders are
+# Windows scheduled toasts.
 [target.'cfg(windows)'.dependencies]
-windows = { version = "0.62", features = ["Win32_Storage_FileSystem"] }
+windows = { version = "0.62", features = [
+  "Data_Xml_Dom",
+  "Foundation_Collections",
+  "UI_Notifications",
+  "Win32_Storage_FileSystem",
+  "Win32_System_Registry",
+] }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"

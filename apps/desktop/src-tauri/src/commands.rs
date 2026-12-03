@@ -12,6 +12,7 @@ use tauri::{AppHandle, Manager, State};
 
 use crate::content_db::{ContentDb, ContentDbError, SearchHit};
 use crate::device_db::{DeviceDb, DeviceDbError};
+use crate::notifications::{self, PlannedToast};
 use crate::pack_io::{self, PackInstallPaths, PackIoError};
 
 /// The single read-only content connection the shell manages (B3 §4.3 `ContentDbAdapter`).
@@ -309,4 +310,34 @@ fn path_error(err: tauri::Error) -> CommandError {
         code: "PACK_INTEGRITY_FAILED",
         message: err.to_string(),
     }
+}
+
+#[cfg(windows)]
+impl From<windows::core::Error> for CommandError {
+    fn from(err: windows::core::Error) -> Self {
+        Self {
+            code: "NOTIFY_SCHEDULE_FAILED",
+            message: err.to_string(),
+        }
+    }
+}
+
+/// FR-107 — `granted`, `denied` or `unsupported` (`NotificationsAdapter`). Off the UI thread: the
+/// first call into the Windows notification service can be slow.
+#[tauri::command(async)]
+pub fn notifications_permission() -> Result<&'static str, CommandError> {
+    #[cfg(windows)]
+    return Ok(notifications::permission()?);
+    #[cfg(not(windows))]
+    Ok("unsupported")
+}
+
+/// FR-107 / FR-304 / FR-505 — make Windows hold exactly these reminders.
+#[tauri::command(async)]
+pub fn notifications_replace_all(planned: Vec<PlannedToast>) -> Result<(), CommandError> {
+    #[cfg(windows)]
+    notifications::replace_all(&planned)?;
+    #[cfg(not(windows))]
+    let _ = planned;
+    Ok(())
 }

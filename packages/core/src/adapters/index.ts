@@ -2,6 +2,7 @@
 // packages/core depends ONLY on these interfaces; each app injects concrete
 // platform implementations at boot via initCoreRuntime(adapters).
 
+import type { PlannedNotification } from '../domain/reminder-plan';
 import type { PoolRole } from '../domain/types';
 
 export interface SqlQueryResult<T = Record<string, unknown>> {
@@ -197,6 +198,29 @@ export interface PoolShareAdapter {
   rotatePoolShareCode(poolId: string): Promise<string>;
 }
 
+/** Whether the OS lets us show notifications. `undetermined` means the reader has not been asked yet. */
+export type NotificationPermission = 'granted' | 'denied' | 'undetermined' | 'unsupported';
+
+/**
+ * Local notifications the OS shows on its own, even while the app is closed (FR-107 / FR-304 /
+ * FR-505): expo-notifications on Mobile, Windows scheduled toasts on Desktop. Nothing is pushed
+ * from a server.
+ */
+export interface NotificationsAdapter {
+  getPermission(): Promise<NotificationPermission>;
+  /** Show the OS permission prompt when it may still be shown; returns the resulting state. */
+  requestPermission(): Promise<NotificationPermission>;
+  /**
+   * Whether a reminder arrives at its minute. Android holds an ordinary alarm back for up to an
+   * hour to save battery, unless the reader has allowed this app precise alarms.
+   */
+  isPunctual(): Promise<boolean>;
+  /** Take the reader to where precise alarms are allowed; returns the resulting state. */
+  requestPunctual(): Promise<boolean>;
+  /** Make the OS hold exactly `planned`: everything scheduled before is dropped. */
+  replaceAll(planned: readonly PlannedNotification[]): Promise<void>;
+}
+
 /** All platform adapters injected into packages/core at boot. */
 export interface CoreAdapters {
   contentDb: ContentDbAdapter;
@@ -221,4 +245,6 @@ export interface CoreAdapters {
    * `joinAvailable: false` and its `joinPool` action refuses without a network call (Plan §6).
    */
   poolShare?: PoolShareAdapter;
+  /** Optional local notifications (FR-107). When absent the reminders store reports `unsupported`. */
+  notifications?: NotificationsAdapter;
 }

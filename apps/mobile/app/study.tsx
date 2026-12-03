@@ -13,6 +13,8 @@ export default function StudyRoute() {
     verse?: string;
     pack?: string;
     translation?: string;
+    /** FR-304 — `inductive` when a checkup reminder opens the passage it looks back on. */
+    tab?: string;
     /** FR-301 — a tapped English word: its Strong's ID, stored word position and occurrence rank. */
     strongs?: string;
     wordPos?: string;
@@ -33,9 +35,10 @@ export default function StudyRoute() {
       : null;
   return (
     <StudyScreen
-      key={`${verseId}|${params.strongs ?? ''}|${params.rank ?? ''}`}
+      key={`${params.tab ?? ''}|${verseId}|${params.strongs ?? ''}|${params.rank ?? ''}`}
       initialVerseId={verseId}
       initialWordFocus={wordFocus}
+      initialTab={params.tab === 'inductive' ? 'inductive' : 'words'}
       packId={params.pack ?? 'core_bsb'}
       translationCode={params.translation ?? 'BSB'}
     />

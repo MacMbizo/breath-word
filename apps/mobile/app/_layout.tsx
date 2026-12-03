@@ -16,6 +16,7 @@ import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-cont
 
 import { AppLock } from '../src/app/AppLock';
 import { CoreRuntimeProvider } from '../src/app/CoreRuntime';
+import { useReminderRefresh, useReminderTaps } from '../src/app/useReminders';
 import { bootMobile } from '../src/boot';
 import { APP_FONTS } from '../src/theme/fonts';
 import { makeStyles, ThemeProvider, useTheme } from '../src/theme/ThemeProvider';
@@ -55,6 +56,8 @@ export default function RootLayout() {
     };
   }, [runtime]);
 
+  useReminderRefresh(runtime);
+
   // A font that fails to load falls back to the system face rather than blocking the app.
   const fontsReady = fontsLoaded || fontError !== null;
 
@@ -81,6 +84,7 @@ export default function RootLayout() {
 function AppStack() {
   const { colors, dark } = useTheme();
   const insets = useSafeAreaInsets();
+  useReminderTaps();
   return (
     <>
       <StatusBar style={dark ? 'light' : 'dark'} />

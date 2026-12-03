@@ -12,6 +12,7 @@ import { createAuthAdapter } from './auth';
 import { createContentDbAdapter } from './content-db';
 import { createCryptoAdapter } from './crypto';
 import { createLocalDeviceAdapter } from './local-device';
+import { createNotificationsAdapter } from './notifications';
 import { createPackInstallerAdapter } from './pack-installer';
 import { createPoolShareAdapter } from './pool-share';
 import { createSecureStorageAdapter } from './secure-storage';
@@ -24,6 +25,7 @@ export {
   createContentDbAdapter,
   createCryptoAdapter,
   createLocalDeviceAdapter,
+  createNotificationsAdapter,
   createPackInstallerAdapter,
   createPoolShareAdapter,
   createSecureStorageAdapter,
@@ -57,6 +59,7 @@ export async function createMobileAdapters(): Promise<CoreAdapters> {
     crypto: createCryptoAdapter(),
     secureStorage: createSecureStorageAdapter(),
     audio: createAudioAdapter(),
+    notifications: createNotificationsAdapter(),
     ...(auth === null ? {} : { auth }),
     ...(poolShare === null ? {} : { poolShare }),
   };

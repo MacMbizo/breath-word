@@ -37,19 +37,19 @@ describe('HabitsRepository reminder schedule (FR-107)', () => {
 
   it('round-trips a schedule and clamps out-of-range times', async () => {
     await repo.setReminderSchedule({ enabled: true, hour: 30, minute: -5 });
-    expect(await repo.getReminderSchedule()).toEqual({ enabled: true, hour: 23, minute: 0 });
+    expect(await repo.getReminderSchedule()).toEqual({ enabled: true, hour: 23, minute: 0, withPromise: true });
 
     await repo.setReminderSchedule({ enabled: true, hour: 6, minute: 45 });
-    expect(await repo.getReminderSchedule()).toEqual({ enabled: true, hour: 6, minute: 45 });
+    expect(await repo.getReminderSchedule()).toEqual({ enabled: true, hour: 6, minute: 45, withPromise: true });
   });
 
   it('keeps the fields a change leaves out', async () => {
     await repo.setReminderSchedule({ enabled: true, hour: 18, minute: 45 });
 
-    expect(await repo.setReminderSchedule({ hour: 19 })).toEqual({ enabled: true, hour: 19, minute: 45 });
-    expect(await repo.setReminderSchedule({ minute: 50 })).toEqual({ enabled: true, hour: 19, minute: 50 });
-    expect(await repo.setReminderSchedule({ enabled: false })).toEqual({ enabled: false, hour: 19, minute: 50 });
-    expect(await repo.getReminderSchedule()).toEqual({ enabled: false, hour: 19, minute: 50 });
+    expect(await repo.setReminderSchedule({ hour: 19 })).toEqual({ enabled: true, hour: 19, minute: 45, withPromise: true });
+    expect(await repo.setReminderSchedule({ minute: 50 })).toEqual({ enabled: true, hour: 19, minute: 50, withPromise: true });
+    expect(await repo.setReminderSchedule({ enabled: false })).toEqual({ enabled: false, hour: 19, minute: 50, withPromise: true });
+    expect(await repo.getReminderSchedule()).toEqual({ enabled: false, hour: 19, minute: 50, withPromise: true });
   });
 
   it('stores the schedule under the workspace_state key and never throws on garbage', async () => {
@@ -58,7 +58,7 @@ describe('HabitsRepository reminder schedule (FR-107)', () => {
       'SELECT value_json FROM workspace_state WHERE key = ?',
       [REMINDER_SCHEDULE_KEY],
     );
-    expect(JSON.parse(rows[0]!.value_json)).toEqual({ enabled: true, hour: 7, minute: 15 });
+    expect(JSON.parse(rows[0]!.value_json)).toEqual({ enabled: true, hour: 7, minute: 15, withPromise: true });
 
     await localDevice.execute('UPDATE workspace_state SET value_json = ? WHERE key = ?', [
       'not-json',
@@ -158,6 +158,7 @@ describe('FR-107 helpers', () => {
       enabled: true,
       hour: 23,
       minute: 59,
+      withPromise: true,
     });
   });
 

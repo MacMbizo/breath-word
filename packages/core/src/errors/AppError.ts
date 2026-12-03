@@ -9,7 +9,8 @@ export type ErrorDomain =
   | 'PACK'
   | 'AI'
   | 'ESV'
-  | 'DB';
+  | 'DB'
+  | 'NOTIFY';
 
 export type RetryPolicy = 'NONE' | 'EXPONENTIAL_BACKOFF' | 'USER_ACTION';
 

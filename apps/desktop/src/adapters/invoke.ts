@@ -32,6 +32,7 @@ function isCommandErrorEnvelope(value: unknown): value is CommandErrorEnvelope {
 function domainFor(code: string): ErrorDomain {
   if (code.startsWith('PACK_')) return 'PACK';
   if (code.startsWith('CRYPTO_')) return 'CRYPTO';
+  if (code.startsWith('NOTIFY_')) return 'NOTIFY';
   return 'DB';
 }
 
@@ -52,6 +53,8 @@ function userMessageFor(code: string): string {
       return 'The downloaded pack could not be verified.';
     case 'DB_CONTENT_PACK_NOT_ATTACHED':
       return 'That Bible pack is not installed yet.';
+    case 'NOTIFY_SCHEDULE_FAILED':
+      return 'Your reminder is saved, but this computer did not accept it. Please try again.';
     default:
       return 'Something went wrong while reading your local data. Please try again.';
   }

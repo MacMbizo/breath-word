@@ -35,16 +35,17 @@ export interface StudyScreenProps {
   readonly translationCode: string;
   /** FR-301 — the English word tapped in the reader, preselected in the Words tab. */
   readonly initialWordFocus?: WordFocus | null;
+  readonly initialTab?: StudyTab;
 }
 
-export function StudyScreen({ initialVerseId, packId, translationCode, initialWordFocus = null }: StudyScreenProps) {
+export function StudyScreen({ initialVerseId, packId, translationCode, initialWordFocus = null, initialTab = 'words' }: StudyScreenProps) {
   const study = useStudy();
   const { colors: THEME } = useTheme();
   const runtime = useCoreRuntime();
   const router = useRouter();
   const userId = useCurrentUserId();
   const [verseId, setVerseId] = useState(initialVerseId);
-  const [tab, setTab] = useState<StudyTab>('words');
+  const [tab, setTab] = useState<StudyTab>(initialTab);
   const reference = formatCanonicalRange(verseId, verseId);
 
   // The tapped word only applies to the verse it came from; following a link clears it.

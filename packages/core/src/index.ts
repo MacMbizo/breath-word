@@ -3,6 +3,7 @@ export * from './domain/books';
 export * from './domain/bbcccvvv';
 export * from './domain/passage-reference';
 export * from './domain/reader-paragraphs';
+export * from './domain/reminder-plan';
 export * from './domain/story-years';
 export * from './domain/strongs';
 export * from './domain/verse-alignment';

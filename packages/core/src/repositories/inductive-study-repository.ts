@@ -548,6 +548,44 @@ export class InductiveStudyRepository {
     await this.writeCheckupReminders(updated);
   }
 
+  /**
+   * Match this device's checkup list to the synced notes, so a checkup set on one device is due on
+   * all of them (FR-304). Dismissals stay local and hold until the checkup's time is changed.
+   * Reads only the reference and the time, never a note's text.
+   */
+  async adoptSyncedCheckups(userId: string): Promise<void> {
+    const { rows } = await this.userDb.query<
+      Pick<StudyNoteRow, 'id' | 'start_verse_id' | 'end_verse_id' | 'checkup_remind_at'>
+    >(
+      `SELECT id, start_verse_id, end_verse_id, checkup_remind_at
+         FROM study_notes
+        WHERE user_id = ? AND deleted_at IS NULL AND checkup_remind_at IS NOT NULL`,
+      [userId],
+    );
+    const before = await this.readCheckupReminders();
+    const known = new Map(before.map((r) => [r.noteId, r]));
+    const after = rows.flatMap((row): ApplicationCheckupReminder[] => {
+      // Postgres may hand back `2026-12-10 09:00:00Z`; store the one ISO form the lists compare.
+      const time = Date.parse((row.checkup_remind_at ?? '').replace(' ', 'T'));
+      if (Number.isNaN(time)) return [];
+      const existing = known.get(row.id);
+      if (existing !== undefined && Date.parse(existing.remindAt) === time) return [existing];
+      return [
+        {
+          noteId: row.id,
+          startVerseId: row.start_verse_id,
+          endVerseId: row.end_verse_id,
+          passageReference: formatCanonicalRange(row.start_verse_id, row.end_verse_id),
+          remindAt: new Date(time).toISOString(),
+          dismissed: false,
+        },
+      ];
+    });
+    const byId = (list: readonly ApplicationCheckupReminder[]) =>
+      JSON.stringify([...list].sort((a, b) => a.noteId.localeCompare(b.noteId)));
+    if (byId(after) !== byId(before)) await this.writeCheckupReminders(after);
+  }
+
   private async upsertCheckupReminder(entry: ApplicationCheckupReminder): Promise<void> {
     const all = await this.readCheckupReminders();
     const filtered = all.filter((r) => r.noteId !== entry.noteId);

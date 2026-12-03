@@ -8,7 +8,7 @@
 //
 // Both live in `local_device.sqlite` (`workspace_state`, B4 §4.4) — they are device-local and
 // NEVER synced, so `local_device` hard deletes apply. Scheduling the actual OS notification is
-// a platform concern the app layers on top of `getReminderSchedule()`.
+// done by the reminders store through the platform's `NotificationsAdapter`.
 //
 // Per AGENTS.md rule 1 this is the ONLY place the habit/reminder `workspace_state` SQL may live.
 
@@ -21,7 +21,7 @@ export const REMINDER_SCHEDULE_KEY = 'reminder_schedule';
 export const HABIT_STATE_KEY = 'habit_state';
 
 /** Default reminder: off, set to a gentle morning hour (FR-107). */
-export const DEFAULT_REMINDER_SCHEDULE: ReminderSchedule = { enabled: false, hour: 8, minute: 0 };
+export const DEFAULT_REMINDER_SCHEDULE: ReminderSchedule = { enabled: false, hour: 8, minute: 0, withPromise: true };
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
@@ -35,6 +35,8 @@ export interface ReminderSchedule {
   readonly hour: number;
   /** 0..59 (clamped on write). */
   readonly minute: number;
+  /** FR-505 — carry the day's promise in the reminder (it can show on a lock screen). */
+  readonly withPromise: boolean;
 }
 
 /** FR-107 — non-punitive habit state as persisted in `workspace_state`. */
@@ -148,6 +150,7 @@ export function normalizeReminderSchedule(schedule: Partial<ReminderSchedule>): 
     enabled: schedule.enabled === true,
     hour: clampInteger(schedule.hour, 0, 23, DEFAULT_REMINDER_SCHEDULE.hour),
     minute: clampInteger(schedule.minute, 0, 59, DEFAULT_REMINDER_SCHEDULE.minute),
+    withPromise: schedule.withPromise ?? DEFAULT_REMINDER_SCHEDULE.withPromise,
   };
 }
 

@@ -34,7 +34,9 @@ import { createAudioStore, type AudioStore } from '../stores/audio-store';
 import { createAppearanceStore, type AppearanceStore } from '../stores/appearance-store';
 import { createPackStore, type PackStore } from '../stores/pack-store';
 import { createPrayerStore, type PrayerStore } from '../stores/prayer-store';
+import { createRemindersStore, type RemindersStore } from '../stores/reminders-store';
 import { createReaderStore, type ReaderStore } from '../stores/reader-store';
+import { readPassageText } from '../stores/passage-text';
 import { createPassagesStore, type PassagesStore } from '../stores/passages-store';
 import { createStoryStore, type StoryStore } from '../stores/story-store';
 import { createTruthChainStore, type TruthChainStore } from '../stores/truth-chain-store';
@@ -114,6 +116,8 @@ export interface CoreStores {
   readonly story: StoryStore;
   /** FR-507 — the Truth Chain: a passage, its linked passages, and the trail followed through them. */
   readonly truthChain: TruthChainStore;
+  /** FR-107 / FR-304 / FR-505 — the daily reminder, checkups, and what the OS has scheduled for us. */
+  readonly reminders: RemindersStore;
 }
 
 /** The wired core, ready for the UI to consume. */
@@ -234,9 +238,10 @@ export function initCoreRuntime(options: InitCoreRuntimeOptions): CoreRuntime {
   };
 
   const vaultStore = createVaultStore(repositories.vault, { noteSearch });
+  const readerStore = createReaderStore(repositories.reader);
   const stores: CoreStores = {
     appearance: createAppearanceStore(repositories.appearance),
-    reader: createReaderStore(repositories.reader),
+    reader: readerStore,
     packs: createPackStore(repositories.packs),
     prayer: createPrayerStore(repositories.prayer, adapters.poolShare ?? null, () => repositories.signals.getPromiseRanges()),
     vault: vaultStore,
@@ -268,6 +273,29 @@ export function initCoreRuntime(options: InitCoreRuntimeOptions): CoreRuntime {
     passages: createPassagesStore(repositories.signals, repositories.reader),
     story: createStoryStore(repositories.studyRefs, repositories.reader),
     truthChain: createTruthChainStore(repositories.studyRefs, repositories.signals, repositories.reader),
+    reminders: createRemindersStore({
+      habits: repositories.habits,
+      notifications: adapters.notifications ?? null,
+      listCheckups: async () => {
+        await repositories.inductive.adoptSyncedCheckups(await repositories.identity.getOrCreateCurrentUserId());
+        return repositories.inductive.listCheckupReminders();
+      },
+      openPromises: async () => {
+        if (!(await repositories.signals.isAvailable())) return null;
+        if (readerStore.getState().translations.length === 0) await readerStore.getState().loadTranslations();
+        // The same words Today's promise shows: the open translation, else the first one installed.
+        const { location, translations } = readerStore.getState();
+        const source = location ?? translations[0];
+        return async (day) => {
+          // A pack without daily promises must not silence the reminder: it goes out plain.
+          const promise = await repositories.signals.getDailyPromise(day.getMonth() + 1, day.getDate()).catch(() => null);
+          if (promise === null) return null;
+          const words = await readPassageText(repositories.reader, promise, source);
+          return { passageReference: promise.passageReference, words: words ?? promise.title };
+        };
+      },
+      ...clock,
+    }),
   };
 
   // FR-506 — a locked note must leave memory, an unlocked or newly synced one must appear.
@@ -276,6 +304,18 @@ export function initCoreRuntime(options: InitCoreRuntimeOptions): CoreRuntime {
   });
   stores.sync.subscribe((state, before) => {
     if (state.lastSyncedAt !== before.lastSyncedAt) void stores.personalSignals.getState().reload();
+  });
+
+  // FR-304 — a saved, dismissed or deleted checkup changes what the OS should show. A checkup
+  // that joins the list is the moment to ask for permission.
+  stores.study.subscribe((state, before) => {
+    if (state.checkupReminders === before.checkupReminders) return;
+    const key = (list: typeof state.checkupReminders) => list.map((r) => `${r.noteId}|${r.remindAt}`).join();
+    if (key(state.checkupReminders) === key(before.checkupReminders)) return;
+    void stores.reminders.getState().checkupsChanged(state.checkupReminders.length > before.checkupReminders.length);
+  });
+  stores.sync.subscribe((state, before) => {
+    if (state.lastSyncedAt !== before.lastSyncedAt) void stores.reminders.getState().refresh();
   });
 
   return { adapters, repositories, stores, noteSearch, events };

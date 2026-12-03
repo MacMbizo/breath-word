@@ -3,9 +3,10 @@
 
 import { useCallback, useEffect, useState } from 'react';
 
-import { ESV_CACHE_MAX_VERSES, type HabitSummary, type ReminderSchedule } from '@breath-and-word/core';
+import { ESV_CACHE_MAX_VERSES, type HabitSummary } from '@breath-and-word/core';
 
 import { useCoreRuntime } from './CoreRuntime';
+import { useCoreStore } from './useCoreStore';
 import { ErrorStateCard, OfflineBanner, SkeletonCard } from './ui/ScreenState';
 
 const REMINDER_PRESETS: readonly { readonly label: string; readonly hour: number; readonly minute: number }[] = [
@@ -37,7 +38,8 @@ const CARD = 'flex flex-col gap-md rounded-lg border border-hairline bg-surface 
 
 export function HabitsView() {
   const runtime = useCoreRuntime();
-  const [schedule, setSchedule] = useState<ReminderSchedule | null>(null);
+  const { schedule, permission, error: reminderError } = useCoreStore(runtime.stores.reminders);
+  const { setSchedule } = runtime.stores.reminders.getState();
   const [summary, setSummary] = useState<HabitSummary | null>(null);
   const [cachedVerses, setCachedVerses] = useState<number | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -50,12 +52,11 @@ export function HabitsView() {
     setLoadError(null);
     try {
       const { habits, esv } = runtime.repositories;
-      const [nextSchedule, nextSummary, verses] = await Promise.all([
-        habits.getReminderSchedule(),
+      const [nextSummary, verses] = await Promise.all([
         habits.getHabitSummary(localDayKey()),
         esv.totalVerseCount(),
+        runtime.stores.reminders.getState().refresh(),
       ]);
-      setSchedule(nextSchedule);
       setSummary(nextSummary);
       setCachedVerses(verses);
     } catch (cause) {
@@ -67,31 +68,12 @@ export function HabitsView() {
     void refresh();
   }, [refresh]);
 
-  const toggleReminder = useCallback(
-    async (enabled: boolean) => {
-      setSchedule(await runtime.repositories.habits.setReminderSchedule({ enabled }));
-    },
-    [runtime],
-  );
-
-  const applyPreset = useCallback(
-    async (hour: number, minute: number) => {
-      setSchedule(
-        await runtime.repositories.habits.setReminderSchedule({ hour, minute, enabled: true }),
-      );
-    },
-    [runtime],
-  );
-
-  const stepTime = useCallback(
-    async (field: 'hour' | 'minute', delta: number) => {
-      if (schedule === null) return;
-      const value = field === 'hour' ? schedule.hour + delta : schedule.minute + delta;
-      const wrapped = field === 'hour' ? (value + 24) % 24 : (value + 60) % 60;
-      setSchedule(await runtime.repositories.habits.setReminderSchedule({ [field]: wrapped }));
-    },
-    [runtime, schedule],
-  );
+  const stepTime = (field: 'hour' | 'minute', delta: number) => {
+    const current = runtime.stores.reminders.getState().schedule;
+    if (current === null) return;
+    const size = field === 'hour' ? 24 : 60;
+    void setSchedule({ [field]: (current[field] + delta + size) % size });
+  };
 
   const markToday = useCallback(async () => {
     setSummary(await runtime.repositories.habits.recordActiveDay(localDayKey()));
@@ -114,7 +96,9 @@ export function HabitsView() {
     await refresh();
   }, [runtime, refresh]);
 
-  const loading = schedule === null && loadError === null;
+  // FR-107 — on, but the system will not let it through: say so rather than stay silent.
+  const blocked = schedule?.enabled === true && permission !== 'granted';
+  const loading = schedule === null && reminderError === null && loadError === null;
   const formattedTime = schedule === null ? '—' : formatTime12h(schedule.hour, schedule.minute);
 
   return (
@@ -167,7 +151,7 @@ export function HabitsView() {
                 <input
                   type="checkbox"
                   checked={schedule?.enabled ?? false}
-                  onChange={(e) => void toggleReminder(e.target.checked)}
+                  onChange={(e) => void setSchedule({ enabled: e.target.checked })}
                 />
                 <span className="font-ui text-uiXs font-medium text-ink-primary">
                   {schedule?.enabled === true ? 'On' : 'Off'}
@@ -187,7 +171,7 @@ export function HabitsView() {
                     key={preset.label}
                     type="button"
                     aria-pressed={active}
-                    onClick={() => void applyPreset(preset.hour, preset.minute)}
+                    onClick={() => void setSchedule({ hour: preset.hour, minute: preset.minute, enabled: true })}
                     className={`rounded-pill border px-md py-xs font-ui text-uiXs font-medium transition ${
                       active
                         ? 'border-accent bg-accent text-ink-on-accent'
@@ -210,9 +194,29 @@ export function HabitsView() {
 
             {fineTuneOpen && (
               <div className="flex gap-xl">
-                <Stepper label="Hour" onMinus={() => void stepTime('hour', -1)} onPlus={() => void stepTime('hour', 1)} />
-                <Stepper label="Minute" onMinus={() => void stepTime('minute', -5)} onPlus={() => void stepTime('minute', 5)} />
+                <Stepper label="Hour" onMinus={() => stepTime('hour', -1)} onPlus={() => stepTime('hour', 1)} />
+                <Stepper label="Minute" onMinus={() => stepTime('minute', -5)} onPlus={() => stepTime('minute', 5)} />
               </div>
+            )}
+
+            <label className="flex cursor-pointer items-center gap-sm">
+              <input
+                type="checkbox"
+                checked={schedule?.withPromise ?? true}
+                onChange={(e) => void setSchedule({ withPromise: e.target.checked })}
+              />
+              <span className="font-ui text-uiXs text-ink-primary">Include today’s promise</span>
+            </label>
+
+            {blocked && (
+              <p role="status" className="font-ui text-uiXs leading-relaxed text-ink-secondary">
+                {permission === 'unsupported'
+                  ? 'This computer cannot show reminders yet. Your time is saved.'
+                  : 'Windows is not allowing notifications from Breath & Word, so this reminder cannot reach you yet. Turn them on in Settings › System › Notifications.'}
+              </p>
+            )}
+            {reminderError !== null && (
+              <p role="alert" className="font-ui text-uiXs text-ink-secondary">{reminderError.userMessage}</p>
             )}
           </div>
 

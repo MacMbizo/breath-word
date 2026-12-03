@@ -13,6 +13,7 @@
 pub mod commands;
 pub mod content_db;
 pub mod device_db;
+pub mod notifications;
 pub mod pack_io;
 pub mod sql_json;
 

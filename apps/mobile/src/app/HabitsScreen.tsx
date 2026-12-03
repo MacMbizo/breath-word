@@ -2,14 +2,15 @@
 // Zero SQL here (AGENTS.md rule 1).
 
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, ScrollView, Switch, Text, View } from 'react-native';
+import { Linking, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 
-import { ESV_CACHE_MAX_VERSES, type HabitSummary, type ReminderSchedule } from '@breath-and-word/core';
+import { ESV_CACHE_MAX_VERSES, type HabitSummary } from '@breath-and-word/core';
 import { FONT_FACES, FONT_SIZES, LINE_HEIGHTS, MIN_TOUCH_TARGET, RADII, SPACING } from '@breath-and-word/tokens';
 
 import { makeStyles, useTheme } from '../theme/ThemeProvider';
 import { useCoreRuntime } from './CoreRuntime';
 import { useNavClearance } from './nav/FloatingNav';
+import { useCoreStore } from './useCoreStore';
 import { ErrorStateCard, OfflineBanner, SkeletonCard } from './ui/ScreenState';
 
 const REMINDER_PRESETS: readonly { readonly label: string; readonly hour: number; readonly minute: number }[] = [
@@ -38,7 +39,8 @@ export function HabitsScreen() {
   const clearance = useNavClearance();
   const runtime = useCoreRuntime();
 
-  const [schedule, setSchedule] = useState<ReminderSchedule | null>(null);
+  const { schedule, permission, punctual, error: reminderError } = useCoreStore(runtime.stores.reminders);
+  const { setSchedule, askPunctual } = runtime.stores.reminders.getState();
   const [summary, setSummary] = useState<HabitSummary | null>(null);
   const [cachedVerses, setCachedVerses] = useState<number | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -51,12 +53,11 @@ export function HabitsScreen() {
     setLoadError(null);
     try {
       const { habits, esv } = runtime.repositories;
-      const [nextSchedule, nextSummary, verses] = await Promise.all([
-        habits.getReminderSchedule(),
+      const [nextSummary, verses] = await Promise.all([
         habits.getHabitSummary(localDayKey()),
         esv.totalVerseCount(),
+        runtime.stores.reminders.getState().refresh(),
       ]);
-      setSchedule(nextSchedule);
       setSummary(nextSummary);
       setCachedVerses(verses);
     } catch (cause) {
@@ -68,36 +69,12 @@ export function HabitsScreen() {
     void refresh();
   }, [refresh]);
 
-  const toggleReminder = useCallback(
-    async (enabled: boolean) => {
-      const next = await runtime.repositories.habits.setReminderSchedule({ enabled });
-      setSchedule(next);
-    },
-    [runtime],
-  );
-
-  const applyPreset = useCallback(
-    async (hour: number, minute: number) => {
-      const next = await runtime.repositories.habits.setReminderSchedule({
-        hour,
-        minute,
-        enabled: true,
-      });
-      setSchedule(next);
-    },
-    [runtime],
-  );
-
-  const stepTime = useCallback(
-    async (field: 'hour' | 'minute', delta: number) => {
-      if (schedule === null) return;
-      const value = field === 'hour' ? schedule.hour + delta : schedule.minute + delta;
-      const wrapped = field === 'hour' ? (value + 24) % 24 : (value + 60) % 60;
-      const next = await runtime.repositories.habits.setReminderSchedule({ [field]: wrapped });
-      setSchedule(next);
-    },
-    [runtime, schedule],
-  );
+  const stepTime = (field: 'hour' | 'minute', delta: number) => {
+    const current = runtime.stores.reminders.getState().schedule;
+    if (current === null) return;
+    const size = field === 'hour' ? 24 : 60;
+    void setSchedule({ [field]: (current[field] + delta + size) % size });
+  };
 
   const markToday = useCallback(async () => {
     setSummary(await runtime.repositories.habits.recordActiveDay(localDayKey()));
@@ -120,7 +97,9 @@ export function HabitsScreen() {
     await refresh();
   }, [runtime, refresh]);
 
-  const loading = schedule === null && loadError === null;
+  // FR-107 — on, but the system will not let it through: say so rather than stay silent.
+  const blocked = schedule?.enabled === true && permission !== 'granted';
+  const loading = schedule === null && reminderError === null && loadError === null;
   const formattedTime = schedule === null ? '—' : formatTime12h(schedule.hour, schedule.minute);
 
   return (
@@ -174,7 +153,8 @@ export function HabitsScreen() {
                 </View>
                 <Switch
                   value={schedule?.enabled ?? false}
-                  onValueChange={(value) => void toggleReminder(value)}
+                  onValueChange={(enabled) => void setSchedule({ enabled })}
+                  accessibilityLabel="Gentle daily reminder"
                   trackColor={{ true: THEME.accent.primary, false: THEME.border.subtle }}
                   thumbColor={THEME.bg.surface}
                 />
@@ -190,7 +170,7 @@ export function HabitsScreen() {
                   return (
                     <Pressable
                       key={preset.label}
-                      onPress={() => void applyPreset(preset.hour, preset.minute)}
+                      onPress={() => void setSchedule({ hour: preset.hour, minute: preset.minute, enabled: true })}
                       accessibilityRole="button"
                       accessibilityState={{ selected: active }}
                       style={[styles.presetChip, active && styles.presetChipActive]}
@@ -215,10 +195,46 @@ export function HabitsScreen() {
 
               {fineTuneOpen && (
                 <View style={styles.stepperRow}>
-                  <Stepper label="Hour" onMinus={() => void stepTime('hour', -1)} onPlus={() => void stepTime('hour', 1)} />
-                  <Stepper label="Minute" onMinus={() => void stepTime('minute', -5)} onPlus={() => void stepTime('minute', 5)} />
+                  <Stepper label="Hour" onMinus={() => stepTime('hour', -1)} onPlus={() => stepTime('hour', 1)} />
+                  <Stepper label="Minute" onMinus={() => stepTime('minute', -5)} onPlus={() => stepTime('minute', 5)} />
                 </View>
               )}
+
+              <View style={styles.rowBetween}>
+                <View style={styles.reminderTitleWrap}>
+                  <Text style={styles.cardTitle}>Include today’s promise</Text>
+                  <Text style={styles.muted}>Its words can show on your lock screen.</Text>
+                </View>
+                <Switch
+                  value={schedule?.withPromise ?? true}
+                  onValueChange={(withPromise) => void setSchedule({ withPromise })}
+                  accessibilityLabel="Include today’s promise"
+                  trackColor={{ true: THEME.accent.primary, false: THEME.border.subtle }}
+                  thumbColor={THEME.bg.surface}
+                />
+              </View>
+
+              {blocked && (
+                <View accessibilityLiveRegion="polite" style={styles.stack}>
+                  <Text style={styles.muted}>
+                    Your phone is not allowing notifications from Breath & Word, so this reminder cannot reach you yet.
+                  </Text>
+                  <Pressable onPress={() => void Linking.openSettings()} accessibilityRole="button" style={styles.secondaryButton}>
+                    <Text style={styles.secondaryButtonText}>Open phone settings</Text>
+                  </Pressable>
+                </View>
+              )}
+              {schedule?.enabled === true && !blocked && !punctual && (
+                <View style={styles.stack}>
+                  <Text style={styles.muted}>
+                    To save battery, your phone may deliver this up to an hour late. Allow alarms and reminders to have it on time.
+                  </Text>
+                  <Pressable onPress={() => void askPunctual()} accessibilityRole="button" style={styles.secondaryButton}>
+                    <Text style={styles.secondaryButtonText}>Deliver it on time</Text>
+                  </Pressable>
+                </View>
+              )}
+              {reminderError !== null && <Text style={styles.muted}>{reminderError.userMessage}</Text>}
             </View>
 
             <View style={styles.card}>

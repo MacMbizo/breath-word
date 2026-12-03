@@ -175,4 +175,32 @@ describe('InductiveStudyRepository (FR-304)', () => {
       }
     }
   });
+
+  it('adopts checkups set on another device, keeps dismissals, and drops deleted notes', async () => {
+    const note = await repo.createNote({
+      userId: USER_ID,
+      startVerseId: 59001022,
+      endVerseId: 59001022,
+      noteType: 'APPLICATION',
+      body: 'x',
+      checkupRemindAt: '2026-12-10T09:00:00.000Z',
+    });
+    // A second device has the synced row but no local checkup list yet.
+    const otherDevice = new NodeLocalDeviceAdapter();
+    const other = new InductiveStudyRepository({ userDb, localDevice: otherDevice, crypto: webCryptoAdapter, now: () => FIXED_NOW });
+    await userDb.execute('UPDATE study_notes SET checkup_remind_at = ? WHERE id = ?', ['2026-12-10 09:00:00Z', note.id]);
+    await other.adoptSyncedCheckups(USER_ID);
+    expect(await other.listCheckupReminders()).toMatchObject([
+      { noteId: note.id, passageReference: 'James 1:22', remindAt: '2026-12-10T09:00:00.000Z', dismissed: false },
+    ]);
+
+    await other.dismissCheckupReminder(note.id);
+    await other.adoptSyncedCheckups(USER_ID);
+    expect(await other.listCheckupReminders()).toEqual([]);
+
+    await repo.deleteNote(note.id, USER_ID);
+    await other.adoptSyncedCheckups(USER_ID);
+    expect(await other.listCheckupReminders({ includeDismissed: true })).toEqual([]);
+    otherDevice.close();
+  });
 });
