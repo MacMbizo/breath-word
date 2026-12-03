@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320">
+  <!-- Lamplight Nighttime Horizontal Wordmark Lockup -->
+  <rect x="0" y="0" width="1200" height="320" rx="24" fill="#12100E" />
+
+  <g transform="translate(76, 36) scale(0.242)">
+    <path d="M 224 732 C 350 770, 428 662, 490 508 C 552 354, 638 254, 784 298"
+          fill="none" stroke="#E0A458" stroke-width="28" stroke-linecap="round" opacity="0.88" />
+    <text x="128" y="630" font-family="Georgia, 'Times New Roman', serif" font-size="370" font-weight="500" fill="#E0A458">B</text>
+    <text x="392" y="642" font-family="Georgia, 'Times New Roman', serif" font-size="268" font-weight="500" fill="#E8B96A">&amp;</text>
+    <text x="540" y="630" font-family="Georgia, 'Times New Roman', serif" font-size="358" font-weight="500" fill="#E0A458">W</text>
+  </g>
+
+  <line x1="354" y1="88" x2="354" y2="232" stroke="#2B2621" stroke-width="3" />
+
+  <text x="396" y="192"
+        font-family="Georgia, 'Times New Roman', serif"
+        font-size="104"
+        font-weight="500"
+        letter-spacing="-1.5"
+        fill="#EDE6DA">Breath &amp; Word</text>
+</svg>

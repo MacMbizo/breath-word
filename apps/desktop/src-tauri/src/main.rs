@@ -8,11 +8,37 @@
 
 use std::sync::Mutex;
 
-use tauri::Manager;
+use tauri::image::Image;
+use tauri::{Manager, Theme, Window, WindowEvent};
 
 use breath_and_word_desktop::commands::{ContentDbState, LocalDeviceState, UserDataState};
 use breath_and_word_desktop::commands;
 use breath_and_word_desktop::{ContentDb, DeviceDb};
+
+const ICON_DAY: Image<'_> = tauri::include_image!("icons/icon-day.png");
+const ICON_NIGHT: Image<'_> = tauri::include_image!("icons/icon-night.png");
+
+/// The open window's title-bar and taskbar icon follows Windows' light or dark mode. The Start menu
+/// and desktop icons are the program's own and stay as they are.
+fn show_icon_for(window: &Window, theme: Theme) {
+    let icon = if theme == Theme::Dark { ICON_NIGHT } else { ICON_DAY };
+    // Only decoration: a window that refuses it keeps the program's icon.
+    let _ = window.set_icon(icon);
+
+    // Tauri sets only the small (title bar) icon; the taskbar asks for the big one. It shares the
+    // small one's handle, which lives until the next `set_icon`, and then both change together.
+    #[cfg(windows)]
+    if let Ok(hwnd) = window.hwnd() {
+        use windows::Win32::Foundation::{LPARAM, WPARAM};
+        use windows::Win32::UI::WindowsAndMessaging::{
+            SendMessageW, ICON_BIG, ICON_SMALL, WM_GETICON, WM_SETICON,
+        };
+        unsafe {
+            let small = SendMessageW(hwnd, WM_GETICON, Some(WPARAM(ICON_SMALL as usize)), None);
+            SendMessageW(hwnd, WM_SETICON, Some(WPARAM(ICON_BIG as usize)), Some(LPARAM(small.0)));
+        }
+    }
+}
 
 fn main() {
     let content_db = ContentDb::open_memory().expect("open in-memory content DB");
@@ -28,7 +54,24 @@ fn main() {
             let user_data = DeviceDb::open(&dir.join("user_data.sqlite"))?;
             app.manage(LocalDeviceState(Mutex::new(local_device)));
             app.manage(UserDataState(Mutex::new(user_data)));
+
+            if let Some(webview) = app.get_webview_window("main") {
+                let window = webview.as_ref().window();
+                show_icon_for(&window, window.theme().unwrap_or(Theme::Light));
+            }
+            // Reminders carry the app's icon, which Windows reads from a file.
+            #[cfg(windows)]
+            {
+                let icon = dir.join("notification-icon.png");
+                std::fs::write(&icon, include_bytes!("../icons/icon-day.png"))?;
+                breath_and_word_desktop::notifications::set_icon(&icon)?;
+            }
             Ok(())
+        })
+        .on_window_event(|window, event| {
+            if let WindowEvent::ThemeChanged(theme) = event {
+                show_icon_for(window, *theme);
+            }
         })
         .invoke_handler(tauri::generate_handler![
             commands::attach_content_pack,

@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="lamplightBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#241F1B" />
+      <stop offset="100%" stop-color="#181512" />
+    </linearGradient>
+    <radialGradient id="amberGlow" cx="60%" cy="50%" r="40%">
+      <stop offset="0%" stop-color="#E0A458" stop-opacity="0.28" />
+      <stop offset="60%" stop-color="#E0A458" stop-opacity="0.08" />
+      <stop offset="100%" stop-color="#1F1B17" stop-opacity="0" />
+    </radialGradient>
+    <filter id="softAmberAura" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="14" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- App Icon Squircle -->
+  <rect x="0" y="0" width="1024" height="1024" rx="224" fill="url(#lamplightBg)" />
+  <rect x="10" y="10" width="1004" height="1004" rx="216" fill="none" stroke="#2B2621" stroke-width="8" />
+  <rect x="0" y="0" width="1024" height="1024" rx="224" fill="url(#amberGlow)" />
+
+  <!-- Open Book + Concentric Breath Ring Mark -->
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round" filter="url(#softAmberAura)">
+    <!-- Outer Book Cover Left & Bottom Spine -->
+    <path d="M 272 308 L 232 308 L 232 712 L 424 712 C 468 712 496 732 512 756 C 528 732 556 712 600 712"
+          stroke="#E0A458" stroke-width="32" />
+
+    <!-- Left Page & Right Breath Arc -->
+    <path d="M 272 268 C 368 268 462 302 512 370 C 562 318 626 300 684 316 C 772 340 822 426 812 518 C 802 606 728 672 600 672 C 556 672 528 692 512 716 C 496 692 468 672 424 672 L 272 672 Z"
+          stroke="#E0A458" stroke-width="32" />
+
+    <!-- Inner Breath Ring -->
+    <circle cx="624" cy="496" r="110" stroke="#E8B96A" stroke-width="32" />
+  </g>
+</svg>

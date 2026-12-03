@@ -41,16 +41,25 @@ mod platform {
     /// Windows shows toasts only for an app id it knows. Until there is an installer, the per-user
     /// registry entry is what makes ours known (and names the app on the toast).
     fn register_app_id() -> windows::core::Result<()> {
+        set_app_value(h!("DisplayName"), "Breath & Word")
+    }
+
+    /// The picture Windows shows beside our reminders.
+    pub fn set_icon(path: &std::path::Path) -> windows::core::Result<()> {
+        set_app_value(h!("IconUri"), &path.to_string_lossy())
+    }
+
+    fn set_app_value(name: &HSTRING, value: &str) -> windows::core::Result<()> {
         let key = HSTRING::from(format!("Software\\Classes\\AppUserModelId\\{APP_ID}"));
-        let name: Vec<u16> = "Breath & Word\0".encode_utf16().collect();
+        let value: Vec<u16> = value.encode_utf16().chain([0]).collect();
         unsafe {
             RegSetKeyValueW(
                 HKEY_CURRENT_USER,
                 PCWSTR(key.as_ptr()),
-                h!("DisplayName"),
+                name,
                 REG_SZ.0,
-                Some(name.as_ptr().cast()),
-                (name.len() * 2) as u32,
+                Some(value.as_ptr().cast()),
+                (value.len() * 2) as u32,
             )
             .ok()
         }
@@ -131,4 +140,4 @@ mod platform {
 }
 
 #[cfg(windows)]
-pub use platform::{delivered_count, permission, replace_all, scheduled_count};
+pub use platform::{delivered_count, permission, replace_all, scheduled_count, set_icon};

@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="selahBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#457668" />
+      <stop offset="100%" stop-color="#365F53" />
+    </linearGradient>
+    <radialGradient id="breathGlow" cx="62%" cy="50%" r="36%">
+      <stop offset="0%" stop-color="#7FA89A" stop-opacity="0.32" />
+      <stop offset="100%" stop-color="#3E6B5E" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+
+  <!-- App Icon Squircle -->
+  <rect x="0" y="0" width="1024" height="1024" rx="224" fill="url(#selahBg)" />
+  <rect x="0" y="0" width="1024" height="1024" rx="224" fill="url(#breathGlow)" />
+
+  <!-- Open Book + Concentric Breath Ring Mark -->
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Outer Book Cover Left & Bottom Spine -->
+    <path d="M 272 308 L 232 308 L 232 712 L 424 712 C 468 712 496 732 512 756 C 528 732 556 712 600 712"
+          stroke="#F7F7F4" stroke-width="32" />
+
+    <!-- Left Page -->
+    <path d="M 272 268 C 368 268 462 302 512 370 L 512 370 C 562 318 626 300 684 316 C 772 340 822 426 812 518 C 802 606 728 672 600 672 C 556 672 528 692 512 716 C 496 692 468 672 424 672 L 272 672 Z"
+          stroke="#F7F7F4" stroke-width="32" />
+
+    <!-- Inner Breath Ring -->
+    <circle cx="624" cy="496" r="110" stroke="#7FA89A" stroke-width="32" />
+  </g>
+</svg>

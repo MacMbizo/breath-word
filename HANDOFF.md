@@ -2,7 +2,7 @@
 
 > **Read this first** when resuming work in a fresh session or on a new machine. It is a concise
 > orientation, **not** a replacement for the specs. Authoritative specs live in `docs/` — start at
-> `docs/G1-index.md`. The living changelog is `docs/G3-changelog.md` (currently `v1.0.76`); the
+> `docs/G1-index.md`. The living changelog is `docs/G3-changelog.md` (currently `v1.0.77`); the
 > requirements register is `docs/G5-requirements-register.md` (currently `1.13.0`).
 
 ---
@@ -79,7 +79,7 @@ breath-word/
   phone restart, the new desktop controls on screen.
 - **Windows:** the first scheduled toast of an unknown app id is lost, so `notifications.rs` shows one silent toast first. Clicking a toast does
   nothing until the installer registers an activator. `cargo test --test notifications -- --ignored` clears the reminders this PC holds.
-- **App icon:** the phone still has Android's placeholder, and it shows on every notification. The owner picks the design.
+- **App icon (`v1.0.77`):** the B&W monogram is in both apps, day and night. Change it with `docs/bw_icons/build_icons.py`, not by hand. Still to see: the Android day/night switch (the owner's Samsung icon theme recolours all icons, so it needs that theme off), the splash screen, the icon on a Windows reminder, and Windows changing mode while the app is open. The Start menu and desktop icon is always the day one.
 - Not looked at: the headings and the reader redesign on desktop; paragraph flow, the verse dock and the audio popover on the phone.
 
 **Earlier on 2026-12-03:**
@@ -236,7 +236,7 @@ pushed to `origin/main`; the parties / "For me" work (`G3` v1.0.58) is committed
 - **Android phone (S25 Ultra):** the release APK runs there, installed over **wireless debugging** (`adb pair` then
   `adb connect`; the phone's USB port only charges). It is a fresh install, so a Bible must be downloaded from the
   Library first. Release-build recipe for the flaky DNS on this PC is in paperRock (`breath-word-android-release-build-flaky-dns`).
-- **iPad:** not yet. It needs an EAS cloud build plus a paid Apple Developer account (`apps/mobile/eas.json` has
+- **iPad:** parked by the owner (2026-12-03) until they have more apps for the App Store; Windows and Android only for now, and no simulator build yet. It needs an EAS cloud build plus a paid Apple Developer account (`apps/mobile/eas.json` has
   development / preview / production profiles). Waiting on the owner.
 
 ### New Phase 4 — Scripture Signals & Promise Prayer (owner decision 2026-11-28)

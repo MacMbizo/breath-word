@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="selahDayBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#457668" />
+      <stop offset="100%" stop-color="#365F53" />
+    </linearGradient>
+    <radialGradient id="selahDayGlow" cx="50%" cy="50%" r="42%">
+      <stop offset="0%" stop-color="#7FA89A" stop-opacity="0.28" />
+      <stop offset="100%" stop-color="#3E6B5E" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+
+  <!-- App Icon Squircle -->
+  <rect x="0" y="0" width="1024" height="1024" rx="224" fill="url(#selahDayBg)" />
+  <rect x="0" y="0" width="1024" height="1024" rx="224" fill="url(#selahDayGlow)" />
+
+  <!-- Flowing Breath Swash -->
+  <path d="M 272 694 C 378 726, 444 636, 496 508 C 548 380, 620 296, 742 332"
+        fill="none" stroke="#7FA89A" stroke-width="20" stroke-linecap="round" />
+
+  <!-- B & W Monogram -->
+  <text x="192" y="608"
+        font-family="Georgia, 'Times New Roman', serif"
+        font-size="310"
+        font-weight="500"
+        fill="#F7F7F4">B</text>
+  <text x="412" y="618"
+        font-family="Georgia, 'Times New Roman', serif"
+        font-size="224"
+        font-weight="500"
+        fill="#D6E6DF">&amp;</text>
+  <text x="536" y="608"
+        font-family="Georgia, 'Times New Roman', serif"
+        font-size="300"
+        font-weight="500"
+        fill="#F7F7F4">W</text>
+</svg>

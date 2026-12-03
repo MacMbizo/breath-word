@@ -1,0 +1,7 @@
+<!-- Written by docs/bw_icons/build_icons.py -->
+<resources>
+  <color name="icon_bg">#3E6B5E</color>
+  <color name="icon_ink">#F7F7F4</color>
+  <color name="icon_accent">#E8B96A</color>
+  <color name="icon_breath">#A9C7BC</color>
+</resources>

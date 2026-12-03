@@ -6,6 +6,7 @@
     "version": "0.1.0",
     "scheme": "breathandword",
     "orientation": "default",
+    "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "plugins": [
@@ -23,10 +24,19 @@
     ],
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "app.breathandword.mobile"
+      "bundleIdentifier": "app.breathandword.mobile",
+      "icon": {
+        "light": "./assets/icon.png",
+        "dark": "./assets/icon-dark.png",
+        "tinted": "./assets/icon-tinted.png"
+      }
     },
     "android": {
       "package": "app.breathandword.mobile",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon-foreground.png",
+        "backgroundColor": "#3E6B5E"
+      },
       "permissions": ["android.permission.SCHEDULE_EXACT_ALARM"]
     },
     "web": {
