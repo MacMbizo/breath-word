@@ -85,9 +85,12 @@ export class HabitsRepository {
     return normalizeReminderSchedule(stored);
   }
 
-  /** Persist a reminder schedule, clamping out-of-range times (FR-107). */
+  /**
+   * Change the reminder schedule, clamping out-of-range times (FR-107). Fields left out keep
+   * their stored value, so changing only the hour never resets the minute or the on/off switch.
+   */
   async setReminderSchedule(schedule: Partial<ReminderSchedule>): Promise<ReminderSchedule> {
-    const normalized = normalizeReminderSchedule(schedule);
+    const normalized = normalizeReminderSchedule({ ...(await this.getReminderSchedule()), ...schedule });
     await this.writeState(REMINDER_SCHEDULE_KEY, normalized);
     return normalized;
   }

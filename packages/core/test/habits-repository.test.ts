@@ -43,6 +43,15 @@ describe('HabitsRepository reminder schedule (FR-107)', () => {
     expect(await repo.getReminderSchedule()).toEqual({ enabled: true, hour: 6, minute: 45 });
   });
 
+  it('keeps the fields a change leaves out', async () => {
+    await repo.setReminderSchedule({ enabled: true, hour: 18, minute: 45 });
+
+    expect(await repo.setReminderSchedule({ hour: 19 })).toEqual({ enabled: true, hour: 19, minute: 45 });
+    expect(await repo.setReminderSchedule({ minute: 50 })).toEqual({ enabled: true, hour: 19, minute: 50 });
+    expect(await repo.setReminderSchedule({ enabled: false })).toEqual({ enabled: false, hour: 19, minute: 50 });
+    expect(await repo.getReminderSchedule()).toEqual({ enabled: false, hour: 19, minute: 50 });
+  });
+
   it('stores the schedule under the workspace_state key and never throws on garbage', async () => {
     await repo.setReminderSchedule({ enabled: true, hour: 7, minute: 15 });
     const { rows } = await localDevice.query<{ value_json: string }>(
