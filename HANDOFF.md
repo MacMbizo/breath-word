@@ -76,8 +76,6 @@ breath-word/
   their approved "For me" reading (1 John 1:9). Marks outside those use the reading or the verse's own words. To add more: new `draft` rows, owner approval, `approved`, then a new pack version.
 - `omit` in `data/circumstances.json` leaves one passage out of one list (Job 3:17-18 from "facing death"); its mark stays.
 - `closing` replaces the shared ending where God is not the speaker (Job and his friends, and Matthew 26:33).
-- **Phone is one step behind (2026-12-03):** wireless adb dropped, so the app build and pack 0.11.0 are built but not installed (the phone has
-  0.10.0). Reconnect, `adb install -r --user 0` the release APK, `adb reverse tcp:8787 tcp:8787`, then Library > Update.
 - `study_signals` **0.11.0** is in `out/` and on the phone. The desktop app still needs the update from its Library. The rebuild
   command below also takes `--openings data/opening-lines.csv`. This last change was not looked at on desktop.
 - Release APK: Gradle does not notice changes in `packages/core` and reuses the old JavaScript. Delete
