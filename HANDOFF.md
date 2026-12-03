@@ -65,7 +65,25 @@ breath-word/
   CRLF files: prefer the Edit tool.
 - `tools/pack-builder` CLIs run through **`tsx`**.
 
-## 5. Status snapshot (as of 2026-12-02)
+## 5. Status snapshot (as of 2026-12-03)
+
+**Start here (2026-12-03):**
+- Nothing is half-built. The gate is 13/13, and all work up to `aee06be` is on `origin/main`. Ask the owner before each push.
+- The phone has the current app and `study_signals` 0.11.0 ("facing death" shows 53 promises).
+- **Waiting for the owner:**
+  1. Desktop: Library > update Scripture Signals to 0.11.0. This needs the pack server (below).
+  2. `FR-506`: add an own mark on the phone and see it on the desktop. Then check that Supabase holds only ciphertext, and set `FR-506` to
+     Implemented.
+  3. Review `docs/integrations/review/signals-parts-review-0.5.1.csv` (113 split verses).
+- **Next to build (owner chooses):** the `EXTRAS-SEL` packs (signed off; each needs its `B5` row and a confirmed source), the missing
+  circumstances (`SIG-SRC` §4), the OS reminder for today's promise.
+- **UI update of 2026-12-03** (`debdb9c`, made outside the Claude session): passage picker (`PassageSheet.tsx`, `PassagePopover.tsx`, core
+  `passage-reference.ts`), bar styles, Library names (`pack-metadata.ts`), shared `ui/ScreenState.tsx`, Undo after praying. On the phone,
+  the picker, Library, Pray and Guided Prayer were looked at; the other changed screens, themes and reading settings were not.
+- **Pack server:** `pnpm --filter @breath-and-word/pack-builder serve:packs` (port 8787). It ran inside the last chat, so start it again.
+- **Phone tools** (git-ignored, this PC only): `tools/pack-builder/sources/phone-tools/`. `build-release.sh` builds the APK (and deletes the old
+  bundle). `. env.sh` gives `dump`, `tap "<label>"`, `shot <name>` (files land in that folder). Wireless adb drops often: check
+  `adb devices`, retry the install, and re-run `adb reverse tcp:8787 tcp:8787`.
 
 **Latest — the blank in "A prayer to begin" (FR-504, 2026-12-02):**
 - Core `openingPrayer`, `withPrayerFocus`, `PRAYER_FOCUS_CHOICES` (`prompt-templates.ts`); `OpeningPrayer.tsx` on both apps, used by the
@@ -73,7 +91,8 @@ breath-word/
 - First words of the prayer, in order: the approved line (`tools/pack-builder/data/opening-lines.csv`, pack table `signal_openings`),
   the "For me" reading when it opens with God, the passage's own words (`verseQuote`). Only `approved` rows ship.
 - All 1,010 lines are owner-approved: every "Today's promise" and every passage in "Promises for when I'm…" has one, except 21 that open from
-  their approved "For me" reading (1 John 1:9). Marks outside those use the reading or the verse's own words. To add more: new `draft` rows, owner approval, `approved`, then a new pack version.
+  their approved "For me" reading (1 John 1:9). Marks outside those use the reading or the verse's own words. To add more: new `draft`
+  rows, a review page, owner approval, `approved`, then a new pack version. Writing rules: top of `opening-lines-draft-5.md`.
 - `omit` in `data/circumstances.json` leaves one passage out of one list (Job 3:17-18 from "facing death"); its mark stays.
 - `closing` replaces the shared ending where God is not the speaker (Job and his friends, and Matthew 26:33).
 - `study_signals` **0.11.0** is in `out/` and on the phone. The desktop app still needs the update from its Library. The rebuild
